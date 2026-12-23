@@ -19,12 +19,12 @@ type QueueMode = 'due' | 'all';
 type LevelFilter = 'ALL' | HskLevel;
 
 const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
-  { value: 'ALL', label: 'Tất cả cấp độ' },
-  { value: 'HSK1', label: 'HSK1' },
-  { value: 'HSK2', label: 'HSK2' },
-  { value: 'HSK3', label: 'HSK3' },
-  { value: 'HSK4', label: 'HSK4' },
-  { value: 'Custom', label: 'Custom' },
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'HSK1', label: 'HSK 1' },
+  { value: 'HSK2', label: 'HSK 2' },
+  { value: 'HSK3', label: 'HSK 3' },
+  { value: 'HSK4', label: 'HSK 4' },
+  { value: 'Custom', label: 'Tự tạo' },
 ];
 
 const RATING_BUTTONS: {
@@ -83,6 +83,22 @@ export const FlashcardView: React.FC = () => {
     }
     return Array.from(unique).sort();
   }, [vocabularies]);
+
+  const levelCounts = useMemo(() => {
+    const base = queueMode === 'due' ? getDueWords(vocabularies) : vocabularies;
+    const counts: Record<LevelFilter, number> = {
+      ALL: base.length,
+      HSK1: 0,
+      HSK2: 0,
+      HSK3: 0,
+      HSK4: 0,
+      Custom: 0,
+    };
+    for (const word of base) {
+      counts[word.hskLevel] = (counts[word.hskLevel] ?? 0) + 1;
+    }
+    return counts;
+  }, [vocabularies, queueMode]);
 
   const filteredPool = useMemo(() => {
     const base = queueMode === 'due' ? getDueWords(vocabularies) : vocabularies;
@@ -195,18 +211,8 @@ export const FlashcardView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
               <Filter size={14} />
+              <span>Chủ đề:</span>
             </div>
-            <select
-              value={levelFilter}
-              onChange={(event) => setLevelFilter(event.target.value as LevelFilter)}
-              className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:border-violet-500 focus:outline-none cursor-pointer"
-            >
-              {LEVEL_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
             <select
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
@@ -220,6 +226,37 @@ export const FlashcardView: React.FC = () => {
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+            Cấp học:
+          </span>
+          {LEVEL_OPTIONS.map((option) => {
+            const isActive = levelFilter === option.value;
+            const count = levelCounts[option.value];
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setLevelFilter(option.value)}
+                className={`btn-gamified inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
+                  isActive
+                    ? 'bg-violet-500 text-white border-violet-700 border-b-4 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <span>{option.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {sessionQueue.length > 0 && (

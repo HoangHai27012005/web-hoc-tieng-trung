@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Sparkles,
   Heart,
@@ -17,9 +17,19 @@ import { useApp } from '../../context/AppContext';
 import { generateLocalQuiz } from '../../services/quizGeneratorService';
 import { generateAiQuizWithGemini } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
-import type { QuizMode, QuizQuestion } from '../../types';
+import type { HskLevel, QuizMode, QuizQuestion } from '../../types';
 
 type QuizPhase = 'setup' | 'active' | 'results';
+type QuizLevelFilter = 'ALL' | HskLevel;
+
+const QUIZ_LEVELS: { value: QuizLevelFilter; label: string }[] = [
+  { value: 'ALL', label: 'Tất cả' },
+  { value: 'HSK1', label: 'HSK 1' },
+  { value: 'HSK2', label: 'HSK 2' },
+  { value: 'HSK3', label: 'HSK 3' },
+  { value: 'HSK4', label: 'HSK 4' },
+  { value: 'Custom', label: 'Tự tạo' },
+];
 
 interface MissedEntry {
   question: QuizQuestion;
@@ -82,6 +92,7 @@ const QUESTION_COUNTS = [5, 10, 15] as const;
 export const QuizView: React.FC = () => {
   const { vocabularies, dialogues, settings, recordQuizResult, setActiveTab } = useApp();
   const [phase, setPhase] = useState<QuizPhase>('setup');
+  const [selectedLevel, setSelectedLevel] = useState<QuizLevelFilter>('ALL');
   const [selectedMode, setSelectedMode] = useState<QuizMode>('mixed');
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -97,11 +108,49 @@ export const QuizView: React.FC = () => {
 
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
+  const levelWordCounts = useMemo(() => {
+    const counts: Record<QuizLevelFilter, number> = {
+      ALL: vocabularies.length,
+      HSK1: 0,
+      HSK2: 0,
+      HSK3: 0,
+      HSK4: 0,
+      Custom: 0,
+    };
+    for (const word of vocabularies) {
+      counts[word.hskLevel] = (counts[word.hskLevel] ?? 0) + 1;
+    }
+    return counts;
+  }, [vocabularies]);
+
+  const filteredVocabularies = useMemo(
+    () =>
+      selectedLevel === 'ALL'
+        ? vocabularies
+        : vocabularies.filter((w) => w.hskLevel === selectedLevel),
+    [vocabularies, selectedLevel],
+  );
+
+  const filteredDialogues = useMemo(
+    () =>
+      selectedLevel === 'ALL'
+        ? dialogues
+        : dialogues.filter((d) => d.difficulty === selectedLevel),
+    [dialogues, selectedLevel],
+  );
+
   const handleStartQuiz = async () => {
     setErrorMessage(null);
 
     if (vocabularies.length < 4) {
       setErrorMessage('Cần ít nhất 4 từ vựng trong kho để tạo bài kiểm tra.');
+      return;
+    }
+
+    if (filteredVocabularies.length === 0) {
+      setErrorMessage(
+        `Chưa có từ vựng nào thuộc cấp độ ${selectedLevel}. Hãy chọn cấp độ khác hoặc thêm từ mới.`,
+      );
       return;
     }
 
@@ -115,8 +164,8 @@ export const QuizView: React.FC = () => {
         const aiQuestions = await generateAiQuizWithGemini({
           apiKey: settings.geminiApiKey.trim(),
           model: settings.geminiModel,
-          vocabularies,
-          count: questionCount,
+          vocabularies: filteredVocabularies,
+          count: Math.min(questionCount, Math.max(filteredVocabularies.length, 3)),
         });
         if (aiQuestions.length === 0) {
           setErrorMessage('Gemini AI không trả về câu hỏi hợp lệ. Vui lòng thử lại.');
@@ -135,8 +184,9 @@ export const QuizView: React.FC = () => {
     }
 
     const generated = generateLocalQuiz({
-      vocabularies,
-      dialogues,
+      vocabularies: filteredVocabularies,
+      distractorPool: vocabularies,
+      dialogues: filteredDialogues,
       mode: selectedMode,
       count: questionCount,
     });
@@ -220,7 +270,43 @@ export const QuizView: React.FC = () => {
         <div className="bg-white rounded-2xl border-2 border-slate-200 p-5 md:p-6 shadow-xs space-y-6">
           <div className="space-y-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500">
-              1. Chọn chế độ kiểm tra
+              1. Chọn cấp học (HSK)
+            </h2>
+            <div className="flex flex-wrap gap-2.5">
+              {QUIZ_LEVELS.map((lvl) => {
+                const isSelected = selectedLevel === lvl.value;
+                const count = levelWordCounts[lvl.value];
+                return (
+                  <button
+                    key={lvl.value}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLevel(lvl.value);
+                      setErrorMessage(null);
+                    }}
+                    className={`btn-gamified inline-flex items-center gap-2 px-4 py-2 rounded-xl font-black text-sm border-2 border-b-4 cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-500 text-white border-amber-700 shadow-xs'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{lvl.label}</span>
+                    <span
+                      className={`text-xs px-1.5 py-0.5 rounded-md ${
+                        isSelected ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {count} từ
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-500">
+              2. Chọn chế độ kiểm tra
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {QUIZ_MODES.map((item) => {
@@ -281,7 +367,7 @@ export const QuizView: React.FC = () => {
 
           <div className="space-y-3">
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-500">
-              2. Số lượng câu hỏi
+              3. Số lượng câu hỏi
             </h2>
             <div className="flex flex-wrap gap-3">
               {QUESTION_COUNTS.map((count) => {

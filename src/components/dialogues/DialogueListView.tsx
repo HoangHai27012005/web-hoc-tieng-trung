@@ -13,13 +13,46 @@ import type { HskLevel } from '../../types';
 
 type DifficultyFilter = 'ALL' | HskLevel;
 
+const LEVEL_SECTIONS: { level: HskLevel; title: string; subtitle: string; badgeClass: string }[] = [
+  {
+    level: 'HSK1',
+    title: 'Cấp độ HSK 1 — Sơ cấp nhập môn',
+    subtitle: 'Giao tiếp cơ bản, chào hỏi, gọi đồ uống và các mẫu câu nền tảng',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  },
+  {
+    level: 'HSK2',
+    title: 'Cấp độ HSK 2 — Giao tiếp hàng ngày',
+    subtitle: 'Mua sắm, gọi món nhà hàng và xử lý tình huống sinh hoạt phổ biến',
+    badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+  },
+  {
+    level: 'HSK3',
+    title: 'Cấp độ HSK 3 — Trung cấp thực tế',
+    subtitle: 'Di chuyển, hỏi đường, tàu điện ngầm và hội thoại mở rộng',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  {
+    level: 'HSK4',
+    title: 'Cấp độ HSK 4 — Giao tiếp nâng cao',
+    subtitle: 'Chủ đề công việc, học thuật và diễn đạt tự nhiên',
+    badgeClass: 'bg-violet-100 text-violet-800 border-violet-200',
+  },
+  {
+    level: 'Custom',
+    title: 'Bài hội thoại tự tạo (Custom)',
+    subtitle: 'Các tình huống do chính bạn biên soạn hoặc nhập từ tài liệu',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+];
+
 const DIFFICULTY_FILTERS: { value: DifficultyFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
-  { value: 'HSK1', label: 'HSK1' },
-  { value: 'HSK2', label: 'HSK2' },
-  { value: 'HSK3', label: 'HSK3' },
-  { value: 'HSK4', label: 'HSK4' },
-  { value: 'Custom', label: 'Custom' },
+  { value: 'HSK1', label: 'HSK 1' },
+  { value: 'HSK2', label: 'HSK 2' },
+  { value: 'HSK3', label: 'HSK 3' },
+  { value: 'HSK4', label: 'HSK 4' },
+  { value: 'Custom', label: 'Tự tạo' },
 ];
 
 const LEVEL_BADGE_STYLES: Record<HskLevel, string> = {
@@ -101,6 +134,28 @@ export const DialogueListView: React.FC = () => {
     });
   }, [dialogues, selectedDifficulty, searchQuery]);
 
+  const countByDifficulty = useMemo(() => {
+    const counts: Record<DifficultyFilter, number> = {
+      ALL: dialogues.length,
+      HSK1: 0,
+      HSK2: 0,
+      HSK3: 0,
+      HSK4: 0,
+      Custom: 0,
+    };
+    for (const scenario of dialogues) {
+      counts[scenario.difficulty] = (counts[scenario.difficulty] ?? 0) + 1;
+    }
+    return counts;
+  }, [dialogues]);
+
+  const groupedByLevel = useMemo(() => {
+    return LEVEL_SECTIONS.map((section) => ({
+      ...section,
+      items: filteredDialogues.filter((scenario) => scenario.difficulty === section.level),
+    })).filter((group) => group.items.length > 0);
+  }, [filteredDialogues]);
+
   const completedCount = useMemo(
     () =>
       dialogues.filter((scenario) => progress.completedDialogueIds.includes(scenario.id)).length,
@@ -158,18 +213,26 @@ export const DialogueListView: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           {DIFFICULTY_FILTERS.map((filter) => {
             const isActive = selectedDifficulty === filter.value;
+            const count = countByDifficulty[filter.value];
             return (
               <button
                 key={filter.value}
                 type="button"
                 onClick={() => setSelectedDifficulty(filter.value)}
-                className={`btn-gamified px-4 py-1.5 rounded-xl text-sm font-extrabold border-2 cursor-pointer ${
+                className={`btn-gamified inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-sm font-extrabold border-2 cursor-pointer ${
                   isActive
                     ? 'bg-emerald-500 text-white border-emerald-600 border-b-4 shadow-xs'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {filter.label}
+                <span>{filter.label}</span>
+                <span
+                  className={`text-xs px-1.5 py-0.5 rounded-md ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -197,73 +260,101 @@ export const DialogueListView: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredDialogues.map((scenario) => {
-            const isCompleted = progress.completedDialogueIds.includes(scenario.id);
-            const accent = getAccentStyle(scenario.accentColor);
-            const levelClass = LEVEL_BADGE_STYLES[scenario.difficulty];
-
+        <div className="space-y-8">
+          {groupedByLevel.map((group) => {
+            const groupDone = group.items.filter((s) =>
+              progress.completedDialogueIds.includes(s.id),
+            ).length;
             return (
-              <button
-                key={scenario.id}
-                type="button"
-                onClick={() => setSelectedScenarioId(scenario.id)}
-                className={`group text-left bg-white rounded-2xl border-2 border-slate-200 border-b-4 ${accent.border} overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col`}
-              >
-                <div className={`h-2.5 w-full bg-gradient-to-r ${accent.header}`} />
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div
-                      className={`w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 ${accent.iconBg}`}
-                    >
-                      {scenario.icon || '💬'}
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <section key={group.level} className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-slate-200">
+                  <div>
+                    <div className="flex items-center gap-2.5">
                       <span
-                        className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${levelClass}`}
+                        className={`px-2.5 py-0.5 rounded-lg text-xs font-black border ${group.badgeClass}`}
                       >
-                        {scenario.difficulty}
+                        {group.level}
                       </span>
-                      {isCompleted && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-white">
-                          <CheckCircle2 size={13} />
-                          <span>Đã xong</span>
-                        </span>
-                      )}
+                      <h2 className="text-lg font-black text-slate-800">{group.title}</h2>
                     </div>
+                    <p className="text-xs font-semibold text-slate-500 mt-0.5">{group.subtitle}</p>
                   </div>
-
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                    {scenario.category}
-                  </div>
-                  <h2 className="text-lg font-black text-slate-800 group-hover:text-emerald-700 transition-colors leading-snug">
-                    {scenario.title}
-                  </h2>
-                  <p className="font-hanzi text-sm font-bold text-emerald-600 mt-0.5">
-                    {scenario.subtitle}
-                  </p>
-                  <p className="text-sm text-slate-500 mt-2 line-clamp-2 flex-1">
-                    {scenario.description}
-                  </p>
-
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1">
-                        <MessageSquare size={14} className="text-sky-500" />
-                        <span>{scenario.lines.length} câu</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <BookOpen size={14} className="text-amber-500" />
-                        <span>{scenario.vocabularyIds.length} từ vựng</span>
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-emerald-600 font-extrabold group-hover:translate-x-0.5 transition-transform">
-                      <span>{isCompleted ? 'Ôn lại' : 'Bắt đầu'}</span>
-                      <ArrowRight size={14} />
-                    </span>
-                  </div>
+                  <span className="text-xs font-extrabold px-3 py-1 rounded-xl bg-slate-100 text-slate-600">
+                    Hoàn thành {groupDone}/{group.items.length} bài
+                  </span>
                 </div>
-              </button>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {group.items.map((scenario) => {
+                    const isCompleted = progress.completedDialogueIds.includes(scenario.id);
+                    const accent = getAccentStyle(scenario.accentColor);
+                    const levelClass = LEVEL_BADGE_STYLES[scenario.difficulty];
+
+                    return (
+                      <button
+                        key={scenario.id}
+                        type="button"
+                        onClick={() => setSelectedScenarioId(scenario.id)}
+                        className={`group text-left bg-white rounded-2xl border-2 border-slate-200 border-b-4 ${accent.border} overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col`}
+                      >
+                        <div className={`h-2.5 w-full bg-gradient-to-r ${accent.header}`} />
+                        <div className="p-5 flex-1 flex flex-col">
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div
+                              className={`w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 ${accent.iconBg}`}
+                            >
+                              {scenario.icon || '💬'}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${levelClass}`}
+                              >
+                                {scenario.difficulty}
+                              </span>
+                              {isCompleted && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-white">
+                                  <CheckCircle2 size={13} />
+                                  <span>Đã xong</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+                            {scenario.category}
+                          </div>
+                          <h3 className="text-lg font-black text-slate-800 group-hover:text-emerald-700 transition-colors leading-snug">
+                            {scenario.title}
+                          </h3>
+                          <p className="font-hanzi text-sm font-bold text-emerald-600 mt-0.5">
+                            {scenario.subtitle}
+                          </p>
+                          <p className="text-sm text-slate-500 mt-2 line-clamp-2 flex-1">
+                            {scenario.description}
+                          </p>
+
+                          <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500">
+                            <div className="flex items-center gap-3">
+                              <span className="inline-flex items-center gap-1">
+                                <MessageSquare size={14} className="text-sky-500" />
+                                <span>{scenario.lines.length} câu</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <BookOpen size={14} className="text-amber-500" />
+                                <span>{scenario.vocabularyIds.length} từ vựng</span>
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-emerald-600 font-extrabold group-hover:translate-x-0.5 transition-transform">
+                              <span>{isCompleted ? 'Ôn lại' : 'Bắt đầu'}</span>
+                              <ArrowRight size={14} />
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>

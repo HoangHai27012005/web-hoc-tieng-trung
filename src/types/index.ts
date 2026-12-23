@@ -132,6 +132,7 @@ export interface ListeningExercise {
   id: string;
   scenarioId: string;
   scenarioTitle: string;
+  difficulty: HskLevel;
   lineId: string;
   speaker: string;
   fullHanzi: string;

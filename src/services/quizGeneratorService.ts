@@ -1,5 +1,6 @@
 import type {
   DialogueScenario,
+  HskLevel,
   ListeningExercise,
   QuizMode,
   QuizQuestion,
@@ -115,15 +116,17 @@ function createQuestionForWord(
 
 export function generateLocalQuiz(params: {
   vocabularies: VocabWord[];
+  distractorPool?: VocabWord[];
   dialogues: DialogueScenario[];
   mode: Exclude<QuizMode, 'ai-custom'>;
   count: number;
 }): QuizQuestion[] {
-  const { vocabularies, mode, count } = params;
+  const { vocabularies, distractorPool, mode, count } = params;
   if (vocabularies.length === 0) {
     return [];
   }
 
+  const allPool = distractorPool && distractorPool.length >= 4 ? distractorPool : vocabularies;
   const selectedWords = shuffleArray(vocabularies).slice(0, Math.min(count, vocabularies.length));
   const mixedTypes: Array<Exclude<QuizMode, 'mixed' | 'ai-custom'>> = [
     'meaning-from-hanzi',
@@ -135,7 +138,7 @@ export function generateLocalQuiz(params: {
   return selectedWords.map((word, index) => {
     const questionType =
       mode === 'mixed' ? mixedTypes[index % mixedTypes.length] : mode;
-    return createQuestionForWord(word, vocabularies, questionType, index);
+    return createQuestionForWord(word, allPool, questionType, index);
   });
 }
 
@@ -143,16 +146,23 @@ export function generateListeningExercises(params: {
   dialogues: DialogueScenario[];
   vocabularies: VocabWord[];
   scenarioId?: string;
+  difficulty?: HskLevel;
 }): ListeningExercise[] {
-  const { dialogues, vocabularies, scenarioId } = params;
+  const { dialogues, vocabularies, scenarioId, difficulty } = params;
   const wordById = new Map<string, VocabWord>();
   for (const word of vocabularies) {
     wordById.set(word.id, word);
   }
 
-  const targetDialogues = scenarioId
-    ? dialogues.filter((d) => d.id === scenarioId)
-    : dialogues;
+  const targetDialogues = dialogues.filter((d) => {
+    if (scenarioId && d.id !== scenarioId) {
+      return false;
+    }
+    if (difficulty && d.difficulty !== difficulty) {
+      return false;
+    }
+    return true;
+  });
 
   const exercises: ListeningExercise[] = [];
 
@@ -187,6 +197,7 @@ export function generateListeningExercises(params: {
         id: `listen-${scenario.id}-${line.id}`,
         scenarioId: scenario.id,
         scenarioTitle: scenario.title,
+        difficulty: scenario.difficulty,
         lineId: line.id,
         speaker: line.speaker,
         fullHanzi: line.hanzi,
