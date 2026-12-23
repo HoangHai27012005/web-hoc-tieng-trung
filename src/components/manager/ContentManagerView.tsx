@@ -1,0 +1,1010 @@
+import React, { useState, useMemo } from 'react';
+import {
+  FolderKanban,
+  BookOpen,
+  MessageSquareText,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Save,
+  Volume2,
+} from 'lucide-react';
+import type { DialogueLine, DialogueScenario, HskLevel, VocabWord } from '../../types';
+import { useApp } from '../../context/AppContext';
+import { AudioButton } from '../common/AudioButton';
+import {
+  getDefaultWordAudioPath,
+  getDefaultDialogueAudioPath,
+} from '../../services/audioService';
+
+type ManagerTab = 'vocab' | 'dialogues';
+
+const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
+
+interface VocabFormState {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  partOfSpeech: string;
+  hskLevel: HskLevel;
+  category: string;
+  audioPath: string;
+  exampleSentence: string;
+  examplePinyin: string;
+  exampleMeaning: string;
+  contextNotes: string;
+}
+
+const EMPTY_VOCAB_FORM: VocabFormState = {
+  hanzi: '',
+  pinyin: '',
+  meaning: '',
+  partOfSpeech: '',
+  hskLevel: 'Custom',
+  category: 'Giao tiếp',
+  audioPath: '',
+  exampleSentence: '',
+  examplePinyin: '',
+  exampleMeaning: '',
+  contextNotes: '',
+};
+
+interface DialogueFormState {
+  title: string;
+  subtitle: string;
+  category: string;
+  difficulty: HskLevel;
+  icon: string;
+  accentColor: string;
+  description: string;
+  lines: DialogueLine[];
+}
+
+function createEmptyLine(index: number): DialogueLine {
+  return {
+    id: `line-${Date.now()}-${index}`,
+    speaker: index % 2 === 0 ? 'Tiểu Minh' : 'Tiểu Hoa',
+    speakerRole: index % 2 === 0 ? 'Người nói A' : 'Người nói B',
+    hanzi: '',
+    pinyin: '',
+    translation: '',
+    audioPath: '',
+    focusWordIds: [],
+    contextTip: '',
+  };
+}
+
+export const ContentManagerView: React.FC = () => {
+  const {
+    vocabularies,
+    dialogues,
+    addVocabulary,
+    updateVocabulary,
+    deleteVocabulary,
+    addDialogue,
+    updateDialogue,
+    deleteDialogue,
+  } = useApp();
+
+  const [activeSubTab, setActiveSubTab] = useState<ManagerTab>('vocab');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
+
+  const [isVocabModalOpen, setIsVocabModalOpen] = useState(false);
+  const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
+  const [vocabForm, setVocabForm] = useState<VocabFormState>(EMPTY_VOCAB_FORM);
+
+  const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
+  const [editingDialogue, setEditingDialogue] = useState<DialogueScenario | null>(null);
+  const [dialogueForm, setDialogueForm] = useState<DialogueFormState>({
+    title: '',
+    subtitle: '',
+    category: 'Đời sống',
+    difficulty: 'HSK1',
+    icon: '💬',
+    accentColor: '#10b981',
+    description: '',
+    lines: [createEmptyLine(0), createEmptyLine(1)],
+  });
+
+  const filteredVocabularies = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return vocabularies.filter((word) => {
+      const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
+      if (!matchesLevel) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      return (
+        word.hanzi.toLowerCase().includes(query) ||
+        word.pinyin.toLowerCase().includes(query) ||
+        word.meaning.toLowerCase().includes(query) ||
+        word.category.toLowerCase().includes(query)
+      );
+    });
+  }, [vocabularies, searchQuery, levelFilter]);
+
+  const openAddVocabModal = () => {
+    setEditingWord(null);
+    setVocabForm(EMPTY_VOCAB_FORM);
+    setIsVocabModalOpen(true);
+  };
+
+  const openEditVocabModal = (word: VocabWord) => {
+    setEditingWord(word);
+    setVocabForm({
+      hanzi: word.hanzi,
+      pinyin: word.pinyin,
+      meaning: word.meaning,
+      partOfSpeech: word.partOfSpeech ?? '',
+      hskLevel: word.hskLevel,
+      category: word.category,
+      audioPath: word.audioPath ?? '',
+      exampleSentence: word.exampleSentence ?? '',
+      examplePinyin: word.examplePinyin ?? '',
+      exampleMeaning: word.exampleMeaning ?? '',
+      contextNotes: word.contextNotes ?? '',
+    });
+    setIsVocabModalOpen(true);
+  };
+
+  const handleSaveVocab = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!vocabForm.hanzi.trim() || !vocabForm.meaning.trim()) {
+      return;
+    }
+
+    const payload = {
+      hanzi: vocabForm.hanzi.trim(),
+      pinyin: vocabForm.pinyin.trim(),
+      meaning: vocabForm.meaning.trim(),
+      partOfSpeech: vocabForm.partOfSpeech.trim() || undefined,
+      hskLevel: vocabForm.hskLevel,
+      category: vocabForm.category.trim() || 'Chung',
+      audioPath: vocabForm.audioPath.trim() || undefined,
+      exampleSentence: vocabForm.exampleSentence.trim() || undefined,
+      examplePinyin: vocabForm.examplePinyin.trim() || undefined,
+      exampleMeaning: vocabForm.exampleMeaning.trim() || undefined,
+      contextNotes: vocabForm.contextNotes.trim() || undefined,
+    };
+
+    if (editingWord) {
+      await updateVocabulary({
+        ...editingWord,
+        ...payload,
+      });
+    } else {
+      await addVocabulary(payload);
+    }
+    setIsVocabModalOpen(false);
+  };
+
+  const handleDeleteVocab = (word: VocabWord) => {
+    const confirmed = window.confirm(`Bạn có chắc muốn xóa từ "${word.hanzi}" không?`);
+    if (confirmed) {
+      deleteVocabulary(word.id);
+    }
+  };
+
+  const openAddDialogueModal = () => {
+    setEditingDialogue(null);
+    setDialogueForm({
+      title: '',
+      subtitle: '',
+      category: 'Đời sống',
+      difficulty: 'HSK1',
+      icon: '💬',
+      accentColor: '#10b981',
+      description: '',
+      lines: [createEmptyLine(0), createEmptyLine(1)],
+    });
+    setIsDialogueModalOpen(true);
+  };
+
+  const openEditDialogueModal = (scenario: DialogueScenario) => {
+    setEditingDialogue(scenario);
+    setDialogueForm({
+      title: scenario.title,
+      subtitle: scenario.subtitle,
+      category: scenario.category,
+      difficulty: scenario.difficulty,
+      icon: scenario.icon,
+      accentColor: scenario.accentColor,
+      description: scenario.description,
+      lines: scenario.lines.map((line) => ({
+        ...line,
+        focusWordIds: [...line.focusWordIds],
+      })),
+    });
+    setIsDialogueModalOpen(true);
+  };
+
+  const handleAddDialogueLine = () => {
+    setDialogueForm((prev) => ({
+      ...prev,
+      lines: [...prev.lines, createEmptyLine(prev.lines.length)],
+    }));
+  };
+
+  const handleRemoveDialogueLine = (lineId: string) => {
+    setDialogueForm((prev) => ({
+      ...prev,
+      lines: prev.lines.filter((line) => line.id !== lineId),
+    }));
+  };
+
+  const handleUpdateDialogueLine = <K extends keyof DialogueLine>(
+    lineId: string,
+    field: K,
+    value: DialogueLine[K]
+  ) => {
+    setDialogueForm((prev) => ({
+      ...prev,
+      lines: prev.lines.map((line) =>
+        line.id === lineId ? { ...line, [field]: value } : line
+      ),
+    }));
+  };
+
+  const handleToggleLineFocusWord = (lineId: string, wordId: string) => {
+    setDialogueForm((prev) => ({
+      ...prev,
+      lines: prev.lines.map((line) => {
+        if (line.id !== lineId) {
+          return line;
+        }
+        const exists = line.focusWordIds.includes(wordId);
+        return {
+          ...line,
+          focusWordIds: exists
+            ? line.focusWordIds.filter((id) => id !== wordId)
+            : [...line.focusWordIds, wordId],
+        };
+      }),
+    }));
+  };
+
+  const handleSaveDialogue = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const validLines = dialogueForm.lines.filter((l) => l.hanzi.trim().length > 0);
+    if (!dialogueForm.title.trim() || validLines.length === 0) {
+      return;
+    }
+
+    const vocabularyIds = Array.from(
+      new Set(validLines.flatMap((line) => line.focusWordIds))
+    );
+
+    const payload = {
+      title: dialogueForm.title.trim(),
+      subtitle: dialogueForm.subtitle.trim() || 'Hội thoại tùy chỉnh',
+      category: dialogueForm.category.trim() || 'Tùy chỉnh',
+      difficulty: dialogueForm.difficulty,
+      icon: dialogueForm.icon.trim() || '💬',
+      accentColor: dialogueForm.accentColor || '#10b981',
+      description: dialogueForm.description.trim() || 'Bài hội thoại do người dùng tạo.',
+      lines: validLines.map((line) => ({
+        ...line,
+        speaker: line.speaker.trim() || 'Người nói',
+        speakerRole: line.speakerRole.trim() || 'Nhân vật',
+        hanzi: line.hanzi.trim(),
+        pinyin: line.pinyin.trim(),
+        translation: line.translation.trim(),
+        audioPath: line.audioPath?.trim() || undefined,
+        contextTip: line.contextTip?.trim() || undefined,
+      })),
+      vocabularyIds,
+      isCustom: editingDialogue ? editingDialogue.isCustom : true,
+    };
+
+    if (editingDialogue) {
+      await updateDialogue({
+        ...editingDialogue,
+        ...payload,
+      });
+    } else {
+      await addDialogue(payload);
+    }
+    setIsDialogueModalOpen(false);
+  };
+
+  const handleDeleteDialogue = (scenario: DialogueScenario) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn xóa hội thoại "${scenario.title}" không?`
+    );
+    if (confirmed) {
+      deleteDialogue(scenario.id);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+            <FolderKanban className="w-7 h-7 text-indigo-600" />
+            Quản lý nội dung học tập
+          </h2>
+          <p className="text-sm font-semibold text-slate-500 mt-1">
+            Thêm, chỉnh sửa từ vựng, đường dẫn âm thanh .mp3 và soạn kịch bản hội thoại riêng
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border-2 border-slate-200">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('vocab')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
+              activeSubTab === 'vocab'
+                ? 'bg-emerald-500 text-white border-b-2 border-emerald-700'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            Quản lý từ vựng ({vocabularies.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('dialogues')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
+              activeSubTab === 'dialogues'
+                ? 'bg-sky-500 text-white border-b-2 border-sky-700'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <MessageSquareText className="w-4 h-4" />
+            Quản lý hội thoại ({dialogues.length})
+          </button>
+        </div>
+      </div>
+
+      {activeSubTab === 'vocab' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="flex flex-1 flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm theo chữ Hán, Pinyin, nghĩa hoặc chủ đề..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+                />
+              </div>
+              <select
+                value={levelFilter}
+                onChange={(e) => setLevelFilter(e.target.value as 'ALL' | HskLevel)}
+                className="px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-extrabold bg-white"
+              >
+                <option value="ALL">Tất cả cấp độ</option>
+                {HSK_OPTIONS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={openAddVocabModal}
+              className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              Thêm từ mới
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {filteredVocabularies.map((word) => (
+              <div
+                key={word.id}
+                className="bg-white rounded-2xl border-2 border-slate-200 p-4 flex items-start justify-between gap-3 hover:border-emerald-300 transition-colors"
+              >
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-hanzi text-2xl font-bold text-slate-900">
+                      {word.hanzi}
+                    </span>
+                    <span className="text-sm font-bold text-emerald-600">
+                      {word.pinyin}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-extrabold">
+                      {word.hskLevel}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-700">{word.meaning}</p>
+                  <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-400">
+                    <span>Chủ đề: {word.category}</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                      <Volume2 className="w-3 h-3" />
+                      {word.audioPath || getDefaultWordAudioPath(word.id)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <AudioButton
+                    text={word.hanzi}
+                    audioPath={word.audioPath || getDefaultWordAudioPath(word.id)}
+                    size="sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => openEditVocabModal(word)}
+                    className="p-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 cursor-pointer"
+                    title="Chỉnh sửa"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteVocab(word)}
+                    className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 cursor-pointer"
+                    title="Xóa từ"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {filteredVocabularies.length === 0 && (
+            <div className="text-center py-12 bg-white rounded-2xl border-2 border-slate-200">
+              <p className="text-sm font-bold text-slate-500">
+                Không tìm thấy từ vựng phù hợp với bộ lọc hiện tại.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeSubTab === 'dialogues' && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={openAddDialogueModal}
+              className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Tạo hội thoại mới
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {dialogues.map((scenario) => (
+              <div
+                key={scenario.id}
+                className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="text-3xl leading-none">{scenario.icon}</span>
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">
+                          {scenario.title}
+                        </h3>
+                        <p className="text-xs font-bold text-slate-500">
+                          {scenario.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-extrabold">
+                        {scenario.difficulty}
+                      </span>
+                      {scenario.isCustom && (
+                        <span className="px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-xs font-extrabold">
+                          Tùy chỉnh
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-600">
+                    {scenario.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <span className="text-xs font-bold text-slate-500">
+                    {scenario.lines.length} câu thoại • {scenario.vocabularyIds.length} từ trọng tâm
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditDialogueModal(scenario)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 text-xs font-extrabold cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Sửa
+                    </button>
+                    {scenario.isCustom && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDialogue(scenario)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isVocabModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl border-2 border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="sticky top-0 bg-white px-6 py-4 border-b-2 border-slate-100 flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-slate-900">
+                {editingWord ? 'Chỉnh sửa từ vựng' : 'Thêm từ vựng mới'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsVocabModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveVocab} className="p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Chữ Hán *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={vocabForm.hanzi}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({ ...prev, hanzi: e.target.value }))
+                    }
+                    placeholder="你好"
+                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-hanzi text-lg font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Pinyin
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.pinyin}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({ ...prev, pinyin: e.target.value }))
+                    }
+                    placeholder="nǐ hǎo"
+                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Nghĩa tiếng Việt *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={vocabForm.meaning}
+                  onChange={(e) =>
+                    setVocabForm((prev) => ({ ...prev, meaning: e.target.value }))
+                  }
+                  placeholder="Xin chào"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Cấp độ HSK
+                  </label>
+                  <select
+                    value={vocabForm.hskLevel}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({
+                        ...prev,
+                        hskLevel: e.target.value as HskLevel,
+                      }))
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-extrabold bg-white"
+                  >
+                    {HSK_OPTIONS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Chủ đề
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.category}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({ ...prev, category: e.target.value }))
+                    }
+                    placeholder="Giao tiếp"
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Từ loại
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.partOfSpeech}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({ ...prev, partOfSpeech: e.target.value }))
+                    }
+                    placeholder="Danh từ / Động từ"
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Đường dẫn tệp âm thanh (.mp3)
+                </label>
+                <input
+                  type="text"
+                  value={vocabForm.audioPath}
+                  onChange={(e) =>
+                    setVocabForm((prev) => ({ ...prev, audioPath: e.target.value }))
+                  }
+                  placeholder={
+                    editingWord
+                      ? getDefaultWordAudioPath(editingWord.id)
+                      : 'words/<id>.mp3'
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-mono text-xs font-semibold"
+                />
+                <p className="text-[11px] font-semibold text-slate-400 mt-1">
+                  Quy ước mặc định: words/&lt;id&gt;.mp3. Nếu chưa có tệp .mp3, hệ thống tự động đọc bằng giọng zh-CN.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Câu ví dụ (Chữ Hán)
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.exampleSentence}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({
+                        ...prev,
+                        exampleSentence: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-hanzi text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Nghĩa câu ví dụ
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.exampleMeaning}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({
+                        ...prev,
+                        exampleMeaning: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Ghi chú ngữ cảnh
+                </label>
+                <textarea
+                  rows={2}
+                  value={vocabForm.contextNotes}
+                  onChange={(e) =>
+                    setVocabForm((prev) => ({ ...prev, contextNotes: e.target.value }))
+                  }
+                  placeholder="Cách dùng tự nhiên trong đời sống..."
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsVocabModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  Lưu từ vựng
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isDialogueModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl border-2 border-slate-200 w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="sticky top-0 z-10 bg-white px-6 py-4 border-b-2 border-slate-100 flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-slate-900">
+                {editingDialogue ? 'Chỉnh sửa hội thoại' : 'Tạo hội thoại tùy chỉnh mới'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsDialogueModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDialogue} className="p-6 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Biểu tượng
+                  </label>
+                  <input
+                    type="text"
+                    value={dialogueForm.icon}
+                    onChange={(e) =>
+                      setDialogueForm((prev) => ({ ...prev, icon: e.target.value }))
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-center text-xl"
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Tiêu đề hội thoại *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={dialogueForm.title}
+                    onChange={(e) =>
+                      setDialogueForm((prev) => ({ ...prev, title: e.target.value }))
+                    }
+                    placeholder="Ví dụ: Gọi món tại quán lẩu"
+                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-bold"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Cấp độ
+                  </label>
+                  <select
+                    value={dialogueForm.difficulty}
+                    onChange={(e) =>
+                      setDialogueForm((prev) => ({
+                        ...prev,
+                        difficulty: e.target.value as HskLevel,
+                      }))
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm font-extrabold bg-white"
+                  >
+                    {HSK_OPTIONS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Phụ đề (Tiếng Trung / Tiếng Việt)
+                  </label>
+                  <input
+                    type="text"
+                    value={dialogueForm.subtitle}
+                    onChange={(e) =>
+                      setDialogueForm((prev) => ({ ...prev, subtitle: e.target.value }))
+                    }
+                    placeholder="在火锅店点菜"
+                    className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 font-hanzi text-sm font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Mô tả ngắn
+                  </label>
+                  <input
+                    type="text"
+                    value={dialogueForm.description}
+                    onChange={(e) =>
+                      setDialogueForm((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                    placeholder="Luyện gọi nước lẩu, đồ nhúng và thanh toán"
+                    className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-extrabold text-slate-800">
+                    Các câu thoại ({dialogueForm.lines.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={handleAddDialogueLine}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-extrabold text-xs border border-sky-200 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Thêm câu thoại
+                  </button>
+                </div>
+
+                {dialogueForm.lines.map((line, index) => (
+                  <div
+                    key={line.id}
+                    className="rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-sky-700 uppercase">
+                        Câu #{index + 1}
+                      </span>
+                      {dialogueForm.lines.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDialogueLine(line.id)}
+                          className="text-xs font-bold text-rose-500 hover:text-rose-700 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa câu
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={line.speaker}
+                        onChange={(e) =>
+                          handleUpdateDialogueLine(line.id, 'speaker', e.target.value)
+                        }
+                        placeholder="Tên nhân vật (VD: Phục vụ)"
+                        className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold"
+                      />
+                      <input
+                        type="text"
+                        value={line.audioPath ?? ''}
+                        onChange={(e) =>
+                          handleUpdateDialogueLine(line.id, 'audioPath', e.target.value)
+                        }
+                        placeholder={getDefaultDialogueAudioPath(
+                          editingDialogue?.id ?? 'custom',
+                          line.id
+                        )}
+                        className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-white font-mono text-xs"
+                      />
+                    </div>
+
+                    <input
+                      type="text"
+                      required
+                      value={line.hanzi}
+                      onChange={(e) =>
+                        handleUpdateDialogueLine(line.id, 'hanzi', e.target.value)
+                      }
+                      placeholder="Câu chữ Hán *"
+                      className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white font-hanzi text-base font-bold"
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={line.pinyin}
+                        onChange={(e) =>
+                          handleUpdateDialogueLine(line.id, 'pinyin', e.target.value)
+                        }
+                        placeholder="Pinyin"
+                        className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={line.translation}
+                        onChange={(e) =>
+                          handleUpdateDialogueLine(line.id, 'translation', e.target.value)
+                        }
+                        placeholder="Dịch tiếng Việt"
+                        className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs font-semibold"
+                      />
+                    </div>
+
+                    <input
+                      type="text"
+                      value={line.contextTip ?? ''}
+                      onChange={(e) =>
+                        handleUpdateDialogueLine(line.id, 'contextTip', e.target.value)
+                      }
+                      placeholder="Mẹo ngữ cảnh / lưu ý giao tiếp (tùy chọn)"
+                      className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs"
+                    />
+
+                    <div>
+                      <p className="text-[11px] font-extrabold text-slate-500 mb-1.5">
+                        Từ vựng trọng tâm trong câu (bấm để chọn):
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl bg-white border border-slate-200">
+                        {vocabularies.slice(0, 40).map((word) => {
+                          const selected = line.focusWordIds.includes(word.id);
+                          return (
+                            <button
+                              key={word.id}
+                              type="button"
+                              onClick={() => handleToggleLineFocusWord(line.id, word.id)}
+                              className={`px-2 py-0.5 rounded-lg text-xs font-hanzi font-bold border transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-emerald-500 text-white border-emerald-600'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50'
+                              }`}
+                            >
+                              {word.hanzi}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsDialogueModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  Lưu hội thoại
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

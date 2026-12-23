@@ -1,0 +1,262 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  MessageSquareText,
+  Layers,
+  CheckCircle2,
+  Headphones,
+  ScanText,
+  FolderKanban,
+  Settings,
+  Flame,
+  Zap,
+  Trophy,
+  Sparkles,
+} from 'lucide-react';
+import type { ActiveTab } from '../../types';
+import { useApp } from '../../context/AppContext';
+import { calculateLevelFromXp } from '../../services/gamificationService';
+
+interface NavigationShellProps {
+  children: React.ReactNode;
+}
+
+interface NavItem {
+  id: ActiveTab;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+  activeColor: string;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'dashboard',
+    label: 'Tổng quan',
+    shortLabel: 'Tổng quan',
+    icon: LayoutDashboard,
+    activeColor: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+  },
+  {
+    id: 'dialogues',
+    label: 'Hội thoại',
+    shortLabel: 'Hội thoại',
+    icon: MessageSquareText,
+    activeColor: 'bg-sky-50 text-sky-700 border-sky-300',
+  },
+  {
+    id: 'flashcards',
+    label: 'Flashcard SRS',
+    shortLabel: 'SRS',
+    icon: Layers,
+    activeColor: 'bg-amber-50 text-amber-700 border-amber-300',
+  },
+  {
+    id: 'quiz',
+    label: 'Trắc nghiệm',
+    shortLabel: 'Quiz',
+    icon: CheckCircle2,
+    activeColor: 'bg-violet-50 text-violet-700 border-violet-300',
+  },
+  {
+    id: 'listening',
+    label: 'Nghe & Điền từ',
+    shortLabel: 'Nghe',
+    icon: Headphones,
+    activeColor: 'bg-rose-50 text-rose-700 border-rose-300',
+  },
+  {
+    id: 'import',
+    label: 'Nhập liệu & OCR',
+    shortLabel: 'OCR',
+    icon: ScanText,
+    activeColor: 'bg-teal-50 text-teal-700 border-teal-300',
+  },
+  {
+    id: 'manager',
+    label: 'Quản lý nội dung',
+    shortLabel: 'Quản lý',
+    icon: FolderKanban,
+    activeColor: 'bg-indigo-50 text-indigo-700 border-indigo-300',
+  },
+  {
+    id: 'settings',
+    label: 'Cài đặt',
+    shortLabel: 'Cài đặt',
+    icon: Settings,
+    activeColor: 'bg-slate-100 text-slate-800 border-slate-300',
+  },
+];
+
+export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) => {
+  const { activeTab, setActiveTab, progress, settings, xpToast } = useApp();
+
+  const dailyGoalPercent = Math.min(
+    100,
+    Math.round((progress.dailyXpEarned / Math.max(1, settings.dailyXpGoal)) * 100)
+  );
+  const levelInfo = calculateLevelFromXp(progress.xp);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col lg:flex-row">
+      <aside className="hidden lg:flex lg:flex-col lg:w-[260px] lg:fixed lg:inset-y-0 bg-white border-r-2 border-slate-200 z-30">
+        <div className="px-5 py-5 border-b-2 border-slate-100 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 flex items-center justify-center text-white shadow-sm">
+            <span className="font-hanzi text-2xl font-bold leading-none">汉</span>
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              HanziQuest
+            </h1>
+            <p className="text-xs font-semibold text-emerald-600">
+              Chinh phục Tiếng Trung
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold border-2 transition-all cursor-pointer ${
+                  isActive
+                    ? item.activeColor
+                    : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t-2 border-slate-100">
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-400 border-b-2 border-amber-600 flex items-center justify-center text-white">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Cấp độ {progress.level}
+                  </p>
+                  <p className="text-sm font-extrabold text-slate-800">
+                    {progress.xp} XP
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700 text-xs font-extrabold">
+                <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                {progress.streakDays}
+              </span>
+            </div>
+            <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-emerald-200">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                style={{ width: `${levelInfo.progressPercent}%` }}
+              />
+            </div>
+            <p className="text-[11px] font-semibold text-slate-500 mt-1.5 text-right">
+              {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP lên cấp {levelInfo.level + 1}
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex-1 lg:pl-[260px] flex flex-col min-h-screen">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b-2 border-slate-200">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 flex items-center justify-center text-white">
+                <span className="font-hanzi text-lg font-bold leading-none">汉</span>
+              </div>
+              <span className="text-lg font-extrabold text-slate-900">HanziQuest</span>
+            </div>
+
+            <div className="hidden lg:flex items-center gap-2 text-sm font-bold text-slate-500">
+              <Sparkles className="w-4 h-4 text-emerald-500" />
+              <span>
+                {NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'HanziQuest'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-amber-200 text-amber-700 font-extrabold text-xs sm:text-sm">
+                <Flame className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
+                <span>{progress.streakDays} ngày</span>
+              </div>
+
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 border-2 border-violet-200 text-violet-700 font-extrabold text-xs sm:text-sm">
+                <Zap className="w-4 h-4 fill-violet-500 text-violet-500 shrink-0" />
+                <span>Cấp {progress.level}</span>
+                <span className="hidden sm:inline text-violet-400">•</span>
+                <span className="hidden sm:inline">{progress.xp} XP</span>
+              </div>
+
+              <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 border-2 border-emerald-200">
+                <div className="w-24 h-2.5 bg-white rounded-full overflow-hidden border border-emerald-200">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                    style={{ width: `${dailyGoalPercent}%` }}
+                  />
+                </div>
+                <span className="text-xs font-extrabold text-emerald-700 whitespace-nowrap">
+                  {progress.dailyXpEarned} / {settings.dailyXpGoal} XP
+                </span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {xpToast && (
+          <div className="fixed top-20 right-4 sm:right-6 z-50 animate-bounce">
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 border-2 border-amber-500 border-b-4 text-slate-900 font-extrabold shadow-lg">
+              <Zap className="w-5 h-5 fill-white text-white" />
+              <span>+{xpToast.amount} XP</span>
+              {xpToast.label && (
+                <span className="text-xs font-bold text-amber-950/80 hidden sm:inline">
+                  • {xpToast.label}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-8">
+          {children}
+        </main>
+      </div>
+
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200 px-2 py-1.5">
+        <div className="flex items-center justify-between overflow-x-auto gap-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center justify-center min-w-[60px] flex-1 py-1.5 px-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-emerald-50 text-emerald-600'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Icon className="w-5 h-5 mb-0.5" />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+};
