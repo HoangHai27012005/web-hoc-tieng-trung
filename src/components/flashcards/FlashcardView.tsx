@@ -1,0 +1,504 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  RotateCw,
+  Sparkles,
+  Layers,
+  Clock,
+  CheckCircle2,
+  Eye,
+  Trophy,
+  RefreshCw,
+  Filter,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { getDueWords, getSrsStats } from '../../services/srsService';
+import { AudioButton } from '../common/AudioButton';
+import type { HskLevel, SrsRating, VocabWord } from '../../types';
+
+type QueueMode = 'due' | 'all';
+type LevelFilter = 'ALL' | HskLevel;
+
+const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
+  { value: 'ALL', label: 'Tất cả cấp độ' },
+  { value: 'HSK1', label: 'HSK1' },
+  { value: 'HSK2', label: 'HSK2' },
+  { value: 'HSK3', label: 'HSK3' },
+  { value: 'HSK4', label: 'HSK4' },
+  { value: 'Custom', label: 'Custom' },
+];
+
+const RATING_BUTTONS: {
+  rating: SrsRating;
+  label: string;
+  sublabel: string;
+  classes: string;
+}[] = [
+  {
+    rating: 'again',
+    label: 'Quên',
+    sublabel: 'Again · 1 ngày',
+    classes: 'bg-rose-500 hover:bg-rose-400 border-rose-700 text-white',
+  },
+  {
+    rating: 'hard',
+    label: 'Khó',
+    sublabel: 'Hard · Ôn sớm',
+    classes: 'bg-amber-500 hover:bg-amber-400 border-amber-700 text-white',
+  },
+  {
+    rating: 'good',
+    label: 'Tốt',
+    sublabel: 'Good · Chuẩn SM-2',
+    classes: 'bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white',
+  },
+  {
+    rating: 'easy',
+    label: 'Dễ',
+    sublabel: 'Easy · Giãn cách xa',
+    classes: 'bg-sky-500 hover:bg-sky-400 border-sky-700 text-white',
+  },
+];
+
+export const FlashcardView: React.FC = () => {
+  const { vocabularies, reviewVocabulary } = useApp();
+  const [queueMode, setQueueMode] = useState<QueueMode>('due');
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [sessionQueue, setSessionQueue] = useState<VocabWord[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [reviewedCount, setReviewedCount] = useState(0);
+  const [sessionComplete, setSessionComplete] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
+
+  const srsStats = useMemo(() => getSrsStats(vocabularies), [vocabularies]);
+
+  const categories = useMemo(() => {
+    const unique = new Set<string>();
+    for (const word of vocabularies) {
+      if (word.category) {
+        unique.add(word.category);
+      }
+    }
+    return Array.from(unique).sort();
+  }, [vocabularies]);
+
+  const filteredPool = useMemo(() => {
+    const base = queueMode === 'due' ? getDueWords(vocabularies) : vocabularies;
+    return base.filter((word) => {
+      const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
+      const matchesCategory = categoryFilter === 'ALL' || word.category === categoryFilter;
+      return matchesLevel && matchesCategory;
+    });
+  }, [vocabularies, queueMode, levelFilter, categoryFilter]);
+
+  useEffect(() => {
+    setSessionQueue(filteredPool);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    setShowHint(false);
+    setReviewedCount(0);
+    setSessionComplete(false);
+  }, [queueMode, levelFilter, categoryFilter, sessionKey]);
+
+  const currentCard = sessionQueue[currentIndex] ?? null;
+
+  const handleRate = (rating: SrsRating) => {
+    if (!currentCard) {
+      return;
+    }
+    reviewVocabulary(currentCard.id, rating);
+    const nextReviewed = reviewedCount + 1;
+    setReviewedCount(nextReviewed);
+    setIsFlipped(false);
+    setShowHint(false);
+
+    if (currentIndex + 1 >= sessionQueue.length) {
+      setSessionComplete(true);
+    } else {
+      setCurrentIndex((prev) => prev + 1);
+    }
+  };
+
+  const handleRestartSession = () => {
+    setSessionKey((prev) => prev + 1);
+  };
+
+  const progressPercent =
+    sessionQueue.length > 0
+      ? Math.round(((sessionComplete ? sessionQueue.length : currentIndex) / sessionQueue.length) * 100)
+      : 0;
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div className="bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500 rounded-2xl p-6 text-white shadow-md border-b-4 border-violet-700">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2">
+              <Sparkles size={14} />
+              <span>Hệ thống lặp lại ngắt quãng SM-2</span>
+            </div>
+            <h1 className="text-2xl md:text-3xl font-black tracking-tight">
+              Flashcards Ghi Nhớ Thông Minh
+            </h1>
+            <p className="text-violet-100 text-sm md:text-base mt-1 font-medium">
+              Lật thẻ để kiểm tra nghĩa, nghe phát âm chuẩn và tự đánh giá mức độ thuộc lòng.
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 shrink-0">
+            <div className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20">
+              <div className="text-xl font-black">{srsStats.dueCount}</div>
+              <div className="text-[11px] font-bold text-violet-100">Cần ôn</div>
+            </div>
+            <div className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20">
+              <div className="text-xl font-black">{srsStats.learningCount}</div>
+              <div className="text-[11px] font-bold text-violet-100">Đang học</div>
+            </div>
+            <div className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20">
+              <div className="text-xl font-black">{srsStats.masteredCount}</div>
+              <div className="text-[11px] font-bold text-violet-100">Đã thuộc</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setQueueMode('due')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+                queueMode === 'due'
+                  ? 'bg-violet-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Clock size={15} />
+              <span>Cần ôn hôm nay ({srsStats.dueCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setQueueMode('all')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+                queueMode === 'all'
+                  ? 'bg-violet-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Layers size={15} />
+              <span>Tất cả từ vựng ({srsStats.total})</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
+              <Filter size={14} />
+            </div>
+            <select
+              value={levelFilter}
+              onChange={(event) => setLevelFilter(event.target.value as LevelFilter)}
+              className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:border-violet-500 focus:outline-none cursor-pointer"
+            >
+              {LEVEL_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+              className="px-3 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:border-violet-500 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">Tất cả chủ đề</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {sessionQueue.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
+              <span>
+                Thẻ {Math.min(currentIndex + 1, sessionQueue.length)} / {sessionQueue.length}
+              </span>
+              <span className="text-violet-600">{progressPercent}% hoàn thành</span>
+            </div>
+            <div className="h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+              <div
+                className="h-full bg-gradient-to-r from-violet-500 to-emerald-500 rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {sessionComplete ? (
+        <div className="bg-white rounded-2xl border-2 border-emerald-200 border-b-4 p-8 md:p-10 text-center space-y-5 shadow-sm">
+          <div className="w-20 h-20 rounded-3xl bg-amber-100 border-2 border-amber-300 text-amber-500 flex items-center justify-center mx-auto">
+            <Trophy size={40} />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-2xl md:text-3xl font-black text-slate-800">
+              Xuất sắc! Bạn đã hoàn thành phiên ôn tập
+            </h2>
+            <p className="text-slate-500 font-semibold">
+              Bạn vừa ôn xong <span className="text-emerald-600 font-black">{reviewedCount}</span> thẻ từ vựng và cập nhật lịch nhắc SM-2.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleRestartSession}
+              className="btn-gamified inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-extrabold border-b-4 border-violet-700 cursor-pointer"
+            >
+              <RefreshCw size={18} />
+              <span>Ôn lại bộ thẻ này</span>
+            </button>
+            {queueMode === 'due' && (
+              <button
+                type="button"
+                onClick={() => setQueueMode('all')}
+                className="btn-gamified inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold border-b-4 border-emerald-700 cursor-pointer"
+              >
+                <Layers size={18} />
+                <span>Luyện thêm tất cả từ vựng</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : !currentCard ? (
+        <div className="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-10 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-500 flex items-center justify-center mx-auto">
+            <CheckCircle2 size={34} />
+          </div>
+          <h2 className="text-xl font-black text-slate-800">
+            {queueMode === 'due'
+              ? 'Tuyệt vời! Hôm nay không còn từ nào đến hạn ôn'
+              : 'Không có từ vựng nào khớp với bộ lọc hiện tại'}
+          </h2>
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            {queueMode === 'due'
+              ? 'Bạn có thể chuyển sang chế độ Tất cả từ vựng để ôn tập tự do hoặc học thêm bài hội thoại mới.'
+              : 'Hãy thử đổi cấp độ HSK hoặc chủ đề để hiển thị thẻ từ vựng.'}
+          </p>
+          <div className="flex justify-center gap-3">
+            {queueMode === 'due' && (
+              <button
+                type="button"
+                onClick={() => setQueueMode('all')}
+                className="btn-gamified px-5 py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-sm border-b-4 border-violet-700 cursor-pointer"
+              >
+                Xem tất cả từ vựng
+              </button>
+            )}
+            {(levelFilter !== 'ALL' || categoryFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLevelFilter('ALL');
+                  setCategoryFilter('ALL');
+                }}
+                className="btn-gamified px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 cursor-pointer"
+              >
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className="perspective-1000">
+            <div
+              onClick={() => setIsFlipped((prev) => !prev)}
+              className={`relative w-full min-h-[380px] md:min-h-[410px] transition-transform duration-500 transform-style-3d cursor-pointer ${
+                isFlipped ? 'rotate-y-180' : ''
+              }`}
+            >
+              <div className="absolute inset-0 backface-hidden bg-white rounded-3xl border-2 border-slate-200 border-b-4 shadow-sm p-6 md:p-8 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-violet-100 text-violet-700 border border-violet-200">
+                      {currentCard.hskLevel}
+                    </span>
+                    <span className="px-3 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">
+                      {currentCard.category}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-slate-400 inline-flex items-center gap-1">
+                    <RotateCw size={13} />
+                    <span>Nhấn vào thẻ để lật</span>
+                  </span>
+                </div>
+
+                <div className="text-center space-y-5 my-auto py-4">
+                  <div className="font-hanzi text-6xl md:text-7xl font-black text-slate-900 tracking-wide">
+                    {currentCard.hanzi}
+                  </div>
+                  <div className="flex items-center justify-center gap-3">
+                    <AudioButton
+                      text={currentCard.hanzi}
+                      audioPath={currentCard.audioPath}
+                      size="lg"
+                      variant="pill"
+                      label="Nghe phát âm"
+                    />
+                  </div>
+                  {showHint ? (
+                    <div className="inline-block bg-amber-50 border-2 border-amber-200 rounded-xl px-4 py-2 text-sm font-bold text-amber-800">
+                      Gợi ý Pinyin: <span className="text-amber-950 font-black">{currentCard.pinyin}</span>
+                    </div>
+                  ) : (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setShowHint(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-400 hover:text-amber-600 transition-colors cursor-pointer"
+                      >
+                        <Eye size={14} />
+                        <span>Hiện gợi ý Pinyin</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-center">
+                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-500">
+                    Mặt trước · Chạm để xem nghĩa và ví dụ
+                  </span>
+                </div>
+              </div>
+
+              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-white to-emerald-50/60 rounded-3xl border-2 border-emerald-300 border-b-4 shadow-sm p-6 md:p-8 flex flex-col justify-between overflow-y-auto">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      {currentCard.hskLevel}
+                    </span>
+                    {currentCard.partOfSpeech && (
+                      <span className="px-3 py-1 rounded-xl text-xs font-bold bg-sky-100 text-sky-700 border border-sky-200">
+                        {currentCard.partOfSpeech}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <AudioButton
+                      text={currentCard.hanzi}
+                      audioPath={currentCard.audioPath}
+                      size="sm"
+                      variant="pill"
+                      label="Chuẩn"
+                    />
+                    <AudioButton
+                      text={currentCard.hanzi}
+                      audioPath={currentCard.audioPath}
+                      size="sm"
+                      variant="subtle"
+                      speechRate={0.75}
+                      label="0.75x"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-4 my-auto py-3">
+                  <div className="text-center space-y-1">
+                    <div className="font-hanzi text-4xl font-black text-slate-900">
+                      {currentCard.hanzi}
+                    </div>
+                    <div className="text-lg font-extrabold text-emerald-600">
+                      {currentCard.pinyin}
+                    </div>
+                    <div className="text-xl md:text-2xl font-black text-slate-800 pt-1">
+                      {currentCard.meaning}
+                    </div>
+                  </div>
+
+                  {currentCard.exampleSentence && (
+                    <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                          Ví dụ ngữ cảnh
+                        </span>
+                        <AudioButton
+                          text={currentCard.exampleSentence}
+                          size="sm"
+                          variant="subtle"
+                        />
+                      </div>
+                      <p className="font-hanzi text-base font-bold text-slate-800">
+                        {currentCard.exampleSentence}
+                      </p>
+                      {currentCard.examplePinyin && (
+                        <p className="text-xs font-semibold text-emerald-600">
+                          {currentCard.examplePinyin}
+                        </p>
+                      )}
+                      {currentCard.exampleMeaning && (
+                        <p className="text-xs font-semibold text-slate-500">
+                          {currentCard.exampleMeaning}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {currentCard.contextNotes && (
+                    <div className="bg-amber-50/90 rounded-xl border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-900">
+                      <span className="font-extrabold">Ghi chú: </span>
+                      {currentCard.contextNotes}
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-center text-[11px] font-bold text-slate-400">
+                  Đã ôn {currentCard.srs.repetitions} lần · Chu kỳ hiện tại: {currentCard.srs.intervalDays} ngày
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {!isFlipped ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setIsFlipped(true)}
+                className="btn-gamified w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-violet-500 hover:bg-violet-400 text-white font-black text-base border-b-4 border-violet-700 shadow-sm cursor-pointer inline-flex items-center justify-center gap-2"
+              >
+                <RotateCw size={18} />
+                <span>Lật thẻ xem đáp án</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="text-center text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Đánh giá mức độ ghi nhớ của bạn
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {RATING_BUTTONS.map((btn) => (
+                  <button
+                    key={btn.rating}
+                    type="button"
+                    onClick={() => handleRate(btn.rating)}
+                    className={`btn-gamified py-3 px-3 rounded-2xl border-b-4 font-extrabold text-center shadow-xs cursor-pointer ${btn.classes}`}
+                  >
+                    <div className="text-base font-black">{btn.label}</div>
+                    <div className="text-[11px] opacity-90 font-bold mt-0.5">{btn.sublabel}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
