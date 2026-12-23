@@ -1,0 +1,69 @@
+import { AppProvider, useApp } from './context/AppContext';
+import { NavigationShell } from './components/layout/NavigationShell';
+import { DailyCheckInModal } from './components/common/DailyCheckInModal';
+import { DashboardView } from './components/dashboard/DashboardView';
+import { DialogueListView } from './components/dialogues/DialogueListView';
+import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
+import { FlashcardView } from './components/flashcards/FlashcardView';
+import { QuizView } from './components/quiz/QuizView';
+import { ListeningView } from './components/listening/ListeningView';
+import { ImportStudioView } from './components/import/ImportStudioView';
+import { ContentManagerView } from './components/manager/ContentManagerView';
+import { SettingsView } from './components/settings/SettingsView';
+
+function MainContent() {
+  const { isLoading, activeTab, selectedScenarioId } = useApp();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-3xl font-hanzi font-bold shadow-lg animate-bounce">
+            汉
+          </div>
+          <p className="text-slate-600 font-bold text-lg">Đang tải HanziQuest...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const renderActiveView = () => {
+    switch (activeTab) {
+      case 'dashboard':
+        return <DashboardView />;
+      case 'dialogues':
+        return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
+      case 'flashcards':
+        return <FlashcardView />;
+      case 'quiz':
+        return <QuizView />;
+      case 'listening':
+        return <ListeningView />;
+      case 'import':
+        return <ImportStudioView />;
+      case 'manager':
+        return <ContentManagerView />;
+      case 'settings':
+        return <SettingsView />;
+      default:
+        return <DashboardView />;
+    }
+  };
+
+  return (
+    <NavigationShell>
+      {renderActiveView()}
+      <DailyCheckInModal />
+    </NavigationShell>
+  );
+}
+
+export function App() {
+  return (
+    <AppProvider>
+      <MainContent />
+    </AppProvider>
+  );
+}
+
+export default App;
