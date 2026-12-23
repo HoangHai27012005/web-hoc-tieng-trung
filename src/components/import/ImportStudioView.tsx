@@ -32,7 +32,7 @@ type ImportMode = 'text' | 'document' | 'image';
 const HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
 
 export const ImportStudioView: React.FC = () => {
-  const { settings, addVocabulariesBatch, awardXp } = useApp();
+  const { settings, addVocabulariesBatch } = useApp();
 
   const [mode, setMode] = useState<ImportMode>('text');
   const [pastedText, setPastedText] = useState('');
@@ -316,9 +316,10 @@ export const ImportStudioView: React.FC = () => {
       contextNotes: item.contextNotes,
     }));
 
-    await addVocabulariesBatch(inputs);
-    awardXp(20, 'Nhập từ vựng mới');
-    setSuccessMsg(`Đã lưu thành công ${selected.length} từ vựng vào kho cá nhân (+20 XP)!`);
+    const { added, skippedCount } = await addVocabulariesBatch(inputs);
+    const dedupeNote =
+      skippedCount > 0 ? ` (đã tự động gộp ${skippedCount} từ trùng chữ Hán)` : '';
+    setSuccessMsg(`Đã lưu ${added.length} từ mới vào kho cá nhân${dedupeNote}!`);
     setErrorMsg(null);
     setCandidates((prev) => prev.filter((item) => !item.selected));
   };

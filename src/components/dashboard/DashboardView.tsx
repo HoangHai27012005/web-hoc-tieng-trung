@@ -3,7 +3,7 @@ import {
   Flame,
   Layers,
   MessageSquareText,
-  Zap,
+  Gamepad2,
   Trophy,
   ArrowRight,
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
   Compass,
   BookOpen,
   Award,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
@@ -24,8 +25,8 @@ function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
   switch (iconName) {
     case 'Flame':
       return <Flame className="w-5 h-5" style={iconStyle} />;
-    case 'Zap':
-      return <Zap className="w-5 h-5" style={iconStyle} />;
+    case 'Gamepad2':
+      return <Gamepad2 className="w-5 h-5" style={iconStyle} />;
     case 'Trophy':
       return <Trophy className="w-5 h-5" style={iconStyle} />;
     case 'MessageCircle':
@@ -38,6 +39,8 @@ function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
       return <Award className="w-5 h-5" style={iconStyle} />;
     case 'Layers':
       return <Layers className="w-5 h-5" style={iconStyle} />;
+    case 'Sparkles':
+      return <Sparkles className="w-5 h-5" style={iconStyle} />;
     default:
       return <Trophy className="w-5 h-5" style={iconStyle} />;
   }
@@ -66,21 +69,21 @@ export const DashboardView: React.FC = () => {
   const {
     vocabularies,
     dialogues,
+    roleplays,
+    todayRoleplay,
     progress,
-    settings,
     setActiveTab,
     setSelectedScenarioId,
   } = useApp();
 
   const srsStats = getSrsStats(vocabularies);
-  const dailyPercent = Math.min(
-    100,
-    Math.round((progress.dailyXpEarned / Math.max(1, settings.dailyXpGoal)) * 100)
-  );
   const lastFourteenDays = getLastFourteenDays();
   const checkInSet = new Set(progress.checkInHistory);
   const unlockedBadgeSet = new Set(progress.badges);
   const completedDialogueSet = new Set(progress.completedDialogueIds);
+  const isTodayRoleplayDone = todayRoleplay
+    ? progress.completedRoleplayIds.includes(todayRoleplay.id)
+    : false;
 
   const recommendedScenarios = dialogues.slice(0, 6);
 
@@ -102,23 +105,21 @@ export const DashboardView: React.FC = () => {
               Hôm nay bạn đã sẵn sàng chinh phục tiếng Trung chưa?
             </h2>
             <p className="text-emerald-50 text-sm sm:text-base font-semibold">
-              Chuỗi hiện tại của bạn là{' '}
+              Chuỗi điểm danh hiện tại của bạn là{' '}
               <span className="font-extrabold text-amber-300">
                 {progress.streakDays} ngày
               </span>
-              . Hoàn thành mục tiêu{' '}
-              <span className="font-extrabold text-white">{settings.dailyXpGoal} XP</span>{' '}
-              hôm nay để giữ vững phong độ!
+              . Luyện tập mỗi ngày với tình huống nhập vai, hội thoại thực tế và SRS để ghi nhớ bền lâu!
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('dialogues')}
+                onClick={() => setActiveTab('roleplay')}
                 className="btn-gamified inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm border-b-4 border-emerald-200 cursor-pointer"
               >
-                <MessageSquareText className="w-4 h-4" />
-                Tiếp tục hội thoại
+                <Gamepad2 className="w-4 h-4" />
+                Nhập vai hôm nay
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -132,33 +133,60 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white/15 backdrop-blur-xs rounded-2xl p-5 border-2 border-white/25 min-w-[240px]">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-100">
-                Mục tiêu hôm nay
-              </span>
-              <span className="text-sm font-extrabold text-amber-300">
-                {dailyPercent}%
-              </span>
+          {todayRoleplay && (
+            <div className="bg-white/15 backdrop-blur-xs rounded-2xl p-5 border-2 border-white/25 lg:max-w-sm w-full space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-200">
+                  <Gamepad2 className="w-4 h-4" />
+                  Nhập vai hôm nay
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                    isTodayRoleplayDone
+                      ? 'bg-emerald-300/30 text-white border border-white/30'
+                      : 'bg-amber-400 text-slate-900'
+                  }`}
+                >
+                  {isTodayRoleplayDone ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Đã hoàn thành
+                    </>
+                  ) : (
+                    'Chưa hoàn thành'
+                  )}
+                </span>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <span className="text-3xl leading-none shrink-0">{todayRoleplay.icon}</span>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-extrabold text-white leading-snug">
+                    {todayRoleplay.title}
+                  </h3>
+                  <p className="text-xs font-semibold text-emerald-100 mt-0.5 line-clamp-2">
+                    {todayRoleplay.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-50 bg-black/15 rounded-xl px-3 py-2">
+                <Users className="w-4 h-4 shrink-0 text-amber-300" />
+                <span className="truncate">
+                  {todayRoleplay.userRole} vs {todayRoleplay.partnerRole}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('roleplay')}
+                className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm border-b-4 border-emerald-200 cursor-pointer"
+              >
+                <span>{isTodayRoleplayDone ? 'Chơi lại tình huống' : 'Vào vai ngay'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
-            <div className="text-2xl font-extrabold mb-3">
-              {progress.dailyXpEarned}{' '}
-              <span className="text-sm font-bold text-emerald-100">
-                / {settings.dailyXpGoal} XP
-              </span>
-            </div>
-            <div className="w-full h-3.5 bg-emerald-900/40 rounded-full overflow-hidden border border-white/20">
-              <div
-                className="h-full bg-amber-400 rounded-full transition-all duration-500"
-                style={{ width: `${dailyPercent}%` }}
-              />
-            </div>
-            <p className="text-xs font-semibold text-emerald-100 mt-2">
-              {dailyPercent >= 100
-                ? 'Đã hoàn thành mục tiêu hôm nay!'
-                : `Còn ${Math.max(0, settings.dailyXpGoal - progress.dailyXpEarned)} XP nữa để đạt mục tiêu`}
-            </p>
-          </div>
+          )}
         </div>
       </section>
 
@@ -169,7 +197,7 @@ export const DashboardView: React.FC = () => {
           </div>
           <div>
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Streak hiện tại
+              Chuỗi điểm danh
             </p>
             <p className="text-2xl font-extrabold text-slate-900">
               {progress.streakDays} ngày
@@ -215,18 +243,18 @@ export const DashboardView: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-violet-100 border-2 border-violet-200 flex items-center justify-center text-violet-600 shrink-0">
-            <Zap className="w-6 h-6 fill-violet-500" />
+          <div className="w-12 h-12 rounded-2xl bg-fuchsia-100 border-2 border-fuchsia-200 flex items-center justify-center text-fuchsia-600 shrink-0">
+            <Gamepad2 className="w-6 h-6" />
           </div>
           <div>
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Tổng XP & Cấp độ
+              Nhập vai đã hoàn thành
             </p>
             <p className="text-2xl font-extrabold text-slate-900">
-              {progress.xp} XP
+              {progress.completedRoleplayIds.length} / {roleplays.length}
             </p>
-            <p className="text-xs font-semibold text-violet-600">
-              Cấp độ {progress.level}
+            <p className="text-xs font-semibold text-fuchsia-600">
+              Phản xạ đối đáp hằng ngày
             </p>
           </div>
         </div>

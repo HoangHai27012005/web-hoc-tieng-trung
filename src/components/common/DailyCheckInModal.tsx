@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Check, Sparkles, Zap } from 'lucide-react';
+import { Flame, Check, Sparkles, Gamepad2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 function getLastSevenDays(): { dateKey: string; dayLabel: string }[] {
@@ -21,7 +21,7 @@ function getLastSevenDays(): { dateKey: string; dayLabel: string }[] {
 }
 
 export const DailyCheckInModal: React.FC = () => {
-  const { checkInModal, dismissCheckInModal, progress } = useApp();
+  const { checkInModal, dismissCheckInModal, progress, setActiveTab } = useApp();
 
   if (!checkInModal) {
     return null;
@@ -30,6 +30,11 @@ export const DailyCheckInModal: React.FC = () => {
   const lastSevenDays = getLastSevenDays();
   const historySet = new Set(progress.checkInHistory);
   const todayKey = lastSevenDays[lastSevenDays.length - 1]?.dateKey;
+
+  const handlePlayTodayRoleplay = () => {
+    setActiveTab('roleplay');
+    dismissCheckInModal();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
@@ -53,13 +58,6 @@ export const DailyCheckInModal: React.FC = () => {
         </div>
 
         <div className="p-6 space-y-6">
-          <div className="flex items-center justify-center">
-            <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-700 font-extrabold text-lg">
-              <Zap className="w-5 h-5 fill-amber-500 text-amber-500" />
-              <span>+{checkInModal.xpAwarded} XP thưởng điểm danh</span>
-            </div>
-          </div>
-
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 text-center mb-3">
               Chuỗi 7 ngày gần nhất
@@ -92,13 +90,24 @@ export const DailyCheckInModal: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={dismissCheckInModal}
-            className="btn-gamified w-full py-3.5 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base border-b-4 border-emerald-700 cursor-pointer"
-          >
-            Bắt đầu học ngay!
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={handlePlayTodayRoleplay}
+              className="btn-gamified w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-extrabold text-base border-b-4 border-fuchsia-700 cursor-pointer"
+            >
+              <Gamepad2 className="w-5 h-5" />
+              <span>Chơi nhập vai hôm nay</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={dismissCheckInModal}
+              className="btn-gamified w-full py-3.5 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base border-b-4 border-emerald-700 cursor-pointer"
+            >
+              Bắt đầu học ngay!
+            </button>
+          </div>
         </div>
       </div>
     </div>

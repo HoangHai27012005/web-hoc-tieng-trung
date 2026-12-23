@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard,
+  Gamepad2,
   MessageSquareText,
   Layers,
   CheckCircle2,
@@ -9,13 +10,11 @@ import {
   FolderKanban,
   Settings,
   Flame,
-  Zap,
-  Trophy,
   Sparkles,
+  BookOpenCheck,
 } from 'lucide-react';
 import type { ActiveTab } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { calculateLevelFromXp } from '../../services/gamificationService';
 
 interface NavigationShellProps {
   children: React.ReactNode;
@@ -36,6 +35,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Tổng quan',
     icon: LayoutDashboard,
     activeColor: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+  },
+  {
+    id: 'roleplay',
+    label: 'Nhập vai',
+    shortLabel: 'Nhập vai',
+    icon: Gamepad2,
+    activeColor: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300',
   },
   {
     id: 'dialogues',
@@ -89,13 +95,22 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) => {
-  const { activeTab, setActiveTab, progress, settings, xpToast } = useApp();
+  const {
+    activeTab,
+    setActiveTab,
+    progress,
+    vocabularies,
+    todayRoleplay,
+    noticeToast,
+  } = useApp();
 
-  const dailyGoalPercent = Math.min(
-    100,
-    Math.round((progress.dailyXpEarned / Math.max(1, settings.dailyXpGoal)) * 100)
-  );
-  const levelInfo = calculateLevelFromXp(progress.xp);
+  const masteredCount = progress.masteredWordIds.length;
+  const totalVocab = vocabularies.length;
+  const masteredPercent =
+    totalVocab > 0 ? Math.min(100, Math.round((masteredCount / totalVocab) * 100)) : 0;
+  const isTodayRoleplayDone = todayRoleplay
+    ? progress.completedRoleplayIds.includes(todayRoleplay.id)
+    : false;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col lg:flex-row">
@@ -137,34 +152,37 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
         </nav>
 
         <div className="p-4 border-t-2 border-slate-100">
-          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5">
-            <div className="flex items-center justify-between mb-2">
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-amber-50/70 border-2 border-emerald-200 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-amber-400 border-b-2 border-amber-600 flex items-center justify-center text-white">
-                  <Trophy className="w-4 h-4" />
+                  <Flame className="w-4 h-4 fill-white" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Cấp độ {progress.level}
+                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    Chuỗi điểm danh
                   </p>
                   <p className="text-sm font-extrabold text-slate-800">
-                    {progress.xp} XP
+                    {progress.streakDays} ngày liên tiếp
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-700 text-xs font-extrabold">
-                <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                {progress.streakDays}
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-extrabold">
+                <BookOpenCheck className="w-3.5 h-3.5" />
+                {masteredCount}
               </span>
             </div>
             <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-emerald-200">
               <div
                 className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-                style={{ width: `${levelInfo.progressPercent}%` }}
+                style={{ width: `${masteredPercent}%` }}
               />
             </div>
-            <p className="text-[11px] font-semibold text-slate-500 mt-1.5 text-right">
-              {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP lên cấp {levelInfo.level + 1}
+            <p className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+              <span>Từ đã thành thạo</span>
+              <span className="font-extrabold text-emerald-700">
+                {masteredCount} / {totalVocab}
+              </span>
             </p>
           </div>
         </div>
@@ -193,38 +211,35 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 <span>{progress.streakDays} ngày</span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 border-2 border-violet-200 text-violet-700 font-extrabold text-xs sm:text-sm">
-                <Zap className="w-4 h-4 fill-violet-500 text-violet-500 shrink-0" />
-                <span>Cấp {progress.level}</span>
-                <span className="hidden sm:inline text-violet-400">•</span>
-                <span className="hidden sm:inline">{progress.xp} XP</span>
-              </div>
-
-              <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 border-2 border-emerald-200">
-                <div className="w-24 h-2.5 bg-white rounded-full overflow-hidden border border-emerald-200">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-                    style={{ width: `${dailyGoalPercent}%` }}
-                  />
-                </div>
-                <span className="text-xs font-extrabold text-emerald-700 whitespace-nowrap">
-                  {progress.dailyXpEarned} / {settings.dailyXpGoal} XP
-                </span>
-              </div>
+              {todayRoleplay && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('roleplay')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer ${
+                    isTodayRoleplayDone
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                      : 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-100'
+                  }`}
+                >
+                  <Gamepad2 className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline max-w-[180px] truncate">
+                    Nhập vai: {todayRoleplay.title}
+                  </span>
+                  <span className="sm:hidden">Nhập vai</span>
+                  {isTodayRoleplayDone && (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </header>
 
-        {xpToast && (
-          <div className="fixed top-20 right-4 sm:right-6 z-50 animate-bounce">
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 border-2 border-amber-500 border-b-4 text-slate-900 font-extrabold shadow-lg">
-              <Zap className="w-5 h-5 fill-white text-white" />
-              <span>+{xpToast.amount} XP</span>
-              {xpToast.label && (
-                <span className="text-xs font-bold text-amber-950/80 hidden sm:inline">
-                  • {xpToast.label}
-                </span>
-              )}
+        {noticeToast && (
+          <div className="fixed top-20 right-4 sm:right-6 z-50">
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 border-2 border-emerald-600 border-b-4 text-white font-extrabold text-sm shadow-lg">
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span>{noticeToast.label}</span>
             </div>
           </div>
         )}

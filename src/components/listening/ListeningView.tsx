@@ -27,10 +27,8 @@ const LISTENING_LEVELS: { value: ListeningLevelFilter; label: string }[] = [
   { value: 'Custom', label: 'Tự tạo' },
 ];
 
-const XP_PER_CORRECT = 15;
-
 export const ListeningView: React.FC = () => {
-  const { dialogues, vocabularies, awardXp } = useApp();
+  const { dialogues, vocabularies } = useApp();
   const [levelFilter, setLevelFilter] = useState<ListeningLevelFilter>('ALL');
   const [scenarioFilter, setScenarioFilter] = useState<string>('ALL');
   const [exercises, setExercises] = useState<ListeningExercise[]>([]);
@@ -40,7 +38,7 @@ export const ListeningView: React.FC = () => {
   const [isChecked, setIsChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
-  const [xpEarned, setXpEarned] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
   const [sessionDone, setSessionDone] = useState(false);
   const [sessionSeed, setSessionSeed] = useState(0);
 
@@ -86,7 +84,7 @@ export const ListeningView: React.FC = () => {
     setIsChecked(false);
     setIsCorrect(false);
     setCorrectCount(0);
-    setXpEarned(0);
+    setAnsweredCount(0);
     setSessionDone(false);
   }, [generatedList]);
 
@@ -116,10 +114,9 @@ export const ListeningView: React.FC = () => {
     const matched = activeAnswer === currentExercise.missingWord.trim();
     setIsCorrect(matched);
     setIsChecked(true);
+    setAnsweredCount((prev) => prev + 1);
     if (matched) {
       setCorrectCount((prev) => prev + 1);
-      setXpEarned((prev) => prev + XP_PER_CORRECT);
-      awardXp(XP_PER_CORRECT, 'Luyện nghe điền từ chính xác');
     }
   };
 
@@ -143,6 +140,9 @@ export const ListeningView: React.FC = () => {
     exercises.length > 0
       ? Math.round(((sessionDone ? exercises.length : currentIndex) / exercises.length) * 100)
       : 0;
+
+  const accuracyPercent =
+    answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
 
   const renderMaskedSentence = (exercise: ListeningExercise) => {
     const parts = exercise.maskedHanzi.split(/_{2,}/);
@@ -200,11 +200,11 @@ export const ListeningView: React.FC = () => {
               <div className="text-xl font-black">
                 {correctCount}/{exercises.length}
               </div>
-              <div className="text-[11px] font-bold text-sky-100">Đúng</div>
+              <div className="text-[11px] font-bold text-sky-100">Câu đúng</div>
             </div>
             <div className="bg-white/15 rounded-xl px-4 py-2.5 text-center border border-white/20">
-              <div className="text-xl font-black">+{xpEarned} XP</div>
-              <div className="text-[11px] font-bold text-sky-100">Phiên này</div>
+              <div className="text-xl font-black">{accuracyPercent}%</div>
+              <div className="text-[11px] font-bold text-sky-100">Tỉ lệ chính xác</div>
             </div>
           </div>
         </div>
@@ -299,9 +299,26 @@ export const ListeningView: React.FC = () => {
               <span className="text-emerald-600 font-black">
                 {correctCount} / {exercises.length}
               </span>{' '}
-              câu ({exercises.length > 0 ? Math.round((correctCount / exercises.length) * 100) : 0}%) và nhận được{' '}
-              <span className="text-amber-600 font-black">+{xpEarned} XP</span>.
+              câu với tỉ lệ chính xác{' '}
+              <span className="text-sky-600 font-black">
+                {exercises.length > 0 ? Math.round((correctCount / exercises.length) * 100) : 0}%
+              </span>
+              .
             </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto">
+            <div className="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5">
+              <div className="text-2xl font-black text-emerald-700">
+                {correctCount}/{exercises.length}
+              </div>
+              <div className="text-xs font-bold text-emerald-600">Câu đúng</div>
+            </div>
+            <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5">
+              <div className="text-2xl font-black text-sky-700">
+                {exercises.length > 0 ? Math.round((correctCount / exercises.length) * 100) : 0}%
+              </div>
+              <div className="text-xs font-bold text-sky-600">Tỉ lệ chính xác</div>
+            </div>
           </div>
           <button
             type="button"
@@ -436,7 +453,7 @@ export const ListeningView: React.FC = () => {
                   {isCorrect ? (
                     <>
                       <CheckCircle2 size={20} className="text-emerald-600" />
-                      <span>Chính xác! +{XP_PER_CORRECT} XP</span>
+                      <span>Chính xác! Làm tốt lắm!</span>
                     </>
                   ) : (
                     <>

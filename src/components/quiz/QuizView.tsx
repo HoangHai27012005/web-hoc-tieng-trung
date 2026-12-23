@@ -100,9 +100,9 @@ export const QuizView: React.FC = () => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [comboStreak, setComboStreak] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
   const [hearts, setHearts] = useState(5);
   const [missedEntries, setMissedEntries] = useState<MissedEntry[]>([]);
-  const [earnedXp, setEarnedXp] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -205,9 +205,9 @@ export const QuizView: React.FC = () => {
     setSelectedOption(null);
     setScore(0);
     setComboStreak(0);
+    setBestCombo(0);
     setHearts(5);
     setMissedEntries([]);
-    setEarnedXp(0);
     setPhase('active');
   };
 
@@ -223,7 +223,9 @@ export const QuizView: React.FC = () => {
     setSelectedOption(option);
     if (option === currentQuestion.correctAnswer) {
       setScore((prev) => prev + 1);
-      setComboStreak((prev) => prev + 1);
+      const nextCombo = comboStreak + 1;
+      setComboStreak(nextCombo);
+      setBestCombo((prev) => Math.max(prev, nextCombo));
     } else {
       setComboStreak(0);
       setHearts((prev) => Math.max(0, prev - 1));
@@ -236,8 +238,7 @@ export const QuizView: React.FC = () => {
 
   const handleNextQuestion = () => {
     if (currentIndex + 1 >= questions.length) {
-      const totalXp = recordQuizResult(selectedMode, score, questions.length);
-      setEarnedXp(totalXp);
+      recordQuizResult(selectedMode, score, questions.length);
       setPhase('results');
       return;
     }
@@ -260,7 +261,7 @@ export const QuizView: React.FC = () => {
             <span>Thử thách trắc nghiệm đa chế độ</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-            Kiểm Tra &amp; Săn Điểm XP
+            Kiểm Tra &amp; Luyện Tập
           </h1>
           <p className="text-amber-50 text-sm md:text-base mt-1 font-medium">
             Chọn chế độ luyện tập yêu thích hoặc để Gemini AI thiết kế riêng bộ đề từ kho từ vựng của bạn.
@@ -457,8 +458,8 @@ export const QuizView: React.FC = () => {
               <div className="text-xs font-bold text-sky-600">Câu đúng</div>
             </div>
             <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5">
-              <div className="text-2xl font-black text-amber-700">+{earnedXp}</div>
-              <div className="text-xs font-bold text-amber-600">XP nhận được</div>
+              <div className="text-2xl font-black text-amber-700">{bestCombo}</div>
+              <div className="text-xs font-bold text-amber-600">Chuỗi đúng cao nhất</div>
             </div>
           </div>
 
@@ -659,7 +660,7 @@ export const QuizView: React.FC = () => {
               {isCurrentCorrect ? (
                 <>
                   <CheckCircle2 size={20} className="text-emerald-600" />
-                  <span>Chính xác! +10 XP</span>
+                  <span>Chính xác! Tuyệt vời!</span>
                 </>
               ) : (
                 <>

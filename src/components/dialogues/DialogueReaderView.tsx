@@ -464,8 +464,8 @@ export const DialogueReaderView: React.FC = () => {
             <CheckCircle2 size={17} />
             <span>
               {isCompleted
-                ? 'Đã hoàn thành hội thoại'
-                : 'Hoàn thành bài hội thoại (+40 XP)'}
+                ? 'Đã hoàn thành bài này'
+                : 'Hoàn thành bài hội thoại'}
             </span>
           </button>
         </div>
@@ -518,7 +518,7 @@ export const DialogueReaderView: React.FC = () => {
         {justCompleted && (
           <div className="bg-emerald-50 border-2 border-emerald-300 rounded-xl px-4 py-3 text-sm font-extrabold text-emerald-800 flex items-center gap-2">
             <Sparkles size={17} className="text-emerald-600 shrink-0" />
-            <span>Tuyệt vời! Tiến độ hội thoại của bạn đã được ghi nhận (+40 XP).</span>
+            <span>Tuyệt vời! Tiến độ hội thoại của bạn đã được ghi nhận.</span>
           </div>
         )}
       </div>

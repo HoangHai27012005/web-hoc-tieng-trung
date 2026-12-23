@@ -3,7 +3,6 @@ import {
   Settings,
   Sparkles,
   Volume2,
-  Target,
   Database,
   Eye,
   EyeOff,
@@ -20,8 +19,6 @@ import type { ExportBundle } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { testGeminiConnection } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
-
-const XP_GOALS = [50, 100, 150, 200];
 
 const GEMINI_MODELS = [
   { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Nhanh & mới nhất)' },
@@ -121,7 +118,7 @@ export const SettingsView: React.FC = () => {
           Cài đặt ứng dụng
         </h2>
         <p className="text-sm font-semibold text-slate-500 mt-1">
-          Tùy chỉnh Gemini AI, giọng đọc âm thanh .mp3, mục tiêu hằng ngày và sao lưu dữ liệu
+          Tùy chỉnh Gemini AI, giọng đọc âm thanh .mp3 và sao lưu dữ liệu học tập
         </p>
       </div>
 
@@ -347,60 +344,21 @@ export const SettingsView: React.FC = () => {
 
       <section className="bg-white rounded-2xl border-2 border-slate-200 p-6 space-y-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 border-2 border-amber-200 flex items-center justify-center text-amber-600">
-            <Target className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-extrabold text-slate-900">
-              Mục tiêu XP hằng ngày
-            </h3>
-            <p className="text-xs font-semibold text-slate-500">
-              Chọn mức cường độ luyện tập phù hợp với lịch trình mỗi ngày của bạn
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {XP_GOALS.map((goal) => {
-            const isSelected = settings.dailyXpGoal === goal;
-            const labels: Record<number, string> = {
-              50: 'Nhẹ nhàng',
-              100: 'Tiêu chuẩn',
-              150: 'Nghiêm túc',
-              200: 'Siêu tốc',
-            };
-            return (
-              <button
-                key={goal}
-                type="button"
-                onClick={() => updateSettings({ dailyXpGoal: goal })}
-                className={`btn-gamified p-4 rounded-2xl border-2 text-center cursor-pointer transition-all ${
-                  isSelected
-                    ? 'bg-amber-50 border-amber-400 border-b-4 text-amber-800'
-                    : 'bg-white border-slate-200 hover:border-amber-300 text-slate-700'
-                }`}
-              >
-                <p className="text-xl font-extrabold">{goal} XP</p>
-                <p className="text-xs font-bold opacity-75 mt-0.5">{labels[goal]}</p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="bg-white rounded-2xl border-2 border-slate-200 p-6 space-y-4">
-        <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-xl bg-emerald-100 border-2 border-emerald-200 flex items-center justify-center text-emerald-600">
             <Database className="w-5 h-5" />
           </div>
           <div>
             <h3 className="text-base font-extrabold text-slate-900">
-              Dữ liệu & Sao lưu
+              Dữ liệu &amp; Sao lưu
             </h3>
             <p className="text-xs font-semibold text-slate-500">
-              Xuất hoặc khôi phục toàn bộ từ vựng, hội thoại, tiến độ SRS và streak của bạn
+              Xuất hoặc khôi phục toàn bộ từ vựng, hội thoại, kịch bản nhập vai tự tạo, tiến độ SRS và chuỗi điểm danh
             </p>
           </div>
+        </div>
+
+        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+          Xuất / Nhập tệp JSON sẽ bao gồm cả các kịch bản nhập vai tùy chỉnh và tự động gộp, khử trùng lặp từ vựng theo chữ Hán khi khôi phục.
         </div>
 
         {dataMessage && (
