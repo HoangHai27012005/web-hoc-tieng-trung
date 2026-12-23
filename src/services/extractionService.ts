@@ -1,10 +1,165 @@
 import mammoth from 'mammoth';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { recognize } from 'tesseract.js';
 import { MINI_DICTIONARY } from '../data/miniDictionary';
-import type { ExtractedVocabCandidate } from '../types';
+import type { ExtractedVocabCandidate, HskLevel } from '../types';
+
+GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const HANZI_SEQUENCE_REGEX = /[\u4e00-\u9fff]+/g;
 const MAX_DICT_WORD_LEN = 4;
+
+interface PdfTextItem {
+  str?: string;
+  hasEOL?: boolean;
+}
+
+function stripBomAndNormalize(raw: string): string {
+  return raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
+function sanitizeMarkdownText(raw: string): string {
+  return stripBomAndNormalize(raw)
+    .replace(/```[\s\S]*?```/g, '\n')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*\|?[\s:-]+\|[\s|:-]*$/gm, '')
+    .replace(/(\*\*|__|~~|`)/g, '')
+    .replace(/(^|\s)[*_]([^*_]+)[*_](?=\s|$)/g, '$1$2')
+    .trim();
+}
+
+function detectHskLevelFromText(text: string): HskLevel {
+  const upper = text.toUpperCase();
+  if (upper.includes('HSK4') || upper.includes('HSK 4')) {
+    return 'HSK4';
+  }
+  if (upper.includes('HSK3') || upper.includes('HSK 3')) {
+    return 'HSK3';
+  }
+  if (upper.includes('HSK2') || upper.includes('HSK 2')) {
+    return 'HSK2';
+  }
+  if (upper.includes('HSK1') || upper.includes('HSK 1')) {
+    return 'HSK1';
+  }
+  return 'Custom';
+}
+
+function extractStructuredVocabLines(raw: string): ExtractedVocabCandidate[] {
+  const normalized = stripBomAndNormalize(raw);
+  const lines = normalized.split('\n');
+  const results: ExtractedVocabCandidate[] = [];
+  const seen = new Set<string>();
+  const defaultLevel = detectHskLevelFromText(normalized);
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || /^\|?[\s:-]+\|[\s|:-]*$/.test(trimmed)) {
+      continue;
+    }
+
+    if (trimmed.includes('|')) {
+      const cells = trimmed
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((cell) => sanitizeMarkdownText(cell).trim())
+        .filter((cell) => cell.length > 0);
+
+      if (cells.length >= 2) {
+        const hanziCellIndex = cells.findIndex((c) => /[\u4e00-\u9fff]/.test(c));
+        if (hanziCellIndex >= 0) {
+          const hanziMatch = cells[hanziCellIndex].match(HANZI_SEQUENCE_REGEX);
+          const hanzi = hanziMatch ? hanziMatch.join('') : '';
+          if (hanzi && hanzi.length <= 12 && !seen.has(hanzi)) {
+            const remaining = cells.filter((_, idx) => idx !== hanziCellIndex);
+            const dictEntry = MINI_DICTIONARY[hanzi];
+            const firstExtra = remaining[0] ?? '';
+            const secondExtra = remaining[1] ?? '';
+            const hasPinyinAndMeaning = remaining.length >= 2;
+            const pinyin = hasPinyinAndMeaning
+              ? firstExtra
+              : dictEntry?.pinyin ?? '';
+            const meaning = hasPinyinAndMeaning
+              ? secondExtra
+              : firstExtra || dictEntry?.meaning || 'Cần bổ sung nghĩa tiếng Việt';
+            const levelHint = cells.find((c) => /HSK\s*[1-4]/i.test(c));
+
+            seen.add(hanzi);
+            results.push({
+              tempId: `md-table-${Date.now()}-${results.length}`,
+              hanzi,
+              pinyin,
+              meaning,
+              hskLevel: levelHint
+                ? detectHskLevelFromText(levelHint)
+                : dictEntry?.hskLevel ?? defaultLevel,
+              category: dictEntry?.category ?? 'Tài liệu',
+              selected: true,
+            });
+          }
+        }
+      }
+      continue;
+    }
+
+    const cleanedLine = sanitizeMarkdownText(trimmed);
+    const parenPattern = cleanedLine.match(
+      /^([\u4e00-\u9fff]{1,10})\s*[（(]([^）)]+)[）)]\s*[:：\-–—]?\s*(.+)?$/
+    );
+    if (parenPattern) {
+      const hanzi = parenPattern[1].trim();
+      const pinyin = parenPattern[2].trim();
+      const meaning = (parenPattern[3] ?? '').trim();
+      if (hanzi && !seen.has(hanzi)) {
+        const dictEntry = MINI_DICTIONARY[hanzi];
+        seen.add(hanzi);
+        results.push({
+          tempId: `md-paren-${Date.now()}-${results.length}`,
+          hanzi,
+          pinyin: pinyin || dictEntry?.pinyin || '',
+          meaning: meaning || dictEntry?.meaning || 'Cần bổ sung nghĩa tiếng Việt',
+          hskLevel: dictEntry?.hskLevel ?? defaultLevel,
+          category: dictEntry?.category ?? 'Tài liệu',
+          selected: true,
+        });
+      }
+      continue;
+    }
+
+    const dashPattern = cleanedLine.match(
+      /^(?:\d+[.)]\s*)?([\u4e00-\u9fff]{1,10})\s*[-–—:：]\s*([^:\-–—]+?)(?:\s*[-–—:：]\s*(.+))?$/
+    );
+    if (dashPattern) {
+      const hanzi = dashPattern[1].trim();
+      const partTwo = dashPattern[2].trim();
+      const partThree = (dashPattern[3] ?? '').trim();
+      if (hanzi && !seen.has(hanzi)) {
+        const dictEntry = MINI_DICTIONARY[hanzi];
+        const pinyin = partThree ? partTwo : dictEntry?.pinyin ?? '';
+        const meaning = partThree || partTwo || dictEntry?.meaning || 'Cần bổ sung nghĩa tiếng Việt';
+        seen.add(hanzi);
+        results.push({
+          tempId: `md-dash-${Date.now()}-${results.length}`,
+          hanzi,
+          pinyin,
+          meaning,
+          hskLevel: dictEntry?.hskLevel ?? defaultLevel,
+          category: dictEntry?.category ?? 'Tài liệu',
+          selected: true,
+        });
+      }
+    }
+  }
+
+  return results;
+}
 
 function findSurroundingSentence(text: string, target: string): string | undefined {
   const sentences = text
@@ -19,57 +174,76 @@ function findSurroundingSentence(text: string, target: string): string | undefin
 }
 
 export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate[] {
-  const matches = text.match(HANZI_SEQUENCE_REGEX);
-  if (!matches || matches.length === 0) {
-    return [];
-  }
+  const structured = extractStructuredVocabLines(text);
+  const cleanedText = sanitizeMarkdownText(text);
+  const matches = cleanedText.match(HANZI_SEQUENCE_REGEX);
 
-  const candidates: ExtractedVocabCandidate[] = [];
-  const seen = new Set<string>();
+  const candidates: ExtractedVocabCandidate[] = [...structured];
+  const seen = new Set<string>(structured.map((item) => item.hanzi));
   const unknownBuffer: string[] = [];
+  const defaultLevel = detectHskLevelFromText(cleanedText);
 
-  for (const segment of matches) {
-    let cursor = 0;
-    while (cursor < segment.length) {
-      let matchedWord: string | null = null;
-      const maxLen = Math.min(MAX_DICT_WORD_LEN, segment.length - cursor);
+  if (matches && matches.length > 0) {
+    for (const segment of matches) {
+      let cursor = 0;
+      let unmatchedRun = '';
 
-      for (let len = maxLen; len >= 1; len -= 1) {
-        const slice = segment.slice(cursor, cursor + len);
-        if (MINI_DICTIONARY[slice]) {
-          matchedWord = slice;
-          break;
+      while (cursor < segment.length) {
+        let matchedWord: string | null = null;
+        const maxLen = Math.min(MAX_DICT_WORD_LEN, segment.length - cursor);
+
+        for (let len = maxLen; len >= 1; len -= 1) {
+          const slice = segment.slice(cursor, cursor + len);
+          if (MINI_DICTIONARY[slice]) {
+            matchedWord = slice;
+            break;
+          }
+        }
+
+        if (matchedWord) {
+          if (unmatchedRun.length >= 2 && unmatchedRun.length <= 4 && !seen.has(unmatchedRun)) {
+            unknownBuffer.push(unmatchedRun);
+          }
+          unmatchedRun = '';
+
+          if (!seen.has(matchedWord)) {
+            seen.add(matchedWord);
+            const entry = MINI_DICTIONARY[matchedWord];
+            candidates.push({
+              tempId: `local-${Date.now()}-${candidates.length}`,
+              hanzi: matchedWord,
+              pinyin: entry.pinyin,
+              meaning: entry.meaning,
+              exampleSentence: findSurroundingSentence(cleanedText, matchedWord),
+              hskLevel: entry.hskLevel,
+              category: entry.category,
+              selected: true,
+            });
+          }
+          cursor += matchedWord.length;
+        } else {
+          unmatchedRun += segment[cursor];
+          cursor += 1;
         }
       }
 
-      if (matchedWord) {
-        if (!seen.has(matchedWord)) {
-          seen.add(matchedWord);
-          const entry = MINI_DICTIONARY[matchedWord];
-          candidates.push({
-            tempId: `local-${Date.now()}-${candidates.length}`,
-            hanzi: matchedWord,
-            pinyin: entry.pinyin,
-            meaning: entry.meaning,
-            exampleSentence: findSurroundingSentence(text, matchedWord),
-            hskLevel: entry.hskLevel,
-            category: entry.category,
-            selected: true,
-          });
+      if (unmatchedRun.length >= 2 && unmatchedRun.length <= 4 && !seen.has(unmatchedRun)) {
+        unknownBuffer.push(unmatchedRun);
+      } else if (unmatchedRun.length > 4) {
+        for (let i = 0; i < unmatchedRun.length; i += 2) {
+          const chunk = unmatchedRun.slice(i, i + 2);
+          if (chunk.length >= 2 && !seen.has(chunk)) {
+            unknownBuffer.push(chunk);
+          }
         }
-        cursor += matchedWord.length;
-      } else {
-        cursor += 1;
+      } else if (segment.length >= 2 && segment.length <= 4 && !seen.has(segment)) {
+        unknownBuffer.push(segment);
       }
-    }
-
-    if (segment.length >= 2 && segment.length <= 4 && !seen.has(segment)) {
-      unknownBuffer.push(segment);
     }
   }
 
   for (const rawWord of unknownBuffer) {
-    if (candidates.length >= 30) {
+    if (candidates.length >= 50) {
       break;
     }
     if (seen.has(rawWord)) {
@@ -81,35 +255,91 @@ export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate
       hanzi: rawWord,
       pinyin: '',
       meaning: 'Cần bổ sung nghĩa tiếng Việt',
-      exampleSentence: findSurroundingSentence(text, rawWord),
-      hskLevel: 'Custom',
-      category: 'Imported',
-      selected: false,
+      exampleSentence: findSurroundingSentence(cleanedText, rawWord),
+      hskLevel: defaultLevel,
+      category: 'Tài liệu',
+      selected: candidates.length < 15,
     });
   }
 
-  return candidates.slice(0, 40);
+  return candidates.slice(0, 60);
 }
 
-export async function readDocumentFile(file: File): Promise<string> {
+export async function readPdfFile(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = getDocument({ data: new Uint8Array(arrayBuffer) });
+  const pdf = await loadingTask.promise;
+  const totalPages = pdf.numPages;
+  const pageTexts: string[] = [];
+
+  for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+    const page = await pdf.getPage(pageNum);
+    const content = await page.getTextContent();
+    let pageLine = '';
+
+    for (const rawItem of content.items) {
+      const item = rawItem as PdfTextItem;
+      if (typeof item.str === 'string') {
+        pageLine += item.str;
+        if (item.hasEOL) {
+          pageLine += '\n';
+        } else {
+          pageLine += ' ';
+        }
+      }
+    }
+
+    const cleanedPage = pageLine
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    if (cleanedPage) {
+      pageTexts.push(cleanedPage);
+    }
+
+    if (onProgress && totalPages > 0) {
+      onProgress(Math.round((pageNum / totalPages) * 100));
+    }
+  }
+
+  return pageTexts.join('\n\n').trim();
+}
+
+export async function readDocumentFile(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<string> {
   const lowerName = file.name.toLowerCase();
+
+  if (lowerName.endsWith('.pdf') || file.type === 'application/pdf') {
+    return readPdfFile(file, onProgress);
+  }
 
   if (lowerName.endsWith('.docx')) {
     const arrayBuffer = await file.arrayBuffer();
     const result = await mammoth.extractRawText({ arrayBuffer });
-    return result.value.trim();
+    return stripBomAndNormalize(result.value).trim();
   }
 
   if (
     lowerName.endsWith('.txt') ||
     lowerName.endsWith('.md') ||
+    lowerName.endsWith('.markdown') ||
     lowerName.endsWith('.csv') ||
-    lowerName.endsWith('.json')
+    lowerName.endsWith('.json') ||
+    file.type.startsWith('text/')
   ) {
-    return (await file.text()).trim();
+    const raw = await file.text();
+    return stripBomAndNormalize(raw).trim();
   }
 
-  throw new Error('Định dạng file chưa được hỗ trợ. Vui lòng chọn .txt, .md, .csv, .json hoặc .docx.');
+  throw new Error(
+    'Định dạng file chưa được hỗ trợ. Vui lòng chọn .pdf, .docx, .md, .txt, .csv hoặc .json.'
+  );
 }
 
 export async function runImageOcrLocal(
@@ -133,15 +363,15 @@ export function fileToBase64(file: File): Promise<{ base64Data: string; mimeType
       const result = typeof reader.result === 'string' ? reader.result : '';
       const commaIndex = result.indexOf(',');
       if (commaIndex < 0) {
-        reject(new Error('Không thể đọc dữ liệu ảnh.'));
+        reject(new Error('Không thể đọc dữ liệu tệp.'));
         return;
       }
       resolve({
         base64Data: result.slice(commaIndex + 1),
-        mimeType: file.type || 'image/png',
+        mimeType: file.type || 'application/octet-stream',
       });
     };
-    reader.onerror = () => reject(new Error('Lỗi khi đọc file ảnh.'));
+    reader.onerror = () => reject(new Error('Lỗi khi đọc tệp.'));
     reader.readAsDataURL(file);
   });
 }

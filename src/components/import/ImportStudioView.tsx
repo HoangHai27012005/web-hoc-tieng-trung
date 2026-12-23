@@ -43,6 +43,7 @@ export const ImportStudioView: React.FC = () => {
   const [useAiMode, setUseAiMode] = useState<boolean>(Boolean(settings.geminiApiKey));
   const [isProcessing, setIsProcessing] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
+  const [docProgress, setDocProgress] = useState(0);
   const [candidates, setCandidates] = useState<ExtractedVocabCandidate[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -88,19 +89,51 @@ export const ImportStudioView: React.FC = () => {
     }
   };
 
-  const handleDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
+  const processUploadedDocument = async (file: File) => {
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsProcessing(true);
+    setDocProgress(0);
     setLoadedFileName(file.name);
 
+    const isPdf =
+      file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+
     try {
-      const content = await readDocumentFile(file);
+      const content = await readDocumentFile(file, (percent) => {
+        setDocProgress(percent);
+      });
+
+      if (!content && isPdf && effectiveAiMode) {
+        const { base64Data } = await fileToBase64(file);
+        const result = await extractVocabFromImageWithGemini({
+          apiKey: settings.geminiApiKey,
+          model: settings.geminiModel,
+          base64Data,
+          mimeType: 'application/pdf',
+        });
+        setRawExtractedText(
+          result.rawText ||
+            result.candidates
+              .map((item) => `${item.hanzi} (${item.pinyin}): ${item.meaning}`)
+              .join('\n')
+        );
+        setCandidates(result.candidates);
+        if (result.candidates.length === 0) {
+          setErrorMsg('Gemini AI không tìm thấy từ vựng tiếng Trung trong tệp PDF này.');
+        }
+        return;
+      }
+
+      if (!content && isPdf) {
+        setRawExtractedText('');
+        setCandidates([]);
+        setErrorMsg(
+          'Tệp PDF này là dạng ảnh scan (không có lớp chữ chọn được). Hãy bật chế độ Gemini AI để đọc trực tiếp PDF scan, hoặc chụp ảnh trang và dùng tab Quét ảnh (OCR).'
+        );
+        return;
+      }
+
       setRawExtractedText(content);
       let extracted: ExtractedVocabCandidate[];
       if (effectiveAiMode) {
@@ -114,7 +147,7 @@ export const ImportStudioView: React.FC = () => {
       }
       setCandidates(extracted);
       if (extracted.length === 0) {
-        setErrorMsg('Không tìm thấy từ vựng tiếng Trung trong tệp tài liệu.');
+        setErrorMsg('Không tìm thấy chữ Hán nào trong tệp tài liệu này.');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Không thể đọc tệp tài liệu.';
@@ -124,6 +157,22 @@ export const ImportStudioView: React.FC = () => {
       if (docInputRef.current) {
         docInputRef.current.value = '';
       }
+    }
+  };
+
+  const handleDocumentUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    await processUploadedDocument(file);
+  };
+
+  const handleDocumentDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      await processUploadedDocument(file);
     }
   };
 
@@ -285,7 +334,7 @@ export const ImportStudioView: React.FC = () => {
             Nhập liệu & Quét ảnh OCR
           </h2>
           <p className="text-sm font-semibold text-slate-500 mt-1">
-            Trích xuất từ vựng tiếng Trung từ văn bản, tài liệu Word/CSV hoặc hình ảnh sách giáo khoa
+            Trích xuất từ vựng tiếng Trung từ văn bản, file PDF, Markdown, Word hoặc hình ảnh OCR
           </p>
         </div>
 
@@ -408,15 +457,17 @@ export const ImportStudioView: React.FC = () => {
         {mode === 'document' && (
           <div className="space-y-4">
             <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleDocumentDrop}
               onClick={() => docInputRef.current?.click()}
               className="border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/50 rounded-2xl p-8 text-center cursor-pointer transition-colors"
             >
               <Upload className="w-10 h-10 text-sky-500 mx-auto mb-3" />
               <p className="text-base font-extrabold text-slate-800">
-                Chọn tệp tài liệu từ máy tính
+                Kéo thả hoặc chọn tệp tài liệu từ máy tính
               </p>
               <p className="text-xs font-semibold text-slate-500 mt-1">
-                Hỗ trợ .txt, .md, .csv, .json, .docx (Word)
+                Hỗ trợ trực tiếp .pdf, .md (Markdown), .docx (Word), .txt, .csv, .json
               </p>
               {loadedFileName && (
                 <p className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-sky-200 text-xs font-extrabold text-sky-700">
@@ -427,16 +478,30 @@ export const ImportStudioView: React.FC = () => {
               <input
                 ref={docInputRef}
                 type="file"
-                accept=".txt,.md,.csv,.json,.docx"
+                accept=".pdf,.txt,.md,.markdown,.csv,.json,.docx"
                 onChange={handleDocumentUpload}
                 className="hidden"
               />
             </div>
 
             {isProcessing && (
-              <div className="flex items-center justify-center gap-2 text-sm font-bold text-sky-600 py-2">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Đang đọc tệp và trích xuất từ vựng...</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-center gap-2 text-sm font-bold text-sky-600 py-1">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>
+                    {docProgress > 0
+                      ? `Đang đọc nội dung tài liệu... ${docProgress}%`
+                      : 'Đang đọc tệp và trích xuất từ vựng...'}
+                  </span>
+                </div>
+                {docProgress > 0 && (
+                  <div className="w-full h-2.5 bg-sky-100 rounded-full overflow-hidden border border-sky-200">
+                    <div
+                      className="h-full bg-sky-500 rounded-full transition-all duration-200"
+                      style={{ width: `${docProgress}%` }}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
