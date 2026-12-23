@@ -1,0 +1,349 @@
+import type {
+  ExtractedVocabCandidate,
+  HskLevel,
+  QuizQuestion,
+  VocabWord,
+} from '../types';
+
+const DEFAULT_MODEL = 'gemini-2.5-flash';
+
+interface GeminiPart {
+  text?: string;
+  inlineData?: {
+    mimeType: string;
+    data: string;
+  };
+}
+
+interface GeminiResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  error?: {
+    message?: string;
+  };
+}
+
+function getEndpoint(model: string, apiKey: string): string {
+  const safeModel = model.trim() || DEFAULT_MODEL;
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+}
+
+async function callGemini(params: {
+  apiKey: string;
+  model?: string;
+  parts: GeminiPart[];
+  jsonMode?: boolean;
+}): Promise<string> {
+  const apiKey = params.apiKey.trim();
+  if (!apiKey) {
+    throw new Error('Vui lòng nhập Gemini API Key trong phần Cài đặt.');
+  }
+
+  const endpoint = getEndpoint(params.model ?? DEFAULT_MODEL, apiKey);
+  const body: Record<string, unknown> = {
+    contents: [{ role: 'user', parts: params.parts }],
+  };
+
+  if (params.jsonMode) {
+    body.generationConfig = {
+      responseMimeType: 'application/json',
+      temperature: 0.3,
+    };
+  }
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const data = (await response.json()) as GeminiResponse;
+
+  if (!response.ok) {
+    throw new Error(data.error?.message || `Gemini API trả về lỗi HTTP ${response.status}`);
+  }
+
+  const text = data.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text ?? '')
+    .join('')
+    .trim();
+
+  if (!text) {
+    throw new Error('Gemini không trả về nội dung hợp lệ.');
+  }
+
+  return text;
+}
+
+function extractJsonPayload(raw: string): unknown {
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  return JSON.parse(cleaned) as unknown;
+}
+
+function normalizeHskLevel(value: unknown): HskLevel {
+  if (
+    value === 'HSK1' ||
+    value === 'HSK2' ||
+    value === 'HSK3' ||
+    value === 'HSK4' ||
+    value === 'Custom'
+  ) {
+    return value;
+  }
+  return 'Custom';
+}
+
+export async function testGeminiConnection(
+  apiKey: string,
+  model?: string
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const reply = await callGemini({
+      apiKey,
+      model,
+      parts: [{ text: 'Reply with OK in one word.' }],
+    });
+    return {
+      ok: true,
+      message: `Kết nối thành công (${model || DEFAULT_MODEL}): ${reply.slice(0, 40)}`,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Không thể kết nối Gemini API.';
+    return { ok: false, message };
+  }
+}
+
+export async function explainWordInContextWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  sentence: string;
+  scenarioTitle: string;
+}): Promise<string> {
+  const prompt = [
+    'Bạn là giáo viên dạy tiếng Trung giao tiếp cho người Việt.',
+    `Bối cảnh hội thoại: ${params.scenarioTitle}`,
+    `Câu gốc: ${params.sentence}`,
+    `Từ cần giải thích: ${params.hanzi} (${params.pinyin}) - nghĩa: ${params.meaning}`,
+    'Hãy giải thích ngắn gọn (3-5 gạch đầu dòng bằng tiếng Việt):',
+    '1. Sắc thái ý nghĩa của từ trong câu này.',
+    '2. Cấu trúc ngữ pháp hoặc cách ghép từ thường gặp.',
+    '3. Lưu ý văn hóa giao tiếp thực tế tại Trung Quốc.',
+    '4. Một câu ví dụ ngắn khác kèm pinyin và dịch tiếng Việt.',
+  ].join('\n');
+
+  return callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [{ text: prompt }],
+  });
+}
+
+interface RawCandidate {
+  hanzi?: unknown;
+  pinyin?: unknown;
+  meaning?: unknown;
+  exampleSentence?: unknown;
+  contextNotes?: unknown;
+  hskLevel?: unknown;
+  category?: unknown;
+}
+
+function mapRawCandidates(items: unknown[]): ExtractedVocabCandidate[] {
+  const seen = new Set<string>();
+  const results: ExtractedVocabCandidate[] = [];
+
+  for (let i = 0; i < items.length; i += 1) {
+    const raw = items[i] as RawCandidate;
+    const hanzi = typeof raw.hanzi === 'string' ? raw.hanzi.trim() : '';
+    if (!hanzi || seen.has(hanzi)) {
+      continue;
+    }
+    seen.add(hanzi);
+    results.push({
+      tempId: `ai-cand-${Date.now()}-${i}`,
+      hanzi,
+      pinyin: typeof raw.pinyin === 'string' ? raw.pinyin.trim() : '',
+      meaning: typeof raw.meaning === 'string' ? raw.meaning.trim() : 'Chưa có nghĩa',
+      exampleSentence:
+        typeof raw.exampleSentence === 'string' ? raw.exampleSentence.trim() : undefined,
+      contextNotes: typeof raw.contextNotes === 'string' ? raw.contextNotes.trim() : undefined,
+      hskLevel: normalizeHskLevel(raw.hskLevel),
+      category:
+        typeof raw.category === 'string' && raw.category.trim()
+          ? raw.category.trim()
+          : 'Imported',
+      selected: true,
+    });
+  }
+
+  return results;
+}
+
+export async function extractVocabFromTextWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  text: string;
+}): Promise<ExtractedVocabCandidate[]> {
+  const prompt = [
+    'Trích xuất tối đa 20 từ vựng tiếng Trung hữu ích nhất từ văn bản sau.',
+    'Trả về JSON array với mỗi phần tử có đúng các trường:',
+    'hanzi (string), pinyin (string có dấu thanh), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"Custom"), category (string).',
+    'Văn bản:',
+    params.text.slice(0, 6000),
+  ].join('\n');
+
+  const raw = await callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [{ text: prompt }],
+    jsonMode: true,
+  });
+
+  const parsed = extractJsonPayload(raw);
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+  return mapRawCandidates(parsed);
+}
+
+export async function extractVocabFromImageWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  base64Data: string;
+  mimeType: string;
+}): Promise<{ rawText: string; candidates: ExtractedVocabCandidate[] }> {
+  const prompt = [
+    'Đọc toàn bộ văn bản tiếng Trung trong ảnh và trích xuất tối đa 20 từ vựng hữu ích.',
+    'Trả về JSON object với định dạng:',
+    '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "", "pinyin": "", "meaning": "nghĩa tiếng Việt", "exampleSentence": "", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|Custom", "category": "Imported"}]}',
+  ].join('\n');
+
+  const raw = await callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [
+      { text: prompt },
+      {
+        inlineData: {
+          mimeType: params.mimeType,
+          data: params.base64Data,
+        },
+      },
+    ],
+    jsonMode: true,
+  });
+
+  const parsed = extractJsonPayload(raw) as {
+    rawText?: unknown;
+    candidates?: unknown;
+  };
+
+  const rawText = typeof parsed.rawText === 'string' ? parsed.rawText : '';
+  const candidates = Array.isArray(parsed.candidates) ? mapRawCandidates(parsed.candidates) : [];
+
+  return { rawText, candidates };
+}
+
+interface RawAiQuestion {
+  type?: unknown;
+  prompt?: unknown;
+  promptHanzi?: unknown;
+  promptPinyin?: unknown;
+  options?: unknown;
+  correctAnswer?: unknown;
+  explanation?: unknown;
+}
+
+export async function generateAiQuizWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  vocabularies: VocabWord[];
+  count: number;
+}): Promise<QuizQuestion[]> {
+  const sample = params.vocabularies.slice(0, 30).map((w) => ({
+    id: w.id,
+    hanzi: w.hanzi,
+    pinyin: w.pinyin,
+    meaning: w.meaning,
+    category: w.category,
+  }));
+
+  const prompt = [
+    `Tạo đúng ${params.count} câu hỏi trắc nghiệm tiếng Trung thực tế bằng tiếng Việt dựa trên danh sách từ vựng sau.`,
+    'Mỗi câu có 4 lựa chọn khác nhau và 1 đáp án đúng nằm trong danh sách options.',
+    'Trả về JSON array, mỗi phần tử gồm:',
+    'type ("meaning-from-hanzi" | "hanzi-from-meaning" | "pinyin-from-hanzi" | "context-cloze"), prompt (câu hỏi tiếng Việt), promptHanzi (chữ Hán liên quan nếu có), promptPinyin (pinyin nếu phù hợp), options (mảng đúng 4 chuỗi), correctAnswer (phải khớp chính xác 1 phần tử trong options), explanation (giải thích ngắn tiếng Việt).',
+    'Danh sách từ vựng:',
+    JSON.stringify(sample),
+  ].join('\n');
+
+  const raw = await callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [{ text: prompt }],
+    jsonMode: true,
+  });
+
+  const parsed = extractJsonPayload(raw);
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+
+  const validTypes = new Set([
+    'meaning-from-hanzi',
+    'hanzi-from-meaning',
+    'pinyin-from-hanzi',
+    'context-cloze',
+  ]);
+
+  const questions: QuizQuestion[] = [];
+  for (let i = 0; i < parsed.length; i += 1) {
+    const item = parsed[i] as RawAiQuestion;
+    const options = Array.isArray(item.options)
+      ? item.options.filter((opt): opt is string => typeof opt === 'string' && opt.trim().length > 0)
+      : [];
+    const correctAnswer =
+      typeof item.correctAnswer === 'string' ? item.correctAnswer.trim() : '';
+
+    if (options.length < 2 || !correctAnswer || !options.includes(correctAnswer)) {
+      continue;
+    }
+
+    const questionType =
+      typeof item.type === 'string' && validTypes.has(item.type)
+        ? (item.type as QuizQuestion['type'])
+        : 'context-cloze';
+
+    const matchedWord = params.vocabularies.find(
+      (v) => v.hanzi === item.promptHanzi || v.hanzi === correctAnswer
+    );
+
+    questions.push({
+      id: `ai-q-${Date.now()}-${i}`,
+      type: questionType,
+      prompt: typeof item.prompt === 'string' ? item.prompt : 'Chọn đáp án đúng nhất:',
+      promptHanzi: typeof item.promptHanzi === 'string' ? item.promptHanzi : undefined,
+      promptPinyin: typeof item.promptPinyin === 'string' ? item.promptPinyin : undefined,
+      audioPath: matchedWord?.audioPath,
+      options: options.slice(0, 4),
+      correctAnswer,
+      explanation:
+        typeof item.explanation === 'string'
+          ? item.explanation
+          : `Đáp án đúng là ${correctAnswer}.`,
+      wordId: matchedWord?.id,
+    });
+  }
+
+  return questions;
+}
