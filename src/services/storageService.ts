@@ -1,15 +1,24 @@
-import type { AppSettings, DialogueScenario, UserProgress, VocabWord } from '../types';
+import type {
+  AppSettings,
+  DialogueScenario,
+  RoleplayScenario,
+  SrsState,
+  UserProgress,
+  VocabWord,
+} from '../types';
 import { createInitialProgress } from './gamificationService';
 
 const DB_NAME = 'hanzi_quest_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const VOCAB_STORE = 'vocabularies';
 const DIALOGUE_STORE = 'dialogues';
+const ROLEPLAY_STORE = 'roleplays';
 
 const LS_PROGRESS_KEY = 'hanzi_quest_progress';
 const LS_SETTINGS_KEY = 'hanzi_quest_settings';
 const LS_VOCAB_FALLBACK_KEY = 'hanzi_quest_vocab_fallback';
 const LS_DIALOGUE_FALLBACK_KEY = 'hanzi_quest_dialogue_fallback';
+const LS_ROLEPLAY_FALLBACK_KEY = 'hanzi_quest_roleplay_fallback';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: '',
@@ -18,8 +27,89 @@ export const DEFAULT_SETTINGS: AppSettings = {
   speechRate: 1,
   autoPlayAudio: false,
   showPinyinByDefault: true,
-  dailyXpGoal: 100,
 };
+
+function pickNonEmpty(primary: string | undefined, fallback: string | undefined): string | undefined {
+  if (primary && primary.trim().length > 0) {
+    return primary;
+  }
+  if (fallback && fallback.trim().length > 0) {
+    return fallback;
+  }
+  return primary;
+}
+
+function pickHigherSrs(a: SrsState, b: SrsState): SrsState {
+  if (b.repetitions !== a.repetitions) {
+    return b.repetitions > a.repetitions ? b : a;
+  }
+  if (b.intervalDays !== a.intervalDays) {
+    return b.intervalDays > a.intervalDays ? b : a;
+  }
+  const aReviewed = a.lastReviewedAt ? Date.parse(a.lastReviewedAt) : 0;
+  const bReviewed = b.lastReviewedAt ? Date.parse(b.lastReviewedAt) : 0;
+  if (bReviewed !== aReviewed) {
+    return bReviewed > aReviewed ? b : a;
+  }
+  return a;
+}
+
+function mergeVocabWords(existing: VocabWord, incoming: VocabWord): VocabWord {
+  const existingTime = Date.parse(existing.createdAt) || Number.MAX_SAFE_INTEGER;
+  const incomingTime = Date.parse(incoming.createdAt) || Number.MAX_SAFE_INTEGER;
+  const primary = incomingTime < existingTime ? incoming : existing;
+  const secondary = primary === existing ? incoming : existing;
+
+  return {
+    ...primary,
+    hanzi: primary.hanzi.trim(),
+    pinyin: primary.pinyin.trim() ? primary.pinyin : secondary.pinyin,
+    meaning: primary.meaning.trim() ? primary.meaning : secondary.meaning,
+    partOfSpeech: pickNonEmpty(primary.partOfSpeech, secondary.partOfSpeech),
+    audioPath: pickNonEmpty(primary.audioPath, secondary.audioPath),
+    exampleSentence: pickNonEmpty(primary.exampleSentence, secondary.exampleSentence),
+    examplePinyin: pickNonEmpty(primary.examplePinyin, secondary.examplePinyin),
+    exampleMeaning: pickNonEmpty(primary.exampleMeaning, secondary.exampleMeaning),
+    contextNotes: pickNonEmpty(primary.contextNotes, secondary.contextNotes),
+    srs: pickHigherSrs(existing.srs, incoming.srs),
+  };
+}
+
+export function deduplicateVocabularies(items: VocabWord[]): VocabWord[] {
+  const byHanzi = new Map<string, VocabWord>();
+  const order: string[] = [];
+
+  for (const item of items) {
+    const key = item.hanzi.trim();
+    if (!key) {
+      continue;
+    }
+    const existing = byHanzi.get(key);
+    if (!existing) {
+      byHanzi.set(key, { ...item, hanzi: key });
+      order.push(key);
+    } else {
+      byHanzi.set(key, mergeVocabWords(existing, item));
+    }
+  }
+
+  return order.map((key) => byHanzi.get(key)!);
+}
+
+export function deduplicateById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+
+  for (const item of items) {
+    if (!item.id || seen.has(item.id)) {
+      continue;
+    }
+    seen.add(item.id);
+    result.push(item);
+  }
+
+  return result;
+}
 
 function isIndexedDbAvailable(): boolean {
   return typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB !== null;
@@ -41,6 +131,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(DIALOGUE_STORE)) {
         db.createObjectStore(DIALOGUE_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(ROLEPLAY_STORE)) {
+        db.createObjectStore(ROLEPLAY_STORE, { keyPath: 'id' });
       }
     };
 
@@ -200,6 +293,58 @@ export async function removeDialogue(id: string): Promise<void> {
   return removeFromStore<DialogueScenario>(DIALOGUE_STORE, LS_DIALOGUE_FALLBACK_KEY, id);
 }
 
+export async function loadAllRoleplays(): Promise<RoleplayScenario[]> {
+  return getAllFromStore<RoleplayScenario>(ROLEPLAY_STORE, LS_ROLEPLAY_FALLBACK_KEY);
+}
+
+export async function saveAllRoleplays(items: RoleplayScenario[]): Promise<void> {
+  return replaceAllInStore<RoleplayScenario>(ROLEPLAY_STORE, LS_ROLEPLAY_FALLBACK_KEY, items);
+}
+
+export async function upsertRoleplay(item: RoleplayScenario): Promise<void> {
+  return upsertInStore<RoleplayScenario>(ROLEPLAY_STORE, LS_ROLEPLAY_FALLBACK_KEY, item);
+}
+
+export async function removeRoleplay(id: string): Promise<void> {
+  return removeFromStore<RoleplayScenario>(ROLEPLAY_STORE, LS_ROLEPLAY_FALLBACK_KEY, id);
+}
+
+export function normalizeProgress(raw: Partial<UserProgress> | null | undefined): UserProgress {
+  const initial = createInitialProgress();
+  if (!raw || typeof raw !== 'object') {
+    return initial;
+  }
+
+  return {
+    streakDays: typeof raw.streakDays === 'number' ? raw.streakDays : initial.streakDays,
+    longestStreak: typeof raw.longestStreak === 'number' ? raw.longestStreak : initial.longestStreak,
+    lastCheckInDate: typeof raw.lastCheckInDate === 'string' ? raw.lastCheckInDate : null,
+    checkInHistory: Array.isArray(raw.checkInHistory) ? raw.checkInHistory : initial.checkInHistory,
+    completedDialogueIds: Array.isArray(raw.completedDialogueIds)
+      ? raw.completedDialogueIds
+      : initial.completedDialogueIds,
+    completedRoleplayIds: Array.isArray(raw.completedRoleplayIds)
+      ? raw.completedRoleplayIds
+      : initial.completedRoleplayIds,
+    completedRoleplayDates: Array.isArray(raw.completedRoleplayDates)
+      ? raw.completedRoleplayDates
+      : initial.completedRoleplayDates,
+    masteredWordIds: Array.isArray(raw.masteredWordIds)
+      ? raw.masteredWordIds
+      : initial.masteredWordIds,
+    quizHistory: Array.isArray(raw.quizHistory)
+      ? raw.quizHistory.map((item) => ({
+          id: item.id,
+          mode: item.mode,
+          score: item.score,
+          total: item.total,
+          completedAt: item.completedAt,
+        }))
+      : initial.quizHistory,
+    badges: Array.isArray(raw.badges) ? raw.badges : initial.badges,
+  };
+}
+
 export function loadProgress(): UserProgress {
   const initial = createInitialProgress();
   try {
@@ -208,19 +353,7 @@ export function loadProgress(): UserProgress {
       return initial;
     }
     const parsed = JSON.parse(raw) as Partial<UserProgress>;
-    return {
-      ...initial,
-      ...parsed,
-      checkInHistory: Array.isArray(parsed.checkInHistory) ? parsed.checkInHistory : initial.checkInHistory,
-      completedDialogueIds: Array.isArray(parsed.completedDialogueIds)
-        ? parsed.completedDialogueIds
-        : initial.completedDialogueIds,
-      masteredWordIds: Array.isArray(parsed.masteredWordIds)
-        ? parsed.masteredWordIds
-        : initial.masteredWordIds,
-      quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : initial.quizHistory,
-      badges: Array.isArray(parsed.badges) ? parsed.badges : initial.badges,
-    };
+    return normalizeProgress(parsed);
   } catch {
     return initial;
   }
@@ -242,8 +375,15 @@ export function loadSettings(): AppSettings {
     }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
+      geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : DEFAULT_SETTINGS.geminiApiKey,
+      geminiModel: typeof parsed.geminiModel === 'string' ? parsed.geminiModel : DEFAULT_SETTINGS.geminiModel,
+      audioBasePath: typeof parsed.audioBasePath === 'string' ? parsed.audioBasePath : DEFAULT_SETTINGS.audioBasePath,
+      speechRate: typeof parsed.speechRate === 'number' ? parsed.speechRate : DEFAULT_SETTINGS.speechRate,
+      autoPlayAudio: typeof parsed.autoPlayAudio === 'boolean' ? parsed.autoPlayAudio : DEFAULT_SETTINGS.autoPlayAudio,
+      showPinyinByDefault:
+        typeof parsed.showPinyinByDefault === 'boolean'
+          ? parsed.showPinyinByDefault
+          : DEFAULT_SETTINGS.showPinyinByDefault,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -262,9 +402,10 @@ export async function clearAllStorage(): Promise<void> {
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE], 'readwrite');
+      const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE, ROLEPLAY_STORE], 'readwrite');
       tx.objectStore(VOCAB_STORE).clear();
       tx.objectStore(DIALOGUE_STORE).clear();
+      tx.objectStore(ROLEPLAY_STORE).clear();
       tx.oncomplete = () => {
         db.close();
         resolve();
@@ -277,9 +418,11 @@ export async function clearAllStorage(): Promise<void> {
   } catch {
     window.localStorage.removeItem(LS_VOCAB_FALLBACK_KEY);
     window.localStorage.removeItem(LS_DIALOGUE_FALLBACK_KEY);
+    window.localStorage.removeItem(LS_ROLEPLAY_FALLBACK_KEY);
   }
   window.localStorage.removeItem(LS_PROGRESS_KEY);
   window.localStorage.removeItem(LS_SETTINGS_KEY);
   window.localStorage.removeItem(LS_VOCAB_FALLBACK_KEY);
   window.localStorage.removeItem(LS_DIALOGUE_FALLBACK_KEY);
+  window.localStorage.removeItem(LS_ROLEPLAY_FALLBACK_KEY);
 }

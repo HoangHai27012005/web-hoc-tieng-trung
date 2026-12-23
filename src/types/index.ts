@@ -2,6 +2,7 @@ export type HskLevel = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'Custom';
 
 export type ActiveTab =
   | 'dashboard'
+  | 'roleplay'
   | 'dialogues'
   | 'flashcards'
   | 'quiz'
@@ -65,12 +66,47 @@ export interface DialogueScenario {
   createdAt: string;
 }
 
+export interface RoleplayChoice {
+  id: string;
+  hanzi: string;
+  pinyin: string;
+  translation: string;
+  quality: 'best' | 'acceptable' | 'awkward';
+  feedback: string;
+}
+
+export interface RoleplayTurn {
+  id: string;
+  partnerHanzi: string;
+  partnerPinyin: string;
+  partnerTranslation: string;
+  partnerAudioPath?: string;
+  userGoalVi: string;
+  choices: RoleplayChoice[];
+  cultureTip?: string;
+}
+
+export interface RoleplayScenario {
+  id: string;
+  title: string;
+  subtitle: string;
+  setting: string;
+  userRole: string;
+  partnerRole: string;
+  partnerName: string;
+  difficulty: HskLevel;
+  icon: string;
+  accentColor: string;
+  turns: RoleplayTurn[];
+  isCustom?: boolean;
+  createdAt: string;
+}
+
 export interface QuizRecord {
   id: string;
   mode: QuizMode;
   score: number;
   total: number;
-  xpEarned: number;
   completedAt: string;
 }
 
@@ -87,11 +123,9 @@ export interface UserProgress {
   longestStreak: number;
   lastCheckInDate: string | null;
   checkInHistory: string[];
-  xp: number;
-  level: number;
-  dailyXpEarned: number;
-  dailyGoalDate: string;
   completedDialogueIds: string[];
+  completedRoleplayIds: string[];
+  completedRoleplayDates: string[];
   masteredWordIds: string[];
   quizHistory: QuizRecord[];
   badges: string[];
@@ -104,7 +138,6 @@ export interface AppSettings {
   speechRate: number;
   autoPlayAudio: boolean;
   showPinyinByDefault: boolean;
-  dailyXpGoal: number;
 }
 
 export type QuizMode =
@@ -163,6 +196,7 @@ export interface ExportBundle {
   exportedAt: string;
   vocabularies: VocabWord[];
   dialogues: DialogueScenario[];
+  roleplays?: RoleplayScenario[];
   progress: UserProgress;
   settings: Omit<AppSettings, 'geminiApiKey'>;
 }
@@ -170,6 +204,5 @@ export interface ExportBundle {
 export interface CheckInResult {
   isNewDay: boolean;
   streakDays: number;
-  xpAwarded: number;
   previousStreak: number;
 }

@@ -3,29 +3,38 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { createSeedDialogues } from '../data/seedDialogues';
+import { createSeedRoleplays } from '../data/seedRoleplays';
 import { createSeedVocabulary } from '../data/seedVocabulary';
 import {
-  applyXpReward,
   createInitialProgress,
   evaluateBadges,
+  getDailyRoleplayIndex,
+  getTodayDateKey,
   processDailyCheckIn,
 } from '../services/gamificationService';
 import { calculateNextReview, createInitialSrsState } from '../services/srsService';
 import {
   clearAllStorage,
+  deduplicateById,
+  deduplicateVocabularies,
   DEFAULT_SETTINGS,
   loadAllDialogues,
+  loadAllRoleplays,
   loadAllVocabularies,
   loadProgress,
   loadSettings,
+  normalizeProgress,
   removeDialogue,
+  removeRoleplay,
   removeVocabulary,
   saveAllDialogues,
+  saveAllRoleplays,
   saveAllVocabularies,
   saveProgress,
   saveSettings,
@@ -39,20 +48,27 @@ import type {
   DialogueScenario,
   ExportBundle,
   QuizMode,
+  RoleplayScenario,
   SrsRating,
   UserProgress,
   VocabWord,
 } from '../types';
 
-export interface XpToastState {
-  amount: number;
-  label: string;
+export interface NoticeToastState {
   id: number;
+  label: string;
 }
 
 export type NewVocabInput = Omit<VocabWord, 'id' | 'srs' | 'createdAt'> & {
   id?: string;
 };
+
+export type NewRoleplayInput = Omit<RoleplayScenario, 'id' | 'createdAt'>;
+
+export interface BatchVocabResult {
+  added: VocabWord[];
+  skippedCount: number;
+}
 
 export interface AppContextValue {
   isLoading: boolean;
@@ -62,14 +78,16 @@ export interface AppContextValue {
   setSelectedScenarioId: (scenarioId: string | null) => void;
   vocabularies: VocabWord[];
   dialogues: DialogueScenario[];
+  roleplays: RoleplayScenario[];
+  todayRoleplay: RoleplayScenario | null;
   progress: UserProgress;
   settings: AppSettings;
   checkInModal: CheckInResult | null;
   dismissCheckInModal: () => void;
-  xpToast: XpToastState | null;
-  awardXp: (amount: number, label: string) => void;
+  noticeToast: NoticeToastState | null;
+  showNotice: (label: string) => void;
   addVocabulary: (input: NewVocabInput) => Promise<VocabWord>;
-  addVocabulariesBatch: (inputs: NewVocabInput[]) => Promise<VocabWord[]>;
+  addVocabulariesBatch: (inputs: NewVocabInput[]) => Promise<BatchVocabResult>;
   updateVocabulary: (word: VocabWord) => Promise<void>;
   deleteVocabulary: (id: string) => Promise<void>;
   reviewVocabulary: (wordId: string, rating: SrsRating) => Promise<void>;
@@ -77,7 +95,10 @@ export interface AppContextValue {
   updateDialogue: (scenario: DialogueScenario) => Promise<void>;
   deleteDialogue: (id: string) => Promise<void>;
   completeDialogue: (scenarioId: string) => void;
-  recordQuizResult: (mode: QuizMode, score: number, total: number) => number;
+  addRoleplaysBatch: (inputs: NewRoleplayInput[]) => Promise<RoleplayScenario[]>;
+  deleteRoleplay: (id: string) => Promise<void>;
+  completeRoleplay: (scenarioId: string) => void;
+  recordQuizResult: (mode: QuizMode, score: number, total: number) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
   exportAllData: () => ExportBundle;
   importAllData: (bundle: ExportBundle) => Promise<void>;
@@ -86,16 +107,41 @@ export interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+function pickNonEmpty(primary: string | undefined, fallback: string | undefined): string | undefined {
+  if (primary && primary.trim().length > 0) {
+    return primary;
+  }
+  if (fallback && fallback.trim().length > 0) {
+    return fallback;
+  }
+  return primary;
+}
+
+function mergeInputIntoVocab(existing: VocabWord, input: NewVocabInput): VocabWord {
+  return {
+    ...existing,
+    pinyin: existing.pinyin.trim() ? existing.pinyin : input.pinyin,
+    meaning: existing.meaning.trim() ? existing.meaning : input.meaning,
+    partOfSpeech: pickNonEmpty(existing.partOfSpeech, input.partOfSpeech),
+    audioPath: pickNonEmpty(existing.audioPath, input.audioPath),
+    exampleSentence: pickNonEmpty(existing.exampleSentence, input.exampleSentence),
+    examplePinyin: pickNonEmpty(existing.examplePinyin, input.examplePinyin),
+    exampleMeaning: pickNonEmpty(existing.exampleMeaning, input.exampleMeaning),
+    contextNotes: pickNonEmpty(existing.contextNotes, input.contextNotes),
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [vocabularies, setVocabularies] = useState<VocabWord[]>([]);
   const [dialogues, setDialogues] = useState<DialogueScenario[]>([]);
+  const [roleplays, setRoleplays] = useState<RoleplayScenario[]>([]);
   const [progress, setProgress] = useState<UserProgress>(() => createInitialProgress());
   const [settings, setSettings] = useState<AppSettings>(() => ({ ...DEFAULT_SETTINGS }));
   const [checkInModal, setCheckInModal] = useState<CheckInResult | null>(null);
-  const [xpToast, setXpToast] = useState<XpToastState | null>(null);
+  const [noticeToast, setNoticeToast] = useState<NoticeToastState | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const vocabCountRef = useRef<number>(0);
@@ -104,16 +150,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     vocabCountRef.current = vocabularies.length;
   }, [vocabularies.length]);
 
-  const showXpToast = useCallback((amount: number, label: string) => {
-    if (amount <= 0) {
+  const showNotice = useCallback((label: string) => {
+    const trimmed = label.trim();
+    if (!trimmed) {
       return;
     }
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    setXpToast({ amount, label, id: Date.now() });
+    setNoticeToast({ id: Date.now(), label: trimmed });
     toastTimerRef.current = window.setTimeout(() => {
-      setXpToast(null);
+      setNoticeToast(null);
       toastTimerRef.current = null;
     }, 2800);
   }, []);
@@ -136,15 +183,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async function bootstrap() {
       let loadedVocab = await loadAllVocabularies();
       let loadedDialogues = await loadAllDialogues();
+      let loadedRoleplays = await loadAllRoleplays();
 
       if (loadedVocab.length === 0) {
         loadedVocab = createSeedVocabulary();
         await saveAllVocabularies(loadedVocab);
+      } else {
+        const cleanedVocab = deduplicateVocabularies(loadedVocab);
+        if (cleanedVocab.length !== loadedVocab.length) {
+          loadedVocab = cleanedVocab;
+          await saveAllVocabularies(loadedVocab);
+        }
       }
 
       if (loadedDialogues.length === 0) {
         loadedDialogues = createSeedDialogues();
         await saveAllDialogues(loadedDialogues);
+      } else {
+        const cleanedDialogues = deduplicateById(loadedDialogues);
+        if (cleanedDialogues.length !== loadedDialogues.length) {
+          loadedDialogues = cleanedDialogues;
+          await saveAllDialogues(loadedDialogues);
+        }
+      }
+
+      if (loadedRoleplays.length === 0) {
+        loadedRoleplays = createSeedRoleplays();
+        await saveAllRoleplays(loadedRoleplays);
+      } else {
+        const cleanedRoleplays = deduplicateById(loadedRoleplays);
+        if (cleanedRoleplays.length !== loadedRoleplays.length) {
+          loadedRoleplays = cleanedRoleplays;
+          await saveAllRoleplays(loadedRoleplays);
+        }
       }
 
       const loadedSettings = loadSettings();
@@ -163,6 +234,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       vocabCountRef.current = loadedVocab.length;
       setVocabularies(loadedVocab);
       setDialogues(loadedDialogues);
+      setRoleplays(loadedRoleplays);
       setSettings(loadedSettings);
       setProgress(finalProgress);
 
@@ -182,23 +254,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const todayRoleplay = useMemo<RoleplayScenario | null>(() => {
+    if (roleplays.length === 0) {
+      return null;
+    }
+    const index = getDailyRoleplayIndex(getTodayDateKey(), roleplays.length);
+    return roleplays[index] ?? roleplays[0];
+  }, [roleplays]);
+
   const dismissCheckInModal = useCallback(() => {
     setCheckInModal(null);
   }, []);
 
-  const awardXp = useCallback(
-    (amount: number, label: string) => {
-      commitProgress((prev) => applyXpReward(prev, amount));
-      showXpToast(amount, label);
-    },
-    [commitProgress, showXpToast]
-  );
-
   const addVocabulary = useCallback(
     async (input: NewVocabInput): Promise<VocabWord> => {
+      const normalizedHanzi = input.hanzi.trim();
+      const existing = vocabularies.find((item) => item.hanzi.trim() === normalizedHanzi);
+
+      if (existing) {
+        const mergedWord = mergeInputIntoVocab(existing, { ...input, hanzi: normalizedHanzi });
+        await upsertVocabulary(mergedWord);
+        setVocabularies((prev) =>
+          prev.map((item) => (item.id === existing.id ? mergedWord : item))
+        );
+        showNotice(`Từ "${normalizedHanzi}" đã có — đã cập nhật thông tin`);
+        return mergedWord;
+      }
+
       const id = input.id ?? `w-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const newWord: VocabWord = {
         ...input,
+        hanzi: normalizedHanzi,
         id,
         audioPath: input.audioPath || `words/${id}.mp3`,
         srs: createInitialSrsState(),
@@ -207,47 +293,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await upsertVocabulary(newWord);
       setVocabularies((prev) => [newWord, ...prev]);
       vocabCountRef.current += 1;
-      commitProgress((prev) => applyXpReward(prev, 5));
-      showXpToast(5, 'Thêm từ vựng mới');
+      commitProgress((prev) => prev);
+      showNotice('Đã thêm từ vựng mới');
       return newWord;
     },
-    [commitProgress, showXpToast]
+    [vocabularies, commitProgress, showNotice]
   );
 
   const addVocabulariesBatch = useCallback(
-    async (inputs: NewVocabInput[]): Promise<VocabWord[]> => {
+    async (inputs: NewVocabInput[]): Promise<BatchVocabResult> => {
       if (inputs.length === 0) {
-        return [];
+        return { added: [], skippedCount: 0 };
       }
+
       const now = new Date().toISOString();
-      const created: VocabWord[] = inputs.map((input, idx) => {
+      const existingByHanzi = new Map<string, VocabWord>();
+      for (const word of vocabularies) {
+        existingByHanzi.set(word.hanzi.trim(), word);
+      }
+
+      const newByHanzi = new Map<string, VocabWord>();
+      const newOrder: string[] = [];
+      let skippedCount = 0;
+
+      for (let idx = 0; idx < inputs.length; idx += 1) {
+        const input = inputs[idx];
+        const normalizedHanzi = input.hanzi.trim();
+        if (!normalizedHanzi) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const existingWord = existingByHanzi.get(normalizedHanzi);
+        if (existingWord) {
+          existingByHanzi.set(
+            normalizedHanzi,
+            mergeInputIntoVocab(existingWord, { ...input, hanzi: normalizedHanzi })
+          );
+          skippedCount += 1;
+          continue;
+        }
+
+        const pendingNew = newByHanzi.get(normalizedHanzi);
+        if (pendingNew) {
+          newByHanzi.set(
+            normalizedHanzi,
+            mergeInputIntoVocab(pendingNew, { ...input, hanzi: normalizedHanzi })
+          );
+          skippedCount += 1;
+          continue;
+        }
+
         const id =
           input.id ?? `w-import-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
-        return {
+        const createdWord: VocabWord = {
           ...input,
+          hanzi: normalizedHanzi,
           id,
           audioPath: input.audioPath || `words/${id}.mp3`,
           srs: createInitialSrsState(),
           createdAt: now,
         };
-      });
+        newByHanzi.set(normalizedHanzi, createdWord);
+        newOrder.push(normalizedHanzi);
+      }
 
-      const merged = [...created, ...vocabularies];
+      const added = newOrder.map((key) => newByHanzi.get(key)!);
+      const updatedExisting = vocabularies.map(
+        (word) => existingByHanzi.get(word.hanzi.trim()) ?? word
+      );
+      const merged = deduplicateVocabularies([...added, ...updatedExisting]);
+
       await saveAllVocabularies(merged);
       setVocabularies(merged);
       vocabCountRef.current = merged.length;
+      commitProgress((prev) => prev);
 
-      const xpAmount = Math.min(50, created.length * 5);
-      commitProgress((prev) => applyXpReward(prev, xpAmount));
-      showXpToast(xpAmount, `Đã thêm ${created.length} từ mới`);
-      return created;
+      if (added.length > 0 && skippedCount > 0) {
+        showNotice(`Đã thêm ${added.length} từ mới (bỏ qua ${skippedCount} từ trùng)`);
+      } else if (added.length > 0) {
+        showNotice(`Đã thêm ${added.length} từ mới`);
+      } else if (skippedCount > 0) {
+        showNotice(`Bỏ qua ${skippedCount} từ trùng đã có trong kho`);
+      }
+
+      return { added, skippedCount };
     },
-    [vocabularies, commitProgress, showXpToast]
+    [vocabularies, commitProgress, showNotice]
   );
 
   const updateVocabulary = useCallback(async (word: VocabWord): Promise<void> => {
-    await upsertVocabulary(word);
-    setVocabularies((prev) => prev.map((item) => (item.id === word.id ? word : item)));
+    const normalized: VocabWord = { ...word, hanzi: word.hanzi.trim() };
+    await upsertVocabulary(normalized);
+    setVocabularies((prev) => prev.map((item) => (item.id === normalized.id ? normalized : item)));
   }, []);
 
   const deleteVocabulary = useCallback(async (id: string): Promise<void> => {
@@ -270,13 +408,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await upsertVocabulary(updatedWord);
       setVocabularies((prev) => prev.map((item) => (item.id === wordId ? updatedWord : item)));
 
-      const xpMap: Record<SrsRating, number> = {
-        again: 3,
-        hard: 6,
-        good: 10,
-        easy: 12,
-      };
-      const earned = xpMap[rating];
       const isMastered = nextSrs.repetitions >= 3 && nextSrs.intervalDays >= 7;
 
       commitProgress((prev) => {
@@ -284,11 +415,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           isMastered && !prev.masteredWordIds.includes(wordId)
             ? [...prev.masteredWordIds, wordId]
             : prev.masteredWordIds;
-        return applyXpReward({ ...prev, masteredWordIds }, earned);
+        return { ...prev, masteredWordIds };
       });
-      showXpToast(earned, 'Ôn tập Flashcard SRS');
+      showNotice('Đã lưu lịch ôn Flashcard SRS');
     },
-    [vocabularies, commitProgress, showXpToast]
+    [vocabularies, commitProgress, showNotice]
   );
 
   const addDialogue = useCallback(
@@ -320,44 +451,83 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const completeDialogue = useCallback(
     (scenarioId: string) => {
       const alreadyCompleted = progress.completedDialogueIds.includes(scenarioId);
-      const xpReward = alreadyCompleted ? 15 : 40;
       commitProgress((prev) => {
         const completedDialogueIds = prev.completedDialogueIds.includes(scenarioId)
           ? prev.completedDialogueIds
           : [...prev.completedDialogueIds, scenarioId];
-        return applyXpReward({ ...prev, completedDialogueIds }, xpReward);
+        return { ...prev, completedDialogueIds };
       });
-      showXpToast(
-        xpReward,
+      showNotice(
         alreadyCompleted ? 'Ôn lại hội thoại thành công' : 'Hoàn thành bài hội thoại!'
       );
     },
-    [progress.completedDialogueIds, commitProgress, showXpToast]
+    [progress.completedDialogueIds, commitProgress, showNotice]
+  );
+
+  const addRoleplaysBatch = useCallback(
+    async (inputs: NewRoleplayInput[]): Promise<RoleplayScenario[]> => {
+      if (inputs.length === 0) {
+        return [];
+      }
+      const now = new Date().toISOString();
+      const created: RoleplayScenario[] = inputs.map((input, idx) => ({
+        ...input,
+        id: `rp-custom-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        isCustom: true,
+        createdAt: now,
+      }));
+      const merged = deduplicateById([...created, ...roleplays]);
+      await saveAllRoleplays(merged);
+      setRoleplays(merged);
+      showNotice(`Đã thêm ${created.length} kịch bản nhập vai mới`);
+      return created;
+    },
+    [roleplays, showNotice]
+  );
+
+  const deleteRoleplay = useCallback(async (id: string): Promise<void> => {
+    await removeRoleplay(id);
+    setRoleplays((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const completeRoleplay = useCallback(
+    (scenarioId: string) => {
+      const today = getTodayDateKey();
+      commitProgress((prev) => {
+        const completedRoleplayIds = prev.completedRoleplayIds.includes(scenarioId)
+          ? prev.completedRoleplayIds
+          : [...prev.completedRoleplayIds, scenarioId];
+        const completedRoleplayDates = prev.completedRoleplayDates.includes(today)
+          ? prev.completedRoleplayDates
+          : [...prev.completedRoleplayDates, today].slice(-90);
+        return {
+          ...prev,
+          completedRoleplayIds,
+          completedRoleplayDates,
+        };
+      });
+      showNotice('Hoàn thành luyện tập nhập vai!');
+    },
+    [commitProgress, showNotice]
   );
 
   const recordQuizResult = useCallback(
-    (mode: QuizMode, score: number, total: number): number => {
-      const accuracy = total > 0 ? score / total : 0;
-      const bonus = accuracy === 1 && total >= 3 ? 25 : 0;
-      const xpEarned = score * 10 + bonus;
-
+    (mode: QuizMode, score: number, total: number): void => {
       commitProgress((prev) => {
         const record = {
           id: `quiz-${Date.now()}`,
           mode,
           score,
           total,
-          xpEarned,
           completedAt: new Date().toISOString(),
         };
         const nextHistory = [record, ...prev.quizHistory].slice(0, 50);
-        return applyXpReward({ ...prev, quizHistory: nextHistory }, xpEarned);
+        return { ...prev, quizHistory: nextHistory };
       });
 
-      showXpToast(xpEarned, `Hoàn thành Quiz (${score}/${total})`);
-      return xpEarned;
+      showNotice(`Hoàn thành Quiz (${score}/${total})`);
     },
-    [commitProgress, showXpToast]
+    [commitProgress, showNotice]
   );
 
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
@@ -370,10 +540,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const exportAllData = useCallback((): ExportBundle => {
     return {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
-      vocabularies,
-      dialogues,
+      vocabularies: deduplicateVocabularies(vocabularies),
+      dialogues: deduplicateById(dialogues),
+      roleplays: deduplicateById(roleplays),
       progress,
       settings: {
         geminiModel: settings.geminiModel,
@@ -381,35 +552,62 @@ export function AppProvider({ children }: { children: ReactNode }) {
         speechRate: settings.speechRate,
         autoPlayAudio: settings.autoPlayAudio,
         showPinyinByDefault: settings.showPinyinByDefault,
-        dailyXpGoal: settings.dailyXpGoal,
       },
     };
-  }, [settings, vocabularies, dialogues, progress]);
+  }, [settings, vocabularies, dialogues, roleplays, progress]);
 
   const importAllData = useCallback(async (bundle: ExportBundle): Promise<void> => {
     if (!Array.isArray(bundle.vocabularies) || !Array.isArray(bundle.dialogues)) {
       throw new Error('File sao lưu không đúng định dạng HanziQuest.');
     }
 
-    await saveAllVocabularies(bundle.vocabularies);
-    await saveAllDialogues(bundle.dialogues);
-    setVocabularies(bundle.vocabularies);
-    setDialogues(bundle.dialogues);
-    vocabCountRef.current = bundle.vocabularies.length;
+    const dedupedVocab = deduplicateVocabularies(bundle.vocabularies);
+    const dedupedDialogues = deduplicateById(bundle.dialogues);
+
+    await saveAllVocabularies(dedupedVocab);
+    await saveAllDialogues(dedupedDialogues);
+    setVocabularies(dedupedVocab);
+    setDialogues(dedupedDialogues);
+    vocabCountRef.current = dedupedVocab.length;
+
+    if (Array.isArray(bundle.roleplays) && bundle.roleplays.length > 0) {
+      const dedupedRoleplays = deduplicateById(bundle.roleplays);
+      await saveAllRoleplays(dedupedRoleplays);
+      setRoleplays(dedupedRoleplays);
+    }
 
     if (bundle.progress) {
-      const mergedProgress: UserProgress = {
-        ...createInitialProgress(),
-        ...bundle.progress,
-      };
-      mergedProgress.badges = evaluateBadges(mergedProgress, bundle.vocabularies.length);
+      const mergedProgress = normalizeProgress(bundle.progress);
+      mergedProgress.badges = evaluateBadges(mergedProgress, dedupedVocab.length);
       saveProgress(mergedProgress);
       setProgress(mergedProgress);
     }
 
     if (bundle.settings) {
       setSettings((prev) => {
-        const next = { ...prev, ...bundle.settings };
+        const next: AppSettings = {
+          geminiApiKey: prev.geminiApiKey,
+          geminiModel:
+            typeof bundle.settings.geminiModel === 'string'
+              ? bundle.settings.geminiModel
+              : prev.geminiModel,
+          audioBasePath:
+            typeof bundle.settings.audioBasePath === 'string'
+              ? bundle.settings.audioBasePath
+              : prev.audioBasePath,
+          speechRate:
+            typeof bundle.settings.speechRate === 'number'
+              ? bundle.settings.speechRate
+              : prev.speechRate,
+          autoPlayAudio:
+            typeof bundle.settings.autoPlayAudio === 'boolean'
+              ? bundle.settings.autoPlayAudio
+              : prev.autoPlayAudio,
+          showPinyinByDefault:
+            typeof bundle.settings.showPinyinByDefault === 'boolean'
+              ? bundle.settings.showPinyinByDefault
+              : prev.showPinyinByDefault,
+        };
         saveSettings(next);
         return next;
       });
@@ -420,18 +618,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await clearAllStorage();
     const freshVocab = createSeedVocabulary();
     const freshDialogues = createSeedDialogues();
+    const freshRoleplays = createSeedRoleplays();
     const freshProgress = createInitialProgress();
     const { updatedProgress } = processDailyCheckIn(freshProgress);
     updatedProgress.badges = evaluateBadges(updatedProgress, freshVocab.length);
 
     await saveAllVocabularies(freshVocab);
     await saveAllDialogues(freshDialogues);
+    await saveAllRoleplays(freshRoleplays);
     saveProgress(updatedProgress);
     saveSettings({ ...DEFAULT_SETTINGS });
 
     vocabCountRef.current = freshVocab.length;
     setVocabularies(freshVocab);
     setDialogues(freshDialogues);
+    setRoleplays(freshRoleplays);
     setProgress(updatedProgress);
     setSettings({ ...DEFAULT_SETTINGS });
     setSelectedScenarioId(freshDialogues[0]?.id ?? null);
@@ -447,12 +648,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSelectedScenarioId,
         vocabularies,
         dialogues,
+        roleplays,
+        todayRoleplay,
         progress,
         settings,
         checkInModal,
         dismissCheckInModal,
-        xpToast,
-        awardXp,
+        noticeToast,
+        showNotice,
         addVocabulary,
         addVocabulariesBatch,
         updateVocabulary,
@@ -462,6 +665,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         updateDialogue,
         deleteDialogue,
         completeDialogue,
+        addRoleplaysBatch,
+        deleteRoleplay,
+        completeRoleplay,
         recordQuizResult,
         updateSettings,
         exportAllData,

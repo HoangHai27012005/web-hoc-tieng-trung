@@ -30,9 +30,9 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     color: '#10B981',
   },
   {
-    id: 'dialogue-master',
-    title: 'Bậc thầy bối cảnh',
-    description: 'Hoàn thành từ 5 bài hội thoại trở lên',
+    id: 'first-roleplay',
+    title: 'Nhập vai đầu tay',
+    description: 'Hoàn thành tình huống nhập vai hàng ngày đầu tiên',
     icon: 'Compass',
     color: '#0D9488',
   },
@@ -59,8 +59,6 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   },
 ];
 
-const DAILY_CHECKIN_XP = 25;
-
 export function getTodayDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -76,65 +74,31 @@ function getDateDiffInDays(fromDateKey: string, toDateKey: string): number {
   return Math.round((toUtc - fromUtc) / (24 * 60 * 60 * 1000));
 }
 
-export function calculateLevelFromXp(xp: number): {
-  level: number;
-  currentLevelXp: number;
-  nextLevelXp: number;
-  progressPercent: number;
-} {
-  const safeXp = Math.max(0, Math.floor(xp));
-  let level = 1;
-  let remaining = safeXp;
-  let required = 100;
-
-  while (remaining >= required) {
-    remaining -= required;
-    level += 1;
-    required = 100 + (level - 1) * 50;
+export function getDailyRoleplayIndex(dateKey: string, totalCount: number): number {
+  if (totalCount <= 0) {
+    return 0;
   }
-
-  const progressPercent = Math.min(100, Math.round((remaining / required) * 100));
-
-  return {
-    level,
-    currentLevelXp: remaining,
-    nextLevelXp: required,
-    progressPercent,
-  };
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
+    return 0;
+  }
+  const [year, month, day] = parts;
+  const dayNumber = Math.floor(Date.UTC(year, month - 1, day) / (24 * 60 * 60 * 1000));
+  return ((dayNumber % totalCount) + totalCount) % totalCount;
 }
 
 export function createInitialProgress(): UserProgress {
-  const today = getTodayDateKey();
   return {
     streakDays: 0,
     longestStreak: 0,
     lastCheckInDate: null,
     checkInHistory: [],
-    xp: 0,
-    level: 1,
-    dailyXpEarned: 0,
-    dailyGoalDate: today,
     completedDialogueIds: [],
+    completedRoleplayIds: [],
+    completedRoleplayDates: [],
     masteredWordIds: [],
     quizHistory: [],
     badges: [],
-  };
-}
-
-export function applyXpReward(progress: UserProgress, amount: number): UserProgress {
-  const safeAmount = Math.max(0, Math.round(amount));
-  const today = getTodayDateKey();
-  const nextXp = progress.xp + safeAmount;
-  const levelInfo = calculateLevelFromXp(nextXp);
-  const dailyXpEarned =
-    progress.dailyGoalDate === today ? progress.dailyXpEarned + safeAmount : safeAmount;
-
-  return {
-    ...progress,
-    xp: nextXp,
-    level: levelInfo.level,
-    dailyXpEarned,
-    dailyGoalDate: today,
   };
 }
 
@@ -151,7 +115,6 @@ export function processDailyCheckIn(progress: UserProgress): {
       result: {
         isNewDay: false,
         streakDays: progress.streakDays,
-        xpAwarded: 0,
         previousStreak,
       },
     };
@@ -174,23 +137,19 @@ export function processDailyCheckIn(progress: UserProgress): {
     ? progress.checkInHistory
     : [...progress.checkInHistory, today].slice(-60);
 
-  const rewarded = applyXpReward(
-    {
-      ...progress,
-      streakDays: nextStreak,
-      longestStreak: nextLongest,
-      lastCheckInDate: today,
-      checkInHistory: nextHistory,
-    },
-    DAILY_CHECKIN_XP
-  );
+  const updatedProgress: UserProgress = {
+    ...progress,
+    streakDays: nextStreak,
+    longestStreak: nextLongest,
+    lastCheckInDate: today,
+    checkInHistory: nextHistory,
+  };
 
   return {
-    updatedProgress: rewarded,
+    updatedProgress,
     result: {
       isNewDay: true,
       streakDays: nextStreak,
-      xpAwarded: DAILY_CHECKIN_XP,
       previousStreak,
     },
   };
@@ -211,8 +170,8 @@ export function evaluateBadges(progress: UserProgress, totalWords: number): stri
   if (progress.completedDialogueIds.length >= 1) {
     earned.add('first-dialogue');
   }
-  if (progress.completedDialogueIds.length >= 5) {
-    earned.add('dialogue-master');
+  if (progress.completedRoleplayIds.length >= 1 || progress.completedRoleplayDates.length >= 1) {
+    earned.add('first-roleplay');
   }
   if (progress.masteredWordIds.length >= 10) {
     earned.add('vocab-10');
