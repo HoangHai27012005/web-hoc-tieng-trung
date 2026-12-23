@@ -2,6 +2,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { NavigationShell } from './components/layout/NavigationShell';
 import { DailyCheckInModal } from './components/common/DailyCheckInModal';
 import { DashboardView } from './components/dashboard/DashboardView';
+import { RoleplayView } from './components/roleplay/RoleplayView';
 import { DialogueListView } from './components/dialogues/DialogueListView';
 import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
 import { FlashcardView } from './components/flashcards/FlashcardView';
@@ -31,6 +32,8 @@ function MainContent() {
     switch (activeTab) {
       case 'dashboard':
         return <DashboardView />;
+      case 'roleplay':
+        return <RoleplayView />;
       case 'dialogues':
         return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
       case 'flashcards':
