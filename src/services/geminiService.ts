@@ -5,7 +5,16 @@ import type {
   VocabWord,
 } from '../types';
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash']);
+
+function resolveActiveModel(model?: string): string {
+  const trimmed = (model ?? '').trim();
+  if (!trimmed || DEPRECATED_MODELS.has(trimmed)) {
+    return DEFAULT_MODEL;
+  }
+  return trimmed;
+}
 
 interface GeminiPart {
   text?: string;
@@ -27,7 +36,7 @@ interface GeminiResponse {
 }
 
 function getEndpoint(model: string, apiKey: string): string {
-  const safeModel = model.trim() || DEFAULT_MODEL;
+  const safeModel = resolveActiveModel(model);
   return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 }
 
@@ -105,14 +114,15 @@ export async function testGeminiConnection(
   model?: string
 ): Promise<{ ok: boolean; message: string }> {
   try {
+    const activeModel = resolveActiveModel(model);
     const reply = await callGemini({
       apiKey,
-      model,
+      model: activeModel,
       parts: [{ text: 'Reply with OK in one word.' }],
     });
     return {
       ok: true,
-      message: `Kết nối thành công (${model || DEFAULT_MODEL}): ${reply.slice(0, 40)}`,
+      message: `Kết nối thành công (${activeModel}): ${reply.slice(0, 40)}`,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Không thể kết nối Gemini API.';

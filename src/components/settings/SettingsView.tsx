@@ -21,8 +21,9 @@ import { testGeminiConnection } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
 
 const GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Nhanh & mới nhất)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (Ổn định)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Khuyên dùng · Nhanh)' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Thông minh hơn)' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Phân tích sâu)' },
 ];
 
 export const SettingsView: React.FC = () => {
