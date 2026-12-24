@@ -73,6 +73,22 @@ export function getDueWords(words: VocabWord[], now: Date = new Date()): VocabWo
     .sort((a, b) => new Date(a.srs.nextReviewAt).getTime() - new Date(b.srs.nextReviewAt).getTime());
 }
 
+export function getWeakWords(words: VocabWord[], missedWordIds: string[] = []): VocabWord[] {
+  const missedSet = new Set(missedWordIds);
+  return words
+    .filter(
+      (word) =>
+        word.srs.lapses > 0 ||
+        missedSet.has(word.id) ||
+        word.srs.easeFactor < 2.25,
+    )
+    .sort((a, b) => {
+      const aScore = a.srs.lapses * 3 + (missedSet.has(a.id) ? 4 : 0) + (2.5 - a.srs.easeFactor) * 2;
+      const bScore = b.srs.lapses * 3 + (missedSet.has(b.id) ? 4 : 0) + (2.5 - b.srs.easeFactor) * 2;
+      return bScore - aScore;
+    });
+}
+
 export function getSrsStats(words: VocabWord[]): {
   total: number;
   dueCount: number;

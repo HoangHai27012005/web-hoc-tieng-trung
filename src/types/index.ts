@@ -127,6 +127,7 @@ export interface UserProgress {
   completedRoleplayIds: string[];
   completedRoleplayDates: string[];
   masteredWordIds: string[];
+  missedWordIds: string[];
   quizHistory: QuizRecord[];
   badges: string[];
 }

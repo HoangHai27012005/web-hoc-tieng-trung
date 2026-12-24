@@ -11,11 +11,11 @@ import {
   Filter,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { getDueWords, getSrsStats } from '../../services/srsService';
+import { getDueWords, getSrsStats, getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
 import type { HskLevel, SrsRating, VocabWord } from '../../types';
 
-type QueueMode = 'due' | 'all';
+type QueueMode = 'due' | 'weak' | 'all';
 type LevelFilter = 'ALL' | HskLevel;
 
 const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
@@ -60,7 +60,7 @@ const RATING_BUTTONS: {
 ];
 
 export const FlashcardView: React.FC = () => {
-  const { vocabularies, reviewVocabulary } = useApp();
+  const { vocabularies, progress, reviewVocabulary } = useApp();
   const [queueMode, setQueueMode] = useState<QueueMode>('due');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -73,6 +73,10 @@ export const FlashcardView: React.FC = () => {
   const [sessionKey, setSessionKey] = useState(0);
 
   const srsStats = useMemo(() => getSrsStats(vocabularies), [vocabularies]);
+  const weakWords = useMemo(
+    () => getWeakWords(vocabularies, progress.missedWordIds),
+    [vocabularies, progress.missedWordIds],
+  );
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -85,7 +89,12 @@ export const FlashcardView: React.FC = () => {
   }, [vocabularies]);
 
   const levelCounts = useMemo(() => {
-    const base = queueMode === 'due' ? getDueWords(vocabularies) : vocabularies;
+    const base =
+      queueMode === 'due'
+        ? getDueWords(vocabularies)
+        : queueMode === 'weak'
+          ? weakWords
+          : vocabularies;
     const counts: Record<LevelFilter, number> = {
       ALL: base.length,
       HSK1: 0,
@@ -98,16 +107,21 @@ export const FlashcardView: React.FC = () => {
       counts[word.hskLevel] = (counts[word.hskLevel] ?? 0) + 1;
     }
     return counts;
-  }, [vocabularies, queueMode]);
+  }, [vocabularies, queueMode, weakWords]);
 
   const filteredPool = useMemo(() => {
-    const base = queueMode === 'due' ? getDueWords(vocabularies) : vocabularies;
+    const base =
+      queueMode === 'due'
+        ? getDueWords(vocabularies)
+        : queueMode === 'weak'
+          ? weakWords.slice(0, 10)
+          : vocabularies;
     return base.filter((word) => {
       const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
       const matchesCategory = categoryFilter === 'ALL' || word.category === categoryFilter;
       return matchesLevel && matchesCategory;
     });
-  }, [vocabularies, queueMode, levelFilter, categoryFilter]);
+  }, [vocabularies, queueMode, weakWords, levelFilter, categoryFilter]);
 
   useEffect(() => {
     setSessionQueue(filteredPool);
@@ -181,11 +195,11 @@ export const FlashcardView: React.FC = () => {
 
       <div className="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
             <button
               type="button"
               onClick={() => setQueueMode('due')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
                 queueMode === 'due'
                   ? 'bg-violet-500 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -196,8 +210,20 @@ export const FlashcardView: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setQueueMode('weak')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+                queueMode === 'weak'
+                  ? 'bg-rose-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Sparkles size={15} />
+              <span>Từ hay quên ({weakWords.length})</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setQueueMode('all')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
                 queueMode === 'all'
                   ? 'bg-violet-500 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'

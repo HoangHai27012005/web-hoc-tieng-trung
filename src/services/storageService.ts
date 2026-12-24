@@ -332,6 +332,9 @@ export function normalizeProgress(raw: Partial<UserProgress> | null | undefined)
     masteredWordIds: Array.isArray(raw.masteredWordIds)
       ? raw.masteredWordIds
       : initial.masteredWordIds,
+    missedWordIds: Array.isArray(raw.missedWordIds)
+      ? Array.from(new Set(raw.missedWordIds.filter((v): v is string => typeof v === 'string')))
+      : initial.missedWordIds,
     quizHistory: Array.isArray(raw.quizHistory)
       ? raw.quizHistory.map((item) => ({
           id: item.id,

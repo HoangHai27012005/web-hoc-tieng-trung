@@ -15,6 +15,8 @@ import {
   Languages,
   Lightbulb,
   MessageSquare,
+  Mic,
+  MicOff,
   MousePointerClick,
   Play,
   RotateCcw,
@@ -33,6 +35,11 @@ import {
 import { useApp } from '../../context/AppContext';
 import { buildRoleplayAiPrompt, parseRoleplayAiJson } from '../../data/roleplayPromptTemplate';
 import { getTodayDateKey } from '../../services/gamificationService';
+import {
+  isSpeechRecognitionSupported,
+  startChineseSpeechRecognition,
+  type SpeechSessionHandle,
+} from '../../services/speechRecognitionService';
 import { AudioButton } from '../common/AudioButton';
 import type {
   HskLevel,
@@ -354,11 +361,55 @@ export const RoleplayView: React.FC = () => {
   const [completedTurns, setCompletedTurns] = useState<CompletedTurnRecord[]>([]);
   const [activeTurnResult, setActiveTurnResult] = useState<CompletedTurnRecord | null>(null);
   const [freeInput, setFreeInput] = useState('');
+  const [isListeningSpeech, setIsListeningSpeech] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const [selectedWordPopup, setSelectedWordPopup] = useState<SelectedWordPopup | null>(null);
   const [isCompletedView, setIsCompletedView] = useState(false);
 
   const completionRecordedRef = useRef(false);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const speechHandleRef = useRef<SpeechSessionHandle | null>(null);
+  const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+
+  useEffect(() => {
+    return () => {
+      speechHandleRef.current?.abort();
+      speechHandleRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    speechHandleRef.current?.abort();
+    speechHandleRef.current = null;
+    setIsListeningSpeech(false);
+    setSpeechError(null);
+  }, [currentTurnIndex, activeScenario, gameplayMode]);
+
+  const handleToggleSpeechInput = () => {
+    if (isListeningSpeech) {
+      speechHandleRef.current?.stop();
+      speechHandleRef.current = null;
+      setIsListeningSpeech(false);
+      return;
+    }
+
+    setSpeechError(null);
+    setIsListeningSpeech(true);
+    const handle = startChineseSpeechRecognition({
+      onTranscript: (text) => {
+        setFreeInput(text);
+      },
+      onError: (message) => {
+        setSpeechError(message);
+        setIsListeningSpeech(false);
+      },
+      onEnd: () => {
+        setIsListeningSpeech(false);
+        speechHandleRef.current = null;
+      },
+    });
+    speechHandleRef.current = handle;
+  };
 
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const isTodayMissionCompleted = useMemo(() => {
@@ -1209,16 +1260,48 @@ export const RoleplayView: React.FC = () => {
               <div className="space-y-3">
                 {!activeTurnResult ? (
                   <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleToggleSpeechInput}
+                        disabled={!speechSupported}
+                        className={`btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm border-b-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isListeningSpeech
+                            ? 'bg-rose-500 hover:bg-rose-600 text-white border-rose-700 animate-pulse'
+                            : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-700'
+                        }`}
+                      >
+                        {isListeningSpeech ? <MicOff size={16} /> : <Mic size={16} />}
+                        <span>
+                          {isListeningSpeech
+                            ? 'Đang nghe giọng nói (zh-CN)... Nhấn để dừng'
+                            : 'Nói tiếng Trung bằng Micro'}
+                        </span>
+                      </button>
+                      {!speechSupported && (
+                        <span className="text-xs font-semibold text-slate-500">
+                          (Dùng Chrome/Edge để bật nhận diện giọng nói zh-CN)
+                        </span>
+                      )}
+                    </div>
+
+                    {speechError && (
+                      <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                        <AlertCircle size={15} className="shrink-0" />
+                        <span>{speechError}</span>
+                      </div>
+                    )}
+
                     <textarea
                       value={freeInput}
                       onChange={(event) => setFreeInput(event.target.value)}
                       rows={3}
-                      placeholder="Gõ câu trả lời tiếng Trung của bạn (ví dụ: 你好，我想买...) hoặc để trống nếu bạn tự nói to thành tiếng..."
+                      placeholder="Nhấn nút Micro để nói tiếng Trung trực tiếp, hoặc gõ câu trả lời của bạn (ví dụ: 你好，我想买...)..."
                       className="w-full rounded-xl border-2 border-slate-200 focus:border-violet-400 focus:outline-none p-3.5 font-hanzi text-base text-slate-900 bg-slate-50 focus:bg-white transition-colors"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="text-xs font-semibold text-slate-500">
-                        Chế độ tự do ẩn các lựa chọn để bạn rèn phản xạ thực chiến.
+                        Nói hoặc gõ câu tiếng Trung để máy chấm độ tương đồng với câu bản xứ.
                       </span>
                       <button
                         type="button"

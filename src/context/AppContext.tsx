@@ -98,6 +98,7 @@ export interface AppContextValue {
   addRoleplaysBatch: (inputs: NewRoleplayInput[]) => Promise<RoleplayScenario[]>;
   deleteRoleplay: (id: string) => Promise<void>;
   completeRoleplay: (scenarioId: string) => void;
+  recordMissedWord: (wordId: string) => void;
   recordQuizResult: (mode: QuizMode, score: number, total: number) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
   exportAllData: () => ExportBundle;
@@ -415,7 +416,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           isMastered && !prev.masteredWordIds.includes(wordId)
             ? [...prev.masteredWordIds, wordId]
             : prev.masteredWordIds;
-        return { ...prev, masteredWordIds };
+        const missedWordIds =
+          rating === 'again' || rating === 'hard'
+            ? prev.missedWordIds.includes(wordId)
+              ? prev.missedWordIds
+              : [wordId, ...prev.missedWordIds].slice(0, 120)
+            : prev.missedWordIds.filter((id) => id !== wordId);
+        return { ...prev, masteredWordIds, missedWordIds };
       });
       showNotice('Đã lưu lịch ôn Flashcard SRS');
     },
@@ -638,6 +645,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedScenarioId(freshDialogues[0]?.id ?? null);
   }, []);
 
+  const recordMissedWord = useCallback(
+    (wordId: string) => {
+      if (!wordId) {
+        return;
+      }
+      commitProgress((prev) => {
+        if (prev.missedWordIds.includes(wordId)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          missedWordIds: [wordId, ...prev.missedWordIds].slice(0, 120),
+        };
+      });
+    },
+    [commitProgress],
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -668,6 +693,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addRoleplaysBatch,
         deleteRoleplay,
         completeRoleplay,
+        recordMissedWord,
         recordQuizResult,
         updateSettings,
         exportAllData,

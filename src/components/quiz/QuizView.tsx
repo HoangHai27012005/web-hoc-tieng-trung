@@ -16,6 +16,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { generateLocalQuiz } from '../../services/quizGeneratorService';
 import { generateAiQuizWithGemini } from '../../services/geminiService';
+import { getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
 import type { HskLevel, QuizMode, QuizQuestion } from '../../types';
 
@@ -90,9 +91,10 @@ const QUIZ_MODES: {
 const QUESTION_COUNTS = [5, 10, 15] as const;
 
 export const QuizView: React.FC = () => {
-  const { vocabularies, dialogues, settings, recordQuizResult, setActiveTab } = useApp();
+  const { vocabularies, dialogues, progress, settings, recordQuizResult, recordMissedWord, setActiveTab } = useApp();
   const [phase, setPhase] = useState<QuizPhase>('setup');
   const [selectedLevel, setSelectedLevel] = useState<QuizLevelFilter>('ALL');
+  const [onlyWeakWords, setOnlyWeakWords] = useState(false);
   const [selectedMode, setSelectedMode] = useState<QuizMode>('mixed');
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -123,13 +125,17 @@ export const QuizView: React.FC = () => {
     return counts;
   }, [vocabularies]);
 
-  const filteredVocabularies = useMemo(
-    () =>
-      selectedLevel === 'ALL'
-        ? vocabularies
-        : vocabularies.filter((w) => w.hskLevel === selectedLevel),
-    [vocabularies, selectedLevel],
+  const weakWords = useMemo(
+    () => getWeakWords(vocabularies, progress.missedWordIds),
+    [vocabularies, progress.missedWordIds],
   );
+
+  const filteredVocabularies = useMemo(() => {
+    const base = onlyWeakWords ? weakWords : vocabularies;
+    return selectedLevel === 'ALL'
+      ? base
+      : base.filter((w) => w.hskLevel === selectedLevel);
+  }, [vocabularies, weakWords, onlyWeakWords, selectedLevel]);
 
   const filteredDialogues = useMemo(
     () =>
@@ -229,6 +235,9 @@ export const QuizView: React.FC = () => {
     } else {
       setComboStreak(0);
       setHearts((prev) => Math.max(0, prev - 1));
+      if (currentQuestion.wordId) {
+        recordMissedWord(currentQuestion.wordId);
+      }
       setMissedEntries((prev) => [
         ...prev,
         { question: currentQuestion, chosenAnswer: option },
@@ -303,6 +312,30 @@ export const QuizView: React.FC = () => {
                 );
               })}
             </div>
+
+            {weakWords.length > 0 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyWeakWords((prev) => !prev);
+                    setErrorMessage(null);
+                  }}
+                  className={`btn-gamified inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
+                    onlyWeakWords
+                      ? 'bg-rose-500 text-white border-rose-700 border-b-4'
+                      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                  }`}
+                >
+                  <Sparkles size={14} />
+                  <span>
+                    {onlyWeakWords
+                      ? `Đang bật: Ôn nhanh từ hay quên (${weakWords.length} từ)`
+                      : `Ôn nhanh Sổ tay Từ hay quên (${weakWords.length} từ)`}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3">

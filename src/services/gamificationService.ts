@@ -97,6 +97,7 @@ export function createInitialProgress(): UserProgress {
     completedRoleplayIds: [],
     completedRoleplayDates: [],
     masteredWordIds: [],
+    missedWordIds: [],
     quizHistory: [],
     badges: [],
   };

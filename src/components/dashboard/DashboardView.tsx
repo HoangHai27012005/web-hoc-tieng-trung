@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
-import { getSrsStats } from '../../services/srsService';
+import { getSrsStats, getWeakWords } from '../../services/srsService';
 
 function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
   const iconStyle = { color };
@@ -77,6 +77,7 @@ export const DashboardView: React.FC = () => {
   } = useApp();
 
   const srsStats = getSrsStats(vocabularies);
+  const weakWords = getWeakWords(vocabularies, progress.missedWordIds);
   const lastFourteenDays = getLastFourteenDays();
   const checkInSet = new Set(progress.checkInHistory);
   const unlockedBadgeSet = new Set(progress.badges);
@@ -259,6 +260,48 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {weakWords.length > 0 && (
+        <section className="bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 rounded-2xl border-2 border-rose-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-extrabold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Sổ tay Từ hay quên · Ôn nhanh 3 phút</span>
+            </div>
+            <h3 className="text-lg font-black text-slate-900">
+              Bạn có {weakWords.length} từ cần củng cố lại ngay
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {weakWords.slice(0, 6).map((word) => (
+                <span
+                  key={word.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-rose-200 text-xs font-bold text-slate-700"
+                >
+                  <span className="font-hanzi font-black text-rose-700 text-sm">{word.hanzi}</span>
+                  <span className="text-slate-500">{word.meaning}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('flashcards')}
+              className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm border-b-4 border-rose-700 cursor-pointer"
+            >
+              <span>Ôn Flashcard nhanh</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('quiz')}
+              className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-extrabold text-sm border-2 border-rose-200 cursor-pointer"
+            >
+              <span>Làm Quiz từ yếu</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
