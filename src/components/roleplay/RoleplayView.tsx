@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildRoleplayAiPrompt, parseRoleplayAiJson } from '../../data/roleplayPromptTemplate';
+import { MINI_DICTIONARY } from '../../data/miniDictionary';
 import { getTodayDateKey } from '../../services/gamificationService';
 import {
   isSpeechRecognitionSupported,
@@ -41,6 +42,7 @@ import {
   type SpeechSessionHandle,
 } from '../../services/speechRecognitionService';
 import { AudioButton } from '../common/AudioButton';
+import { ScenarioIcon } from '../common/ScenarioIcon';
 import type {
   HskLevel,
   RoleplayChoice,
@@ -186,6 +188,27 @@ function segmentTextWithVocab(text: string, vocabularies: VocabWord[]): TextSegm
     const clean = word.hanzi.trim();
     if (clean.length > 0 && !candidateMap.has(clean) && text.includes(clean)) {
       candidateMap.set(clean, word);
+    }
+  }
+
+  for (const [hanzi, entry] of Object.entries(MINI_DICTIONARY)) {
+    if (hanzi.length > 0 && !candidateMap.has(hanzi) && text.includes(hanzi)) {
+      candidateMap.set(hanzi, {
+        id: `dict-${hanzi}`,
+        hanzi,
+        pinyin: entry.pinyin,
+        meaning: entry.meaning,
+        hskLevel: entry.hskLevel,
+        category: entry.category,
+        srs: {
+          easeFactor: 2.5,
+          intervalDays: 0,
+          repetitions: 0,
+          nextReviewAt: '',
+          lapses: 0,
+        },
+        createdAt: '',
+      });
     }
   }
 
@@ -927,7 +950,7 @@ export const RoleplayView: React.FC = () => {
               </button>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xl">{activeScenario.icon}</span>
+                  <ScenarioIcon icon={activeScenario.icon} className="w-5 h-5 text-emerald-600" />
                   <h2 className="text-lg sm:text-xl font-black text-slate-900">
                     {activeScenario.title}
                   </h2>
@@ -1529,7 +1552,7 @@ export const RoleplayView: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-3xl">{todayRoleplay.icon}</span>
+                      <ScenarioIcon icon={todayRoleplay.icon} className="w-7 h-7" />
                       <span
                         className={`text-xs font-extrabold px-2.5 py-1 rounded-full border ${
                           LEVEL_BADGE_STYLES[todayRoleplay.difficulty]
@@ -1694,7 +1717,7 @@ export const RoleplayView: React.FC = () => {
                       <div className="p-5 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5">
-                            <span className="text-2xl">{scenario.icon}</span>
+                            <ScenarioIcon icon={scenario.icon} className="w-6 h-6" />
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${

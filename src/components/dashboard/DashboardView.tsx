@@ -19,6 +19,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
 import { getSrsStats, getWeakWords } from '../../services/srsService';
+import { ScenarioIcon } from '../common/ScenarioIcon';
 
 function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
   const iconStyle = { color };
@@ -160,7 +161,9 @@ export const DashboardView: React.FC = () => {
               </div>
 
               <div className="flex items-start gap-3">
-                <span className="text-3xl leading-none shrink-0">{todayRoleplay.icon}</span>
+                <div className="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-white shrink-0">
+                  <ScenarioIcon icon={todayRoleplay.icon} className="w-6 h-6" />
+                </div>
                 <div className="min-w-0">
                   <h3 className="text-lg font-extrabold text-white leading-snug">
                     {todayRoleplay.title}
@@ -335,7 +338,9 @@ export const DashboardView: React.FC = () => {
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-3xl leading-none">{scenario.icon}</span>
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
+                      <ScenarioIcon icon={scenario.icon} className="w-6 h-6" />
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <span className="px-2.5 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-extrabold">
                         {scenario.difficulty}

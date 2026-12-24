@@ -474,7 +474,7 @@ export const WritingView: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 xl:col-span-4 rounded-2xl bg-white border-2 border-slate-200 shadow-xs overflow-hidden">
+        <div className="order-2 lg:order-1 lg:col-span-5 xl:col-span-4 rounded-2xl bg-white border-2 border-slate-200 shadow-xs overflow-hidden">
           <div className="px-4 py-3 border-b-2 border-slate-100 flex items-center justify-between bg-slate-50/70">
             <h2 className="text-sm font-black text-slate-700 uppercase tracking-wide">
               Danh sách từ vựng
@@ -484,7 +484,7 @@ export const WritingView: React.FC = () => {
             </span>
           </div>
 
-          <div className="max-h-[580px] overflow-y-auto p-3 space-y-2">
+          <div className="max-h-[360px] lg:max-h-[580px] overflow-y-auto p-3 space-y-2">
             {filteredVocab.length === 0 ? (
               <div className="py-12 px-4 text-center space-y-2">
                 <p className="text-slate-600 font-bold text-sm">
@@ -547,7 +547,7 @@ export const WritingView: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 xl:col-span-8 rounded-2xl bg-white border-2 border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+        <div className="order-1 lg:order-2 lg:col-span-7 xl:col-span-8 rounded-2xl bg-white border-2 border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
           {!activeWord || activeChars.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center font-hanzi text-3xl font-bold">

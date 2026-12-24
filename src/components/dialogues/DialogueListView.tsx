@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { ScenarioIcon } from '../common/ScenarioIcon';
 import type { HskLevel } from '../../types';
 
 type DifficultyFilter = 'ALL' | HskLevel;
@@ -303,7 +304,7 @@ export const DialogueListView: React.FC = () => {
                             <div
                               className={`w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 ${accent.iconBg}`}
                             >
-                              {scenario.icon || '💬'}
+                              <ScenarioIcon icon={scenario.icon} className="w-6 h-6" />
                             </div>
                             <div className="flex flex-wrap items-center justify-end gap-1.5">
                               <span

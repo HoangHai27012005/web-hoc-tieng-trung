@@ -14,6 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { generateListeningExercises } from '../../services/quizGeneratorService';
 import { AudioButton } from '../common/AudioButton';
+import { getScenarioEmoji } from '../common/ScenarioIcon';
 import type { HskLevel, ListeningExercise } from '../../types';
 
 type ListeningLevelFilter = 'ALL' | HskLevel;
@@ -261,7 +262,7 @@ export const ListeningView: React.FC = () => {
             <option value="ALL">Tất cả tình huống ({visibleDialogues.length})</option>
             {visibleDialogues.map((scenario) => (
               <option key={scenario.id} value={scenario.id}>
-                {scenario.icon} {scenario.title} ({scenario.difficulty})
+                {getScenarioEmoji(scenario.icon)} {scenario.title} ({scenario.difficulty})
               </option>
             ))}
           </select>

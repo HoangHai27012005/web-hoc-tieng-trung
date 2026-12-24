@@ -20,6 +20,7 @@ import { useApp } from '../../context/AppContext';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { explainWordInContextWithGemini } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
+import { ScenarioIcon } from '../common/ScenarioIcon';
 import type { DialogueLine, VocabWord } from '../../types';
 
 interface TextSegment {
@@ -438,7 +439,7 @@ export const DialogueReaderView: React.FC = () => {
             </button>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl">{scenario.icon || '💬'}</span>
+                <ScenarioIcon icon={scenario.icon} className="w-5 h-5 text-emerald-600" />
                 <h1 className="text-lg md:text-2xl font-black text-slate-800 leading-tight">
                   {scenario.title}
                 </h1>
