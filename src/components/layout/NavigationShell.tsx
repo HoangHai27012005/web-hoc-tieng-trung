@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   LayoutDashboard,
   Gamepad2,
@@ -142,6 +142,10 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
     ? progress.completedRoleplayIds.includes(todayRoleplay.id)
     : false;
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col lg:flex-row">
       <aside className="hidden lg:flex lg:flex-col lg:w-[260px] lg:fixed lg:inset-y-0 bg-white border-r-2 border-slate-200 z-30">
@@ -219,13 +223,13 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
       </aside>
 
       <div className="flex-1 lg:pl-[260px] flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b-2 border-slate-200">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 lg:hidden">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 flex items-center justify-center text-white">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b-2 border-slate-200 overflow-x-hidden">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 lg:hidden min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500 border-b-2 border-emerald-700 flex items-center justify-center text-white shrink-0">
                 <span className="font-hanzi text-lg font-bold leading-none">汉</span>
               </div>
-              <span className="text-lg font-extrabold text-slate-900">HanziQuest</span>
+              <span className="text-base sm:text-lg font-extrabold text-slate-900 truncate">HanziQuest</span>
             </div>
 
             <div className="hidden lg:flex items-center gap-2 text-sm font-bold text-slate-500">
@@ -235,8 +239,8 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
               </span>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-amber-200 text-amber-700 font-extrabold text-xs sm:text-sm">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-amber-200 text-amber-700 font-extrabold text-xs sm:text-sm whitespace-nowrap shrink-0">
                 <Flame className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
                 <span>{progress.streakDays} ngày</span>
               </div>
@@ -245,17 +249,16 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 <button
                   type="button"
                   onClick={() => setActiveTab('roleplay')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer ${
+                  className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isTodayRoleplayDone
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
                       : 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-100'
                   }`}
                 >
                   <Gamepad2 className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline max-w-[180px] truncate">
+                  <span className="max-w-[180px] truncate">
                     Nhập vai: {todayRoleplay.title}
                   </span>
-                  <span className="sm:hidden">Nhập vai</span>
                   {isTodayRoleplayDone && (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   )}
@@ -265,7 +268,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
               <button
                 type="button"
                 onClick={openAuthModal}
-                className={`btn-gamified flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer ${
+                className={`btn-gamified flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   cloudUser
                     ? 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100'
                     : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'

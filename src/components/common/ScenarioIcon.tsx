@@ -28,6 +28,8 @@ const EMOJI_MAP: Record<string, string> = {
   users: '👥',
   car: '🚗',
   hotel: '🏨',
+  building: '🏨',
+  building2: '🏨',
   shirt: '👕',
   messagecircle: '💬',
   sparkles: '✨',
@@ -76,6 +78,8 @@ export const ScenarioIcon: React.FC<ScenarioIconProps> = ({ icon, className = 'w
     case 'car':
       return <Car className={className} />;
     case 'hotel':
+    case 'building':
+    case 'building2':
       return <Hotel className={className} />;
     case 'shirt':
       return <Shirt className={className} />;

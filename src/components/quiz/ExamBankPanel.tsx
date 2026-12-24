@@ -299,18 +299,18 @@ export const ExamBankPanel: React.FC = () => {
     const audioPayload = currentQuestion.audioText || currentQuestion.passageHanzi || '';
 
     return (
-      <div className="space-y-5 max-w-4xl mx-auto">
-        <div className="sticky top-2 z-20 rounded-2xl bg-white/95 backdrop-blur-xs border-2 border-slate-200 p-4 shadow-md space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+      <div className="space-y-4 max-w-4xl mx-auto">
+        <div className="sticky top-[68px] z-10 rounded-2xl bg-white/95 backdrop-blur-xs border-2 border-slate-200 px-3.5 py-2.5 sm:p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setSubView('list')}
-                className="btn-gamified px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border-2 border-slate-200 text-xs font-extrabold cursor-pointer shrink-0"
+                className="btn-gamified px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 border-2 border-slate-200 text-xs font-extrabold cursor-pointer shrink-0"
               >
                 Thoát
               </button>
-              <div className="min-w-0">
+              <div className="min-w-0 hidden sm:block">
                 <h2 className="text-sm sm:text-base font-black text-slate-800 truncate">
                   {activeExam.title}
                 </h2>
@@ -318,11 +318,14 @@ export const ExamBankPanel: React.FC = () => {
                   Đã trả lời: {answeredCount} / {totalQuestions} câu
                 </p>
               </div>
+              <span className="sm:hidden text-xs font-extrabold text-slate-500 whitespace-nowrap">
+                {answeredCount}/{totalQuestions} câu
+              </span>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <div
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 font-black text-sm tabular-nums ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-black text-xs sm:text-sm tabular-nums whitespace-nowrap ${
                   isUrgent
                     ? 'bg-rose-500 text-white border-rose-700 animate-pulse'
                     : isWarning
@@ -330,22 +333,24 @@ export const ExamBankPanel: React.FC = () => {
                       : 'bg-sky-50 text-sky-800 border-sky-200'
                 }`}
               >
-                <Clock size={16} />
+                <Clock size={15} />
                 <span>{formatTime(remainingSeconds)}</span>
               </div>
 
               <button
                 type="button"
                 onClick={() => finalizeExam(activeExam, false)}
-                className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white border-b-4 border-emerald-700 text-xs sm:text-sm font-black cursor-pointer"
+                className="btn-gamified inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white border-b-4 border-emerald-700 text-xs sm:text-sm font-black cursor-pointer whitespace-nowrap"
               >
-                <Send size={15} />
+                <Send size={14} />
                 <span>Nộp bài</span>
               </button>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+        <div className="rounded-2xl bg-white border-2 border-slate-200 p-3 shadow-xs">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
             {activeExam.questions.map((q, idx) => {
               const isCurrent = idx === currentQIndex;
               const isDone = Boolean(answers[q.id]);
@@ -357,7 +362,7 @@ export const ExamBankPanel: React.FC = () => {
                     setCurrentQIndex(idx);
                     setShowListeningTranscript(false);
                   }}
-                  className={`btn-gamified w-9 h-9 rounded-xl text-xs font-black border-2 cursor-pointer transition-all ${
+                  className={`btn-gamified min-w-[40px] h-10 rounded-xl text-xs font-black border-2 cursor-pointer transition-all shrink-0 ${
                     isCurrent
                       ? 'bg-sky-500 text-white border-sky-700 ring-2 ring-sky-300'
                       : isDone
