@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "hanzi-writer": "^3.7.3",
     "lucide-react": "^0.511.0",
     "mammoth": "^1.9.1",
     "pdfjs-dist": "^6.5.438",
