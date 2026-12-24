@@ -1,4 +1,4 @@
-export type HskLevel = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'Custom';
+export type HskLevel = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5' | 'HSK6' | 'Custom';
 
 export type ActiveTab =
   | 'dashboard'
@@ -7,6 +7,7 @@ export type ActiveTab =
   | 'rules'
   | 'flashcards'
   | 'writing'
+  | 'exam'
   | 'quiz'
   | 'listening'
   | 'friends'
@@ -135,6 +136,11 @@ export interface UserProgress {
   badges: string[];
 }
 
+export interface ExamGoalSetting {
+  targetLevel: HskLevel;
+  examDate: string;
+}
+
 export interface AppSettings {
   geminiApiKey: string;
   geminiModel: string;
@@ -144,6 +150,7 @@ export interface AppSettings {
   speechRate: number;
   autoPlayAudio: boolean;
   showPinyinByDefault: boolean;
+  examGoal?: ExamGoalSetting | null;
 }
 
 export type QuizMode =
@@ -197,7 +204,15 @@ export interface ExtractedVocabCandidate {
   selected: boolean;
 }
 
-export type ExamSectionType = 'listening' | 'reading' | 'grammar' | 'cloze';
+export type ExamTrack = 'written' | 'speaking';
+
+export type ExamSectionType =
+  | 'listening'
+  | 'reading'
+  | 'writing'
+  | 'speaking'
+  | 'grammar'
+  | 'cloze';
 
 export interface MockExamQuestion {
   id: string;
@@ -210,6 +225,9 @@ export interface MockExamQuestion {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  writingType?: 'choice' | 'text';
+  sampleAnswer?: string;
+  speakingCueVi?: string;
 }
 
 export interface MockExam {
@@ -217,6 +235,7 @@ export interface MockExam {
   title: string;
   description: string;
   difficulty: HskLevel;
+  track?: ExamTrack;
   durationMinutes: number;
   passPercent: number;
   questions: MockExamQuestion[];

@@ -141,6 +141,8 @@ const LEVEL_BADGE_STYLES: Record<HskLevel, string> = {
   HSK2: 'bg-sky-100 text-sky-800 border-sky-200',
   HSK3: 'bg-amber-100 text-amber-800 border-amber-200',
   HSK4: 'bg-violet-100 text-violet-800 border-violet-200',
+  HSK5: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+  HSK6: 'bg-indigo-100 text-indigo-800 border-indigo-200',
   Custom: 'bg-rose-100 text-rose-800 border-rose-200',
 };
 
@@ -475,6 +477,8 @@ export const RoleplayView: React.FC = () => {
       HSK2: 0,
       HSK3: 0,
       HSK4: 0,
+      HSK5: 0,
+      HSK6: 0,
       Custom: 0,
     };
     for (const item of roleplays) {

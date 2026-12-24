@@ -1,5 +1,6 @@
 import { buildExamAiPrompt, parseExamAiJson } from '../data/examBankTemplates';
 import type {
+  ExamTrack,
   ExtractedVocabCandidate,
   HskLevel,
   MockExam,
@@ -104,6 +105,8 @@ function normalizeHskLevel(value: unknown): HskLevel {
     value === 'HSK2' ||
     value === 'HSK3' ||
     value === 'HSK4' ||
+    value === 'HSK5' ||
+    value === 'HSK6' ||
     value === 'Custom'
   ) {
     return value;
@@ -364,12 +367,14 @@ export async function generateMockExamWithGemini(params: {
   apiKey: string;
   model?: string;
   difficulty: HskLevel;
+  track?: ExamTrack;
   topic: string;
   questionCount: number;
   durationMinutes: number;
 }): Promise<Omit<MockExam, 'id' | 'createdAt'>> {
   const prompt = buildExamAiPrompt({
     difficulty: params.difficulty,
+    track: params.track,
     topic: params.topic,
     questionCount: params.questionCount,
     durationMinutes: params.durationMinutes,

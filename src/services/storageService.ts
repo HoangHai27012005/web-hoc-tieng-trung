@@ -1,6 +1,8 @@
 import type {
   AppSettings,
   DialogueScenario,
+  ExamGoalSetting,
+  HskLevel,
   MockExam,
   RoleplayScenario,
   SrsState,
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   speechRate: 1,
   autoPlayAudio: false,
   showPinyinByDefault: true,
+  examGoal: null,
 };
 
 function pickNonEmpty(primary: string | undefined, fallback: string | undefined): string | undefined {
@@ -394,6 +397,21 @@ export function saveProgress(progress: UserProgress): void {
   }
 }
 
+const VALID_GOAL_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
+
+function normalizeExamGoal(raw: unknown): ExamGoalSetting | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  const targetLevel = typeof obj.targetLevel === 'string' ? (obj.targetLevel as HskLevel) : null;
+  const examDate = typeof obj.examDate === 'string' ? obj.examDate.trim() : '';
+  if (!targetLevel || !VALID_GOAL_LEVELS.includes(targetLevel) || !examDate) {
+    return null;
+  }
+  return { targetLevel, examDate };
+}
+
 export function loadSettings(): AppSettings {
   try {
     const raw = window.localStorage.getItem(LS_SETTINGS_KEY);
@@ -420,6 +438,7 @@ export function loadSettings(): AppSettings {
         typeof parsed.showPinyinByDefault === 'boolean'
           ? parsed.showPinyinByDefault
           : DEFAULT_SETTINGS.showPinyinByDefault,
+      examGoal: normalizeExamGoal(parsed.examGoal),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

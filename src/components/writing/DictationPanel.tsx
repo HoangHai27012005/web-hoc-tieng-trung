@@ -65,6 +65,8 @@ const HSK_BADGE_STYLES: Record<HskLevel, string> = {
   HSK2: 'bg-sky-100 text-sky-700 border-sky-200',
   HSK3: 'bg-violet-100 text-violet-700 border-violet-200',
   HSK4: 'bg-amber-100 text-amber-700 border-amber-200',
+  HSK5: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200',
+  HSK6: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   Custom: 'bg-rose-100 text-rose-700 border-rose-200',
 };
 

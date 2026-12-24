@@ -19,11 +19,9 @@ import { generateLocalQuiz } from '../../services/quizGeneratorService';
 import { generateAiQuizWithGemini } from '../../services/geminiService';
 import { getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
-import { ExamBankPanel } from './ExamBankPanel';
 import type { HskLevel, QuizMode, QuizQuestion } from '../../types';
 
 type QuizPhase = 'setup' | 'active' | 'results';
-type QuizSubTab = 'quick' | 'exam';
 type QuizLevelFilter = 'ALL' | HskLevel;
 
 const QUIZ_LEVELS: { value: QuizLevelFilter; label: string }[] = [
@@ -32,6 +30,8 @@ const QUIZ_LEVELS: { value: QuizLevelFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK 2' },
   { value: 'HSK3', label: 'HSK 3' },
   { value: 'HSK4', label: 'HSK 4' },
+  { value: 'HSK5', label: 'HSK 5' },
+  { value: 'HSK6', label: 'HSK 6' },
   { value: 'Custom', label: 'Tự tạo' },
 ];
 
@@ -95,7 +95,6 @@ const QUESTION_COUNTS = [5, 10, 15] as const;
 
 export const QuizView: React.FC = () => {
   const { vocabularies, dialogues, progress, settings, recordQuizResult, recordMissedWord, setActiveTab } = useApp();
-  const [quizSubTab, setQuizSubTab] = useState<QuizSubTab>('quick');
   const [phase, setPhase] = useState<QuizPhase>('setup');
   const [selectedLevel, setSelectedLevel] = useState<QuizLevelFilter>('ALL');
   const [onlyWeakWords, setOnlyWeakWords] = useState(false);
@@ -121,6 +120,8 @@ export const QuizView: React.FC = () => {
       HSK2: 0,
       HSK3: 0,
       HSK4: 0,
+      HSK5: 0,
+      HSK6: 0,
       Custom: 0,
     };
     for (const word of vocabularies) {
@@ -265,58 +266,38 @@ export const QuizView: React.FC = () => {
     setErrorMessage(null);
   };
 
-  const renderModeSwitcher = () => (
-    <div className="flex flex-wrap items-center gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200 shadow-xs max-w-4xl mx-auto">
-      <button
-        type="button"
-        onClick={() => setQuizSubTab('quick')}
-        className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
-          quizSubTab === 'quick'
-            ? 'bg-amber-500 text-white border-b-4 border-amber-700 shadow-xs'
-            : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
-        }`}
-      >
-        <Brain size={16} />
-        <span>Trắc nghiệm nhanh</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setQuizSubTab('exam')}
-        className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
-          quizSubTab === 'exam'
-            ? 'bg-indigo-600 text-white border-b-4 border-indigo-800 shadow-xs'
-            : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
-        }`}
-      >
-        <Award size={16} />
-        <span>Đề thi thực chiến HSK</span>
-      </button>
-    </div>
-  );
-
-  if (quizSubTab === 'exam') {
-    return (
-      <div className="space-y-6">
-        {renderModeSwitcher()}
-        <ExamBankPanel />
-      </div>
-    );
-  }
-
   if (phase === 'setup') {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
-        {renderModeSwitcher()}
+        <div className="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Award size={20} />
+            </div>
+            <p className="text-sm font-extrabold text-indigo-950">
+              Muốn thi thử đủ cấu trúc Nghe – Đọc – Viết – Nói HSK 3.0?
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('exam')}
+            className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm border-b-4 border-indigo-800 shrink-0 cursor-pointer"
+          >
+            <span>Mở Phòng thi HSK</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+
         <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-2xl p-6 text-white shadow-md border-b-4 border-orange-700">
           <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2">
             <Brain size={14} />
-            <span>Thử thách trắc nghiệm đa chế độ</span>
+            <span>Trắc nghiệm từ vựng nhanh</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-            Kiểm Tra &amp; Luyện Tập
+            Trắc Nghiệm Từ Vựng Nhanh
           </h1>
           <p className="text-amber-50 text-sm md:text-base mt-1 font-medium">
-            Chọn chế độ luyện tập yêu thích hoặc để Gemini AI thiết kế riêng bộ đề từ kho từ vựng của bạn.
+            Chọn chế độ luyện tập yêu thích hoặc để Trợ lý AI thiết kế riêng bộ câu hỏi từ kho từ vựng của bạn.
           </p>
         </div>
 

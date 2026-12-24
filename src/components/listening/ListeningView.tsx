@@ -50,6 +50,8 @@ export const ListeningView: React.FC = () => {
       HSK2: 0,
       HSK3: 0,
       HSK4: 0,
+      HSK5: 0,
+      HSK6: 0,
       Custom: 0,
     };
     for (const scenario of dialogues) {

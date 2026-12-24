@@ -283,13 +283,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const seedExams = createSeedExams();
       if (loadedExams.length === 0) {
-        loadedExams = createSeedExams();
+        loadedExams = seedExams;
         await saveAllExams(loadedExams);
       } else {
         const cleanedExams = deduplicateById(loadedExams);
-        if (cleanedExams.length !== loadedExams.length) {
-          loadedExams = cleanedExams;
+        const existingExamIds = new Set(cleanedExams.map((exam) => exam.id));
+        const missingSeedExams = seedExams.filter((seed) => !existingExamIds.has(seed.id));
+        if (missingSeedExams.length > 0 || cleanedExams.length !== loadedExams.length) {
+          loadedExams = [...cleanedExams, ...missingSeedExams];
           await saveAllExams(loadedExams);
         }
       }
@@ -662,6 +665,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         speechRate: settings.speechRate,
         autoPlayAudio: settings.autoPlayAudio,
         showPinyinByDefault: settings.showPinyinByDefault,
+        examGoal: settings.examGoal ?? null,
       },
     };
   }, [settings, vocabularies, dialogues, roleplays, exams, progress]);
@@ -725,6 +729,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             typeof bundle.settings.showPinyinByDefault === 'boolean'
               ? bundle.settings.showPinyinByDefault
               : prev.showPinyinByDefault,
+          examGoal:
+            bundle.settings.examGoal !== undefined
+              ? bundle.settings.examGoal
+              : (prev.examGoal ?? null),
         };
         saveSettings(next);
         return next;
