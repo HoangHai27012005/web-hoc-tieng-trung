@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { NavigationShell } from './components/layout/NavigationShell';
 import { DailyCheckInModal } from './components/common/DailyCheckInModal';
@@ -7,6 +8,7 @@ import { RoleplayView } from './components/roleplay/RoleplayView';
 import { DialogueListView } from './components/dialogues/DialogueListView';
 import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
 import { PronunciationRulesView } from './components/rules/PronunciationRulesView';
+import { HskExamCenterView } from './components/exam/HskExamCenterView';
 import { FlashcardView } from './components/flashcards/FlashcardView';
 import { WritingView } from './components/writing/WritingView';
 import { QuizView } from './components/quiz/QuizView';
@@ -17,7 +19,14 @@ import { ContentManagerView } from './components/manager/ContentManagerView';
 import { SettingsView } from './components/settings/SettingsView';
 
 function MainContent() {
-  const { isLoading, activeTab, selectedScenarioId } = useApp();
+  const { isLoading, activeTab, setActiveTab, selectedScenarioId } = useApp();
+
+  useEffect(() => {
+    const friendParam = new URLSearchParams(window.location.search).get('friend');
+    if (friendParam && friendParam.trim()) {
+      setActiveTab('friends');
+    }
+  }, [setActiveTab]);
 
   if (isLoading) {
     return (
@@ -42,6 +51,8 @@ function MainContent() {
         return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
       case 'rules':
         return <PronunciationRulesView />;
+      case 'exam':
+        return <HskExamCenterView />;
       case 'flashcards':
         return <FlashcardView />;
       case 'writing':

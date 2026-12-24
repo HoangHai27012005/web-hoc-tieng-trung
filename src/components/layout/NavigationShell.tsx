@@ -4,6 +4,7 @@ import {
   Gamepad2,
   MessageSquareText,
   BookOpen,
+  GraduationCap,
   Layers,
   PenTool,
   CheckCircle2,
@@ -64,6 +65,13 @@ const NAV_ITEMS: NavItem[] = [
     activeColor: 'bg-lime-50 text-lime-700 border-lime-300',
   },
   {
+    id: 'exam',
+    label: 'Phòng thi HSK',
+    shortLabel: 'Thi HSK',
+    icon: GraduationCap,
+    activeColor: 'bg-rose-50 text-rose-700 border-rose-300',
+  },
+  {
     id: 'flashcards',
     label: 'Flashcard SRS',
     shortLabel: 'SRS',
@@ -79,8 +87,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'quiz',
-    label: 'Thi & Trắc nghiệm',
-    shortLabel: 'Thi',
+    label: 'Trắc nghiệm',
+    shortLabel: 'Quiz',
     icon: CheckCircle2,
     activeColor: 'bg-violet-50 text-violet-700 border-violet-300',
   },

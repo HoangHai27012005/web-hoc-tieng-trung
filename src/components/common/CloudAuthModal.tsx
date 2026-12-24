@@ -14,6 +14,10 @@ import {
   Check,
   Database,
   Smartphone,
+  ChevronDown,
+  ChevronUp,
+  Settings2,
+  Info,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SUPABASE_SCHEMA_SQL } from '../../services/socialService';
@@ -43,6 +47,7 @@ export const CloudAuthModal: React.FC = () => {
   const [supabaseUrlInput, setSupabaseUrlInput] = useState(settings.supabaseUrl);
   const [supabaseKeyInput, setSupabaseKeyInput] = useState(settings.supabaseAnonKey);
   const [showConfigForm, setShowConfigForm] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localInfo, setLocalInfo] = useState<string | null>(null);
@@ -165,74 +170,127 @@ export const CloudAuthModal: React.FC = () => {
         )}
 
         {!isCloudConfigured || showConfigForm ? (
-          <form onSubmit={handleSaveSupabaseConfig} className="space-y-4">
-            <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-4 space-y-2.5 text-xs text-slate-700 font-semibold">
-              <div className="flex items-center gap-2 font-extrabold text-sky-800 text-sm">
-                <Database className="w-4 h-4" />
-                <span>Kết nối Supabase miễn phí (chỉ cần làm 1 lần)</span>
+          <div className="space-y-4">
+            {!showConfigForm && (
+              <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
+                    <Smartphone className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-black text-slate-900">
+                      Đồng bộ tiến độ giữa 2 điện thoại
+                    </h3>
+                    <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+                      Khi tính năng này được bật, bạn chỉ cần đăng nhập cùng một tài khoản trên cả 2 máy để tự động giữ nguyên chuỗi ngày, từ vựng đã học và các bài luyện tập.
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/90 border border-sky-200 px-3.5 py-2.5 flex items-start gap-2 text-xs font-bold text-sky-900">
+                  <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                  <span>
+                    Tính năng đồng bộ đám mây đang chờ chủ web kết nối máy chủ miễn phí. Tiến độ học trên máy này vẫn được tự động lưu bình thường!
+                  </span>
+                </div>
               </div>
-              <p>
-                1. Tạo project miễn phí tại <strong>supabase.com</strong> và chạy SQL Schema trong mục SQL Editor.
-              </p>
-              <p>
-                2. Mẹo cho 2 điện thoại: thêm 2 biến môi trường <code>VITE_SUPABASE_URL</code> và{' '}
-                <code>VITE_SUPABASE_ANON_KEY</code> trên Vercel để cả 2 máy tự nhận sẵn, không cần nhập tay lại.
-              </p>
-              <button
-                type="button"
-                onClick={handleCopySql}
-                className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-700 font-extrabold border-2 border-sky-200 cursor-pointer"
-              >
-                {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedSql ? 'Đã copy SQL Schema!' : 'Copy SQL Schema (có bảng Cloud Sync)'}</span>
-              </button>
-            </div>
+            )}
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-extrabold text-slate-600 mb-1">
-                  Supabase Project URL
-                </label>
-                <input
-                  type="url"
-                  value={supabaseUrlInput}
-                  onChange={(e) => setSupabaseUrlInput(e.target.value)}
-                  placeholder="https://xxxxx.supabase.co"
-                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-extrabold text-slate-600 mb-1">
-                  Supabase Anon Public Key
-                </label>
-                <input
-                  type="password"
-                  value={supabaseKeyInput}
-                  onChange={(e) => setSupabaseKeyInput(e.target.value)}
-                  placeholder="eyJhbGciOi..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              {isCloudConfigured && (
+            <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden">
+              {!showConfigForm && (
                 <button
                   type="button"
-                  onClick={() => setShowConfigForm(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-sm cursor-pointer"
+                  onClick={() => setShowAdminPanel((prev) => !prev)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  Hủy
+                  <div className="flex items-center gap-2">
+                    <Settings2 className="w-4 h-4 text-slate-500" />
+                    <span className="text-xs font-extrabold text-slate-700">
+                      Cấu hình dành cho quản trị viên
+                    </span>
+                  </div>
+                  {showAdminPanel ? (
+                    <ChevronUp className="w-4 h-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  )}
                 </button>
               )}
-              <button
-                type="submit"
-                className="btn-gamified px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
-              >
-                Lưu &amp; Tiếp tục đăng nhập
-              </button>
+
+              {(showConfigForm || showAdminPanel) && (
+                <form
+                  onSubmit={handleSaveSupabaseConfig}
+                  className={`p-4 space-y-4 ${!showConfigForm ? 'border-t border-slate-100' : ''}`}
+                >
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs text-slate-600 font-semibold">
+                    <div className="flex items-center gap-2 font-extrabold text-slate-800">
+                      <Database className="w-4 h-4 text-sky-600" />
+                      <span>Kết nối Supabase miễn phí (chỉ cần làm 1 lần)</span>
+                    </div>
+                    <p>
+                      1. Tạo project miễn phí tại <strong>supabase.com</strong> và chạy SQL Schema trong mục SQL Editor.
+                    </p>
+                    <p>
+                      2. Có thể đặt sẵn biến môi trường <code>VITE_SUPABASE_URL</code> và{' '}
+                      <code>VITE_SUPABASE_ANON_KEY</code> trên Vercel để mọi thiết bị tự kết nối.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopySql}
+                      className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-700 font-extrabold border-2 border-sky-200 cursor-pointer"
+                    >
+                      {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedSql ? 'Đã copy SQL Schema!' : 'Copy SQL Schema (có bảng Cloud Sync)'}</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                        Supabase Project URL
+                      </label>
+                      <input
+                        type="url"
+                        value={supabaseUrlInput}
+                        onChange={(e) => setSupabaseUrlInput(e.target.value)}
+                        placeholder="https://xxxxx.supabase.co"
+                        className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                        Supabase Anon Public Key
+                      </label>
+                      <input
+                        type="password"
+                        value={supabaseKeyInput}
+                        onChange={(e) => setSupabaseKeyInput(e.target.value)}
+                        placeholder="eyJhbGciOi..."
+                        className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    {isCloudConfigured && (
+                      <button
+                        type="button"
+                        onClick={() => setShowConfigForm(false)}
+                        className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-sm cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="btn-gamified px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+                    >
+                      Lưu &amp; Tiếp tục đăng nhập
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
-          </form>
+          </div>
         ) : cloudUser ? (
           <div className="space-y-4">
             <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 space-y-2">

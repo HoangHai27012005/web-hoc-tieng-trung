@@ -6,12 +6,16 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Compass,
   Copy,
   Database,
   ExternalLink,
   Flame,
+  Info,
+  Link2,
   Loader2,
   LogIn,
   LogOut,
@@ -93,6 +97,7 @@ export const FriendsView: React.FC = () => {
   }, [supabaseConfig.isConfigured, supabaseConfig.url, supabaseConfig.anonKey]);
 
   const [isEditingConfig, setIsEditingConfig] = useState(false);
+  const [showAdminConfig, setShowAdminConfig] = useState(false);
   const [urlInput, setUrlInput] = useState(settings.supabaseUrl || supabaseConfig.url);
   const [anonKeyInput, setAnonKeyInput] = useState(
     settings.supabaseAnonKey || supabaseConfig.anonKey
@@ -120,6 +125,7 @@ export const FriendsView: React.FC = () => {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const [friendCodeInput, setFriendCodeInput] = useState('');
+  const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(null);
   const [addingFriend, setAddingFriend] = useState(false);
   const [nudgingFriendId, setNudgingFriendId] = useState<string | null>(null);
   const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
@@ -130,6 +136,26 @@ export const FriendsView: React.FC = () => {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joiningSquad, setJoiningSquad] = useState(false);
   const [leavingSquadId, setLeavingSquadId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const rawFriend = params.get('friend');
+    if (!rawFriend) {
+      return;
+    }
+    const trimmed = rawFriend.trim().toUpperCase();
+    if (!trimmed) {
+      return;
+    }
+    const normalized = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+    setFriendCodeInput(normalized);
+    setPendingInviteCode(normalized);
+    setSubTab('friends');
+    params.delete('friend');
+    const remaining = params.toString();
+    const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', nextUrl);
+  }, []);
 
   useEffect(() => {
     setUrlInput(settings.supabaseUrl || supabaseConfig.url);
@@ -328,6 +354,7 @@ export const FriendsView: React.FC = () => {
     try {
       const added = await addFriendByCode(client, currentUser.id, friendCodeInput);
       setFriendCodeInput('');
+      setPendingInviteCode(null);
       const updated = await fetchFriends(client, currentUser.id);
       setFriends(updated);
       showNotice(`Đã kết bạn với ${added.display_name}!`);
@@ -430,154 +457,230 @@ export const FriendsView: React.FC = () => {
   };
 
   if (!supabaseConfig.isConfigured || isEditingConfig) {
+    const adminOpen = isEditingConfig || showAdminConfig;
     return (
-      <div className="space-y-6 max-w-4xl">
+      <div className="space-y-6 max-w-3xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
               <Users className="w-7 h-7 text-emerald-600" />
-              Học cùng Bạn bè & Nhóm học
+              Kết bạn &amp; Học cùng nhau
             </h2>
             <p className="text-sm font-semibold text-slate-500 mt-1">
-              Kết nối Supabase Free Tier để xem tiến độ bạn bè, nhắc nhau học và giữ chuỗi Study Squad 2–5 người.
+              Học tiếng Trung vui hơn và bền bỉ hơn khi có bạn đồng hành mỗi ngày.
             </p>
           </div>
           {supabaseConfig.isConfigured && (
             <button
               type="button"
               onClick={() => setIsEditingConfig(false)}
-              className="btn-gamified px-4 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50"
+              className="btn-gamified px-4 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 cursor-pointer"
             >
               Quay lại
             </button>
           )}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center">
-                1
+        {!isEditingConfig && (
+          <div className="rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-6 shadow-sm space-y-5">
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Users className="w-6 h-6" />
               </div>
-              <h3 className="font-extrabold text-slate-900">Tạo project miễn phí</h3>
-              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
-                Đăng nhập vào Supabase và tạo một project gói Free Tier (hoàn toàn miễn phí cho nhóm học nhỏ).
+              <div>
+                <h3 className="text-lg font-black text-slate-900">
+                  Kết bạn &amp; Học cùng nhau
+                </h3>
+                <p className="text-sm font-semibold text-slate-600 mt-0.5">
+                  Chỉ cần vài chạm đơn giản để rủ bạn bè cùng luyện tiếng Trung:
+                </p>
+              </div>
+            </div>
+
+            <ul className="space-y-3">
+              <li className="flex items-start gap-3 rounded-2xl bg-white/90 border border-emerald-100 px-4 py-3">
+                <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                  1
+                </span>
+                <span className="text-sm font-semibold text-slate-700">
+                  <strong>Chia sẻ mã hoặc link kết bạn qua Zalo / Messenger</strong> để bạn bè kết nối ngay trong 1 chạm.
+                </span>
+              </li>
+              <li className="flex items-start gap-3 rounded-2xl bg-white/90 border border-emerald-100 px-4 py-3">
+                <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                  2
+                </span>
+                <span className="text-sm font-semibold text-slate-700">
+                  <strong>Xem bạn mình hôm nay đã học chưa</strong> và bấm gửi lời nhắc học vui vẻ để không ai bị đứt chuỗi.
+                </span>
+              </li>
+              <li className="flex items-start gap-3 rounded-2xl bg-white/90 border border-emerald-100 px-4 py-3">
+                <span className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                  3
+                </span>
+                <span className="text-sm font-semibold text-slate-700">
+                  <strong>Lập nhóm học 2–5 người</strong> để cùng nhau giữ chuỗi ngày học tiếng Trung đều đặn mỗi ngày.
+                </span>
+              </li>
+            </ul>
+
+            <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-3.5 flex items-start gap-3 text-sky-900">
+              <Info className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+              <p className="text-sm font-bold leading-relaxed">
+                Tính năng này đang chờ chủ web kết nối máy chủ miễn phí. Các phần học tập khác vẫn hoạt động bình thường!
               </p>
             </div>
-            <a
-              href="https://supabase.com"
-              target="_blank"
-              rel="noreferrer"
-              className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-sm hover:bg-emerald-100"
-            >
-              Mở supabase.com
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-
-          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-black flex items-center justify-center">
-                2
-              </div>
-              <h3 className="font-extrabold text-slate-900">Chạy SQL Schema</h3>
-              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
-                Mở mục <strong>SQL Editor</strong> trong Supabase, dán schema đã tích hợp sẵn RLS rồi bấm <strong>Run</strong>.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={handleCopySchema}
-                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-indigo-600 bg-indigo-600 text-white font-bold text-sm shadow-[0_3px_0_0_#3730a3] hover:bg-indigo-500"
-              >
-                {copiedSchema ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copiedSchema ? 'Đã copy SQL Schema' : 'Copy SQL Schema'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSchemaPreview((prev) => !prev)}
-                className="text-xs font-bold text-indigo-600 hover:underline"
-              >
-                {showSchemaPreview ? 'Ẩn xem trước SQL' : 'Xem trước SQL Schema'}
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 font-black flex items-center justify-center">
-                3
-              </div>
-              <h3 className="font-extrabold text-slate-900">Dán URL & Anon Key</h3>
-              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
-                Vào <strong>Project Settings → API</strong>, copy <code>Project URL</code> và <code>anon public</code> key dán xuống dưới.
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-              <Shield className="w-4 h-4 shrink-0" />
-              Lưu cục bộ trên trình duyệt của bạn
-            </div>
-          </div>
-        </div>
-
-        {showSchemaPreview && (
-          <div className="rounded-2xl border-2 border-slate-200 bg-slate-900 text-slate-100 p-4 overflow-x-auto">
-            <pre className="text-xs font-mono leading-relaxed whitespace-pre">
-              {SUPABASE_SCHEMA_SQL}
-            </pre>
           </div>
         )}
 
-        <form
-          onSubmit={handleSaveConfig}
-          className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm space-y-4"
-        >
-          <div className="flex items-center gap-2">
-            <Database className="w-5 h-5 text-emerald-600" />
-            <h3 className="text-lg font-extrabold text-slate-900">Kết nối dự án Supabase</h3>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
-                Project URL
-              </span>
-              <input
-                type="url"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://your-project.supabase.co"
-                required
-                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
-                Anon Public Key
-              </span>
-              <input
-                type="password"
-                value={anonKeyInput}
-                onChange={(e) => setAnonKeyInput(e.target.value)}
-                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                required
-                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+        <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden">
+          {!isEditingConfig && (
             <button
-              type="submit"
-              className="btn-gamified inline-flex items-center gap-2 px-6 py-3 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] hover:bg-emerald-600"
+              type="button"
+              onClick={() => setShowAdminConfig((prev) => !prev)}
+              className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" />
-              Lưu & Kết nối
+              <div className="flex items-center gap-2.5">
+                <Settings2 className="w-5 h-5 text-slate-500" />
+                <span className="text-sm font-extrabold text-slate-700">
+                  Dành cho quản trị viên (Cấu hình máy chủ)
+                </span>
+              </div>
+              {adminOpen ? (
+                <ChevronUp className="w-5 h-5 text-slate-400" />
+              ) : (
+                <ChevronDown className="w-5 h-5 text-slate-400" />
+              )}
             </button>
-          </div>
-        </form>
+          )}
+
+          {adminOpen && (
+            <div className={`p-5 space-y-5 ${!isEditingConfig ? 'border-t-2 border-slate-100' : ''}`}>
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 font-black text-sm flex items-center justify-center">
+                      1
+                    </div>
+                    <h4 className="font-extrabold text-slate-900 text-sm">Tạo project miễn phí</h4>
+                    <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                      Đăng nhập Supabase và tạo project Free Tier.
+                    </p>
+                  </div>
+                  <a
+                    href="https://supabase.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-gamified inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 border-emerald-200 bg-white text-emerald-700 font-bold text-xs hover:bg-emerald-50"
+                  >
+                    Mở supabase.com
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 font-black text-sm flex items-center justify-center">
+                      2
+                    </div>
+                    <h4 className="font-extrabold text-slate-900 text-sm">Chạy SQL Schema</h4>
+                    <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                      Dán schema có sẵn RLS vào mục <strong>SQL Editor</strong> rồi bấm <strong>Run</strong>.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleCopySchema}
+                      className="btn-gamified inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-500 cursor-pointer"
+                    >
+                      {copiedSchema ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedSchema ? 'Đã copy SQL Schema' : 'Copy SQL Schema'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSchemaPreview((prev) => !prev)}
+                      className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      {showSchemaPreview ? 'Ẩn xem trước SQL' : 'Xem trước SQL Schema'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 font-black text-sm flex items-center justify-center">
+                      3
+                    </div>
+                    <h4 className="font-extrabold text-slate-900 text-sm">Dán URL &amp; Anon Key</h4>
+                    <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                      Vào <strong>Project Settings → API</strong> để copy Project URL và anon public key.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    Lưu cục bộ trên trình duyệt
+                  </div>
+                </div>
+              </div>
+
+              {showSchemaPreview && (
+                <div className="rounded-2xl border-2 border-slate-200 bg-slate-900 text-slate-100 p-4 overflow-x-auto">
+                  <pre className="text-xs font-mono leading-relaxed whitespace-pre">
+                    {SUPABASE_SCHEMA_SQL}
+                  </pre>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveConfig} className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Database className="w-4 h-4 text-emerald-600" />
+                  <h4 className="text-sm font-extrabold text-slate-900">Thông tin kết nối Supabase</h4>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="block space-y-1.5">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                      Project URL
+                    </span>
+                    <input
+                      type="url"
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      placeholder="https://your-project.supabase.co"
+                      required
+                      className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                      Anon Public Key
+                    </span>
+                    <input
+                      type="password"
+                      value={anonKeyInput}
+                      onChange={(e) => setAnonKeyInput(e.target.value)}
+                      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                      required
+                      className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <button
+                    type="submit"
+                    className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    Lưu &amp; Kết nối
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -613,6 +716,15 @@ export const FriendsView: React.FC = () => {
             Sửa Supabase
           </button>
         </div>
+
+        {pendingInviteCode && (
+          <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 flex items-start gap-2.5">
+            <UserPlus className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <span>
+              Bạn vừa mở lời mời kết bạn từ mã <strong>{pendingInviteCode}</strong> — đăng nhập để hoàn tất kết bạn ngay!
+            </span>
+          </div>
+        )}
 
         <div className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm space-y-5">
           <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 border-2 border-slate-200">
@@ -734,24 +846,45 @@ export const FriendsView: React.FC = () => {
                 {myProfile?.display_name || getUserDisplayName(currentUser)}
               </h2>
               {myProfile?.friend_code && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyText(
-                      myProfile.friend_code,
-                      `Đã sao chép mã kết bạn ${myProfile.friend_code}`,
-                      'my-code'
-                    )
-                  }
-                  className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50"
-                >
-                  <span>{myProfile.friend_code}</span>
-                  {copiedCode === 'my-code' ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        myProfile.friend_code,
+                        `Đã sao chép mã kết bạn ${myProfile.friend_code}`,
+                        'my-code'
+                      )
+                    }
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50 cursor-pointer"
+                  >
+                    <span>{myProfile.friend_code}</span>
+                    {copiedCode === 'my-code' ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const inviteUrl = `${window.location.origin}${window.location.pathname}?friend=${myProfile.friend_code.replace('#', '')}`;
+                      void handleCopyText(
+                        inviteUrl,
+                        'Đã sao chép link mời! Gửi qua Zalo để bạn bè kết nối 1 chạm.',
+                        'invite-link'
+                      );
+                    }}
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-sky-600 bg-sky-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#0284c7] hover:bg-sky-600 cursor-pointer"
+                  >
+                    {copiedCode === 'invite-link' ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Link2 className="w-3.5 h-3.5" />
+                    )}
+                    <span>Sao chép link mời qua Zalo / Messenger</span>
+                  </button>
+                </>
               )}
             </div>
             <p className="text-xs font-bold text-slate-500">
@@ -897,6 +1030,17 @@ export const FriendsView: React.FC = () => {
 
       {subTab === 'friends' ? (
         <div className="space-y-5">
+          {pendingInviteCode && (
+            <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-3.5 text-sm font-bold text-emerald-900 flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <span>
+                  Bạn vừa mở lời mời kết bạn từ mã <strong>{pendingInviteCode}</strong> — bấm Kết bạn để hoàn tất!
+                </span>
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={handleAddFriend}
             className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row gap-3"
@@ -911,14 +1055,14 @@ export const FriendsView: React.FC = () => {
             <button
               type="submit"
               disabled={addingFriend || !friendCodeInput.trim()}
-              className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+              className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
             >
               {addingFriend ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <UserPlus className="w-4 h-4" />
               )}
-              Thêm bạn bè
+              Kết bạn
             </button>
           </form>
 

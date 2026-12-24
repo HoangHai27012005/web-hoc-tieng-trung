@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Flame,
   Layers,
@@ -15,11 +15,58 @@ import {
   BookOpen,
   Award,
   Users,
+  GraduationCap,
+  Target,
+  Pencil,
 } from 'lucide-react';
+import type { HskLevel } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
 import { getSrsStats, getWeakWords } from '../../services/srsService';
 import { ScenarioIcon } from '../common/ScenarioIcon';
+
+const EXAM_LEVEL_OPTIONS: { value: HskLevel; label: string }[] = [
+  { value: 'HSK1', label: 'HSK 1' },
+  { value: 'HSK2', label: 'HSK 2' },
+  { value: 'HSK3', label: 'HSK 3' },
+  { value: 'HSK4', label: 'HSK 4' },
+  { value: 'HSK5', label: 'HSK 5' },
+  { value: 'HSK6', label: 'HSK 6' },
+];
+
+function formatHskLabel(level: HskLevel): string {
+  const match = EXAM_LEVEL_OPTIONS.find((item) => item.value === level);
+  return match ? match.label : level;
+}
+
+function getDaysUntilExam(examDate: string): number | null {
+  const parts = examDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+    return null;
+  }
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffMs = target.getTime() - today.getTime();
+  return Math.round(diffMs / 86400000);
+}
+
+function formatViDate(examDate: string): string {
+  const parts = examDate.split('-');
+  if (parts.length !== 3) {
+    return examDate;
+  }
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function getDefaultExamDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 60);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
   const iconStyle = { color };
@@ -73,9 +120,41 @@ export const DashboardView: React.FC = () => {
     roleplays,
     todayRoleplay,
     progress,
+    settings,
+    updateSettings,
+    showNotice,
     setActiveTab,
     setSelectedScenarioId,
   } = useApp();
+
+  const existingGoal = settings.examGoal ?? null;
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalLevel, setGoalLevel] = useState<HskLevel>(existingGoal?.targetLevel ?? 'HSK3');
+  const [goalDate, setGoalDate] = useState<string>(existingGoal?.examDate ?? getDefaultExamDate());
+
+  const handleOpenEditGoal = () => {
+    setGoalLevel(existingGoal?.targetLevel ?? 'HSK3');
+    setGoalDate(existingGoal?.examDate ?? getDefaultExamDate());
+    setEditingGoal(true);
+  };
+
+  const handleSaveExamGoal = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!goalDate) {
+      showNotice('Vui lòng chọn ngày thi HSK.');
+      return;
+    }
+    updateSettings({
+      examGoal: {
+        targetLevel: goalLevel,
+        examDate: goalDate,
+      },
+    });
+    setEditingGoal(false);
+    showNotice(`Đã lưu mục tiêu thi ${formatHskLabel(goalLevel)}!`);
+  };
+
+  const daysUntilExam = existingGoal ? getDaysUntilExam(existingGoal.examDate) : null;
 
   const srsStats = getSrsStats(vocabularies);
   const weakWords = getWeakWords(vocabularies, progress.missedWordIds);
@@ -192,6 +271,130 @@ export const DashboardView: React.FC = () => {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-rose-50 p-5 sm:p-6 shadow-xs">
+        {existingGoal && !editingGoal ? (
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+                    <Target className="w-3.5 h-3.5" />
+                    Mục tiêu {formatHskLabel(existingGoal.targetLevel)}
+                  </span>
+                  <span className="text-xs font-bold text-slate-500">
+                    Ngày thi: {formatViDate(existingGoal.examDate)}
+                  </span>
+                </div>
+                <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                  {daysUntilExam !== null && daysUntilExam > 0
+                    ? `Còn ${daysUntilExam} ngày tới kỳ thi ${formatHskLabel(existingGoal.targetLevel)}`
+                    : daysUntilExam === 0
+                      ? 'Hôm nay là ngày thi — Chúc bạn tự tin!'
+                      : `Kỳ thi ${formatHskLabel(existingGoal.targetLevel)} đã qua — Đặt mục tiêu mới nhé!`}
+                </h3>
+                <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                  Làm đề thi thử HSK 3.0 thường xuyên để quen áp lực thời gian và phản xạ nghe đọc.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenEditGoal}
+                className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs sm:text-sm border-2 border-slate-200 cursor-pointer"
+              >
+                <Pencil className="w-4 h-4" />
+                <span>Đổi mục tiêu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('exam')}
+                className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs sm:text-sm border-b-4 border-rose-700 cursor-pointer"
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Vào Phòng thi HSK 3.0</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSaveExamGoal} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-100 border-2 border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                  <Target className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    Đặt mục tiêu ngày thi HSK
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-500">
+                    Chọn cấp độ và ngày dự kiến thi để đếm ngược mỗi ngày trên trang chính
+                  </p>
+                </div>
+              </div>
+              {existingGoal && (
+                <button
+                  type="button"
+                  onClick={() => setEditingGoal(false)}
+                  className="text-xs font-extrabold text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Hủy
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-end gap-3">
+              <div className="flex-1 space-y-1.5">
+                <span className="text-xs font-extrabold text-slate-600">Cấp độ mục tiêu</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXAM_LEVEL_OPTIONS.map((option) => {
+                    const selected = goalLevel === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setGoalLevel(option.value)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                            : 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="space-y-1.5 sm:w-52">
+                <span className="block text-xs font-extrabold text-slate-600">Ngày thi dự kiến</span>
+                <input
+                  type="date"
+                  value={goalDate}
+                  onChange={(e) => setGoalDate(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white text-sm font-bold text-slate-800 focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm border-b-4 border-indigo-800 cursor-pointer shrink-0"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Lưu mục tiêu</span>
+              </button>
+            </div>
+          </form>
+        )}
       </section>
 
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
