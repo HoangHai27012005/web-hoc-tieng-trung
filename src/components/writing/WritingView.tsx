@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Headphones,
   PenTool,
   Play,
   RotateCcw,
@@ -16,10 +17,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AudioButton } from '../common/AudioButton';
+import { DictationPanel } from './DictationPanel';
 import type { HskLevel, VocabWord } from '../../types';
 
 type LevelFilter = 'ALL' | HskLevel;
 type StudioMode = 'idle' | 'animate' | 'quiz' | 'completed';
+type WritingSubTab = 'stroke' | 'dictation';
 
 interface ActivePracticeWord {
   id: string;
@@ -67,6 +70,7 @@ function toPracticeWord(word: VocabWord): ActivePracticeWord {
 export const WritingView: React.FC = () => {
   const { vocabularies, showNotice } = useApp();
 
+  const [activeSubTab, setActiveSubTab] = useState<WritingSubTab>('stroke');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [customInput, setCustomInput] = useState('');
@@ -208,6 +212,9 @@ export const WritingView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (activeSubTab !== 'stroke') {
+      return;
+    }
     const container = writerContainerRef.current;
     if (!container || !activeChar) {
       return;
@@ -272,7 +279,7 @@ export const WritingView: React.FC = () => {
       writerRef.current = null;
       container.innerHTML = '';
     };
-  }, [activeChar, retryToken, startQuizOnWriter]);
+  }, [activeSubTab, activeChar, retryToken, startQuizOnWriter]);
 
   const handleSelectVocab = (word: VocabWord) => {
     setSelectedWord(toPracticeWord(word));
@@ -384,10 +391,10 @@ export const WritingView: React.FC = () => {
               <span>Hanzi Writing Studio</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Luyện Viết Thứ Tự Nét Chữ Hán
+              Viết &amp; Chính tả HSK 3.0
             </h1>
             <p className="text-emerald-50 text-sm sm:text-base font-semibold max-w-2xl">
-              Xem nét mẫu chuẩn xác, viết trực tiếp trên ô chữ 米字格 và tự động chấm điểm từng nét.
+              Tập viết thứ tự nét trên ô 米字格 hoặc thử thách Thi đọc cho viết chuẩn HSK 3.0.
             </p>
           </div>
 
@@ -406,6 +413,37 @@ export const WritingView: React.FC = () => {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('stroke')}
+          className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+            activeSubTab === 'stroke'
+              ? 'bg-emerald-500 text-white border-b-4 border-emerald-700 shadow-xs'
+              : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <PenTool size={16} />
+          <span>Tập viết nét chữ Hán</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('dictation')}
+          className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+            activeSubTab === 'dictation'
+              ? 'bg-violet-500 text-white border-b-4 border-violet-700 shadow-xs'
+              : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <Headphones size={16} />
+          <span>Thi đọc cho viết (HSK 3.0)</span>
+        </button>
+      </div>
+
+      {activeSubTab === 'dictation' ? (
+        <DictationPanel />
+      ) : (
+        <>
       <div className="rounded-2xl bg-white border-2 border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {LEVEL_OPTIONS.map((option) => {
@@ -825,6 +863,8 @@ export const WritingView: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };
