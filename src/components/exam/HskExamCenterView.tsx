@@ -69,54 +69,54 @@ const WRITTEN_BLUEPRINTS: WrittenBlueprintRow[] = [
     label: 'HSK 1',
     listening: '20 câu',
     reading: '20 câu',
-    writing: 'Không thi',
+    writing: 'Không có',
     totalQuestions: '40 câu',
-    duration: '~35 phút',
+    duration: '~40 phút',
   },
   {
     level: 'HSK2',
     label: 'HSK 2',
     listening: '25 câu',
     reading: '25 câu',
-    writing: 'Không thi',
-    totalQuestions: '50 câu',
-    duration: '~45 phút',
+    writing: '10 câu',
+    totalQuestions: '60 câu',
+    duration: '~60 phút',
   },
   {
     level: 'HSK3',
     label: 'HSK 3',
     listening: '30 câu',
-    reading: '25 câu',
+    reading: '30 câu',
     writing: '10 câu',
-    totalQuestions: '65 câu',
-    duration: '~75 phút',
+    totalQuestions: '70 câu',
+    duration: '~83 phút',
   },
   {
     level: 'HSK4',
     label: 'HSK 4',
-    listening: '30 câu',
-    reading: '30 câu',
-    writing: '10 câu',
+    listening: '32 câu',
+    reading: '32 câu',
+    writing: '6 câu',
     totalQuestions: '70 câu',
     duration: '~85 phút',
   },
   {
     level: 'HSK5',
     label: 'HSK 5',
-    listening: '30 câu',
+    listening: '35 câu',
     reading: '35 câu',
-    writing: '10 câu',
-    totalQuestions: '75 câu',
-    duration: '~105 phút',
+    writing: '2 câu',
+    totalQuestions: '72 câu',
+    duration: '~110 phút',
   },
   {
     level: 'HSK6',
     label: 'HSK 6',
-    listening: '35 câu',
-    reading: '35 câu',
-    writing: '1 bài tóm tắt',
-    totalQuestions: '71 câu',
-    duration: '~115 phút',
+    listening: '40 câu',
+    reading: '40 câu',
+    writing: '2 câu',
+    totalQuestions: '82 câu',
+    duration: '~125 phút',
   },
 ];
 
@@ -273,7 +273,7 @@ function evaluateTextWriting(
   }
 
   const matchPercent = Math.min(100, Math.round((matched / sampleSet.size) * 100));
-  const passed = matchPercent >= 35 || userChars.length >= 12;
+  const passed = matchPercent >= 35;
   return { passed, matchPercent, charCount };
 }
 
@@ -434,6 +434,7 @@ export const HskExamCenterView: React.FC = () => {
       setSpeechError(null);
       submittedRef.current = false;
       setMode('exam');
+      window.scrollTo({ top: 0, behavior: 'auto' });
     },
     [stopRecordingSafely]
   );
@@ -472,6 +473,7 @@ export const HskExamCenterView: React.FC = () => {
       }
 
       setMode('result');
+      window.scrollTo({ top: 0, behavior: 'auto' });
     },
     [recordQuizResult, stopRecordingSafely]
   );
@@ -852,7 +854,7 @@ export const HskExamCenterView: React.FC = () => {
                     <span>
                       {isRecording
                         ? 'Đang nghe giọng nói... Nhấn để dừng'
-                        : 'Nhấn để nói tiếng Trung (zh-CN)'}
+                        : 'Nhấn để nói tiếng Trung'}
                     </span>
                   </button>
 
@@ -871,9 +873,11 @@ export const HskExamCenterView: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-slate-600">
+                  <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-600">
                     <span>Nội dung bạn đã nói (có thể gõ hoặc dùng phím Micro điện thoại)</span>
-                    <span className="text-slate-400">{currentAnswer.trim().length} ký tự</span>
+                    <span className="text-slate-400 whitespace-nowrap shrink-0">
+                      {currentAnswer.trim().length} ký tự
+                    </span>
                   </div>
                   <textarea
                     rows={4}

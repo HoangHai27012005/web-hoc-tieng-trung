@@ -141,7 +141,7 @@ export const CloudAuthModal: React.FC = () => {
                 Tài khoản &amp; Đồng bộ 2 thiết bị
               </h2>
               <p className="text-xs font-semibold text-slate-500">
-                Tự động đồng bộ tiến độ giữa nhiều điện thoại, không cần xuất JSON
+                Tự động đồng bộ tiến độ giữa nhiều điện thoại, không cần sao lưu thủ công
               </p>
             </div>
           </div>

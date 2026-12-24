@@ -289,12 +289,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await saveAllExams(loadedExams);
       } else {
         const cleanedExams = deduplicateById(loadedExams);
-        const existingExamIds = new Set(cleanedExams.map((exam) => exam.id));
-        const missingSeedExams = seedExams.filter((seed) => !existingExamIds.has(seed.id));
-        if (missingSeedExams.length > 0 || cleanedExams.length !== loadedExams.length) {
-          loadedExams = [...cleanedExams, ...missingSeedExams];
-          await saveAllExams(loadedExams);
-        }
+        const seedById = new Map(seedExams.map((seed) => [seed.id, seed]));
+        const customExams = cleanedExams.filter((exam) => exam.isCustom || !seedById.has(exam.id));
+        loadedExams = [...seedExams, ...customExams];
+        await saveAllExams(loadedExams);
       }
 
       const loadedSettings = loadSettings();
