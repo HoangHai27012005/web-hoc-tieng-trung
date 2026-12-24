@@ -6,6 +6,7 @@ import { DashboardView } from './components/dashboard/DashboardView';
 import { RoleplayView } from './components/roleplay/RoleplayView';
 import { DialogueListView } from './components/dialogues/DialogueListView';
 import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
+import { PronunciationRulesView } from './components/rules/PronunciationRulesView';
 import { FlashcardView } from './components/flashcards/FlashcardView';
 import { WritingView } from './components/writing/WritingView';
 import { QuizView } from './components/quiz/QuizView';
@@ -39,6 +40,8 @@ function MainContent() {
         return <RoleplayView />;
       case 'dialogues':
         return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
+      case 'rules':
+        return <PronunciationRulesView />;
       case 'flashcards':
         return <FlashcardView />;
       case 'writing':

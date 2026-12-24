@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Gamepad2,
   MessageSquareText,
+  BookOpen,
   Layers,
   PenTool,
   CheckCircle2,
@@ -56,6 +57,13 @@ const NAV_ITEMS: NavItem[] = [
     activeColor: 'bg-sky-50 text-sky-700 border-sky-300',
   },
   {
+    id: 'rules',
+    label: 'Đọc & Quy tắc',
+    shortLabel: 'Quy tắc',
+    icon: BookOpen,
+    activeColor: 'bg-lime-50 text-lime-700 border-lime-300',
+  },
+  {
     id: 'flashcards',
     label: 'Flashcard SRS',
     shortLabel: 'SRS',
@@ -64,15 +72,15 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'writing',
-    label: 'Luyện viết chữ Hán',
+    label: 'Viết & Chính tả',
     shortLabel: 'Viết',
     icon: PenTool,
     activeColor: 'bg-orange-50 text-orange-700 border-orange-300',
   },
   {
     id: 'quiz',
-    label: 'Trắc nghiệm',
-    shortLabel: 'Quiz',
+    label: 'Thi & Trắc nghiệm',
+    shortLabel: 'Thi',
     icon: CheckCircle2,
     activeColor: 'bg-violet-50 text-violet-700 border-violet-300',
   },
@@ -307,7 +315,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
       </div>
 
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200 px-2 py-1.5">
-        <div className="flex items-center justify-between overflow-x-auto gap-1">
+        <div className="flex items-center overflow-x-auto no-scrollbar snap-x snap-mandatory gap-1.5 pb-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -316,14 +324,14 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center min-w-[60px] flex-1 py-1.5 px-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                className={`snap-start shrink-0 flex flex-col items-center justify-center min-w-[66px] py-1.5 px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-50 text-emerald-600'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                    : 'text-slate-500 hover:text-slate-800 border border-transparent'
                 }`}
               >
-                <Icon className="w-5 h-5 mb-0.5" />
-                <span className="truncate max-w-full">{item.shortLabel}</span>
+                <Icon className="w-5 h-5 mb-0.5 shrink-0" />
+                <span className="whitespace-nowrap">{item.shortLabel}</span>
               </button>
             );
           })}
