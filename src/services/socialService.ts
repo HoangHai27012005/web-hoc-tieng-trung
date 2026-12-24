@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import type { ExportBundle } from '../types';
 
 export const SUPABASE_SCHEMA_SQL = `create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -149,6 +150,43 @@ create policy "squad_members_insert_own"
 drop policy if exists "squad_members_delete_own" on public.squad_members;
 create policy "squad_members_delete_own"
   on public.squad_members
+  for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+create table if not exists public.user_cloud_backups (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_cloud_backups enable row level security;
+
+drop policy if exists "user_cloud_backups_select_own" on public.user_cloud_backups;
+create policy "user_cloud_backups_select_own"
+  on public.user_cloud_backups
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "user_cloud_backups_insert_own" on public.user_cloud_backups;
+create policy "user_cloud_backups_insert_own"
+  on public.user_cloud_backups
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "user_cloud_backups_update_own" on public.user_cloud_backups;
+create policy "user_cloud_backups_update_own"
+  on public.user_cloud_backups
+  for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "user_cloud_backups_delete_own" on public.user_cloud_backups;
+create policy "user_cloud_backups_delete_own"
+  on public.user_cloud_backups
   for delete
   to authenticated
   using (auth.uid() = user_id);`;
@@ -793,4 +831,55 @@ export async function leaveStudySquad(
   if (error) {
     throw new Error(error.message);
   }
+}
+
+export async function saveCloudBackup(
+  client: SupabaseClient,
+  userId: string,
+  bundle: ExportBundle
+): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  const { error } = await client.from('user_cloud_backups').upsert(
+    {
+      user_id: userId,
+      payload: bundle,
+      updated_at: updatedAt,
+    },
+    { onConflict: 'user_id' }
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return updatedAt;
+}
+
+export async function loadCloudBackup(
+  client: SupabaseClient,
+  userId: string
+): Promise<{ bundle: ExportBundle; updatedAt: string } | null> {
+  const { data, error } = await client
+    .from('user_cloud_backups')
+    .select('payload, updated_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    return null;
+  }
+
+  const row = data as { payload: ExportBundle; updated_at: string };
+  if (!row.payload || !Array.isArray(row.payload.vocabularies)) {
+    return null;
+  }
+
+  return {
+    bundle: row.payload,
+    updatedAt: row.updated_at,
+  };
 }

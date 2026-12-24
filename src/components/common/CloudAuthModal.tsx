@@ -1,0 +1,416 @@
+import React, { useState } from 'react';
+import {
+  Cloud,
+  CloudUpload,
+  CloudDownload,
+  LogIn,
+  LogOut,
+  UserPlus,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Copy,
+  Check,
+  Database,
+  Smartphone,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { SUPABASE_SCHEMA_SQL } from '../../services/socialService';
+
+export const CloudAuthModal: React.FC = () => {
+  const {
+    authModalOpen,
+    closeAuthModal,
+    isCloudConfigured,
+    settings,
+    updateSettings,
+    cloudUser,
+    cloudSyncStatus,
+    lastCloudSyncAt,
+    cloudError,
+    signInCloud,
+    signUpCloud,
+    signOutCloud,
+    syncToCloudNow,
+    pullFromCloudNow,
+  } = useApp();
+
+  const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [supabaseUrlInput, setSupabaseUrlInput] = useState(settings.supabaseUrl);
+  const [supabaseKeyInput, setSupabaseKeyInput] = useState(settings.supabaseAnonKey);
+  const [showConfigForm, setShowConfigForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localInfo, setLocalInfo] = useState<string | null>(null);
+  const [copiedSql, setCopiedSql] = useState(false);
+
+  if (!authModalOpen) {
+    return null;
+  }
+
+  const handleSaveSupabaseConfig = (event: React.FormEvent) => {
+    event.preventDefault();
+    const url = supabaseUrlInput.trim();
+    const key = supabaseKeyInput.trim();
+    if (!url || !key) {
+      setLocalError('Vui lòng nhập đầy đủ Project URL và Anon Public Key.');
+      return;
+    }
+    updateSettings({ supabaseUrl: url, supabaseAnonKey: key });
+    setShowConfigForm(false);
+    setLocalError(null);
+    setLocalInfo('Đã lưu cấu hình Supabase! Giờ bạn có thể đăng nhập ngay.');
+  };
+
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
+      setCopiedSql(true);
+      window.setTimeout(() => setCopiedSql(false), 2000);
+    } catch {
+      setLocalError('Không thể copy tự động. Bạn có thể mở file supabase/schema.sql.');
+    }
+  };
+
+  const handleAuthSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLocalError(null);
+    setLocalInfo(null);
+
+    if (!email.trim() || !password.trim()) {
+      setLocalError('Vui lòng nhập email và mật khẩu.');
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError('Mật khẩu cần tối thiểu 6 ký tự.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (authTab === 'login') {
+        await signInCloud(email.trim(), password);
+        setLocalInfo('Đăng nhập và đồng bộ thành công!');
+      } else {
+        const res = await signUpCloud(email.trim(), password, displayName.trim());
+        if (res.needsEmailConfirm) {
+          setLocalInfo(
+            'Đã tạo tài khoản! Vui lòng mở email để xác nhận rồi quay lại đăng nhập.',
+          );
+          setAuthTab('login');
+        } else {
+          setLocalInfo('Đăng ký và lưu tiến độ lên đám mây thành công!');
+        }
+      }
+      setPassword('');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Xác thực thất bại.';
+      setLocalError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const formattedSyncTime = lastCloudSyncAt
+    ? new Date(lastCloudSyncAt).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+      <div className="bg-white rounded-3xl border-2 border-slate-200 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-sky-100 border-2 border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
+              <Cloud className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-black text-slate-900">
+                Tài khoản &amp; Đồng bộ 2 thiết bị
+              </h2>
+              <p className="text-xs font-semibold text-slate-500">
+                Tự động đồng bộ tiến độ giữa nhiều điện thoại, không cần xuất JSON
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={closeAuthModal}
+            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            aria-label="Đóng"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {(localError || cloudError) && (
+          <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-700 text-xs font-bold">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{localError || cloudError}</span>
+          </div>
+        )}
+
+        {localInfo && (
+          <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-700 text-xs font-bold">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{localInfo}</span>
+          </div>
+        )}
+
+        {!isCloudConfigured || showConfigForm ? (
+          <form onSubmit={handleSaveSupabaseConfig} className="space-y-4">
+            <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-4 space-y-2.5 text-xs text-slate-700 font-semibold">
+              <div className="flex items-center gap-2 font-extrabold text-sky-800 text-sm">
+                <Database className="w-4 h-4" />
+                <span>Kết nối Supabase miễn phí (chỉ cần làm 1 lần)</span>
+              </div>
+              <p>
+                1. Tạo project miễn phí tại <strong>supabase.com</strong> và chạy SQL Schema trong mục SQL Editor.
+              </p>
+              <p>
+                2. Mẹo cho 2 điện thoại: thêm 2 biến môi trường <code>VITE_SUPABASE_URL</code> và{' '}
+                <code>VITE_SUPABASE_ANON_KEY</code> trên Vercel để cả 2 máy tự nhận sẵn, không cần nhập tay lại.
+              </p>
+              <button
+                type="button"
+                onClick={handleCopySql}
+                className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-700 font-extrabold border-2 border-sky-200 cursor-pointer"
+              >
+                {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSql ? 'Đã copy SQL Schema!' : 'Copy SQL Schema (có bảng Cloud Sync)'}</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Supabase Project URL
+                </label>
+                <input
+                  type="url"
+                  value={supabaseUrlInput}
+                  onChange={(e) => setSupabaseUrlInput(e.target.value)}
+                  placeholder="https://xxxxx.supabase.co"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Supabase Anon Public Key
+                </label>
+                <input
+                  type="password"
+                  value={supabaseKeyInput}
+                  onChange={(e) => setSupabaseKeyInput(e.target.value)}
+                  placeholder="eyJhbGciOi..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              {isCloudConfigured && (
+                <button
+                  type="button"
+                  onClick={() => setShowConfigForm(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-sm cursor-pointer"
+                >
+                  Hủy
+                </button>
+              )}
+              <button
+                type="submit"
+                className="btn-gamified px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+              >
+                Lưu &amp; Tiếp tục đăng nhập
+              </button>
+            </div>
+          </form>
+        ) : cloudUser ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-base font-black text-emerald-950">{cloudUser.displayName}</p>
+                  <p className="text-xs font-semibold text-emerald-700">{cloudUser.email}</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white border border-emerald-200 text-emerald-700">
+                  {cloudSyncStatus === 'syncing' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang đồng bộ...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Tự động đồng bộ bật</span>
+                    </>
+                  )}
+                </span>
+              </div>
+              {formattedSyncTime && (
+                <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Lần đồng bộ gần nhất: {formattedSyncTime}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                disabled={cloudSyncStatus === 'syncing'}
+                onClick={() => void syncToCloudNow()}
+                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
+              >
+                <CloudUpload className="w-4 h-4" />
+                <span>Lưu lên mây ngay</span>
+              </button>
+              <button
+                type="button"
+                disabled={cloudSyncStatus === 'syncing'}
+                onClick={() => void pullFromCloudNow()}
+                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+              >
+                <CloudDownload className="w-4 h-4" />
+                <span>Tải từ mây về máy này</span>
+              </button>
+            </div>
+
+            <p className="text-xs font-semibold text-slate-500 text-center">
+              Mọi thay đổi về chuỗi ngày, từ vựng SRS, hội thoại và nhập vai sẽ tự động đồng bộ sau vài giây.
+            </p>
+
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowConfigForm(true)}
+                className="text-xs font-extrabold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Đổi cấu hình Supabase
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOutCloud()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs border border-rose-200 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('login');
+                  setLocalError(null);
+                }}
+                className={`py-2 rounded-xl text-sm font-extrabold cursor-pointer ${
+                  authTab === 'login' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                Đăng nhập
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('signup');
+                  setLocalError(null);
+                }}
+                className={`py-2 rounded-xl text-sm font-extrabold cursor-pointer ${
+                  authTab === 'signup' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                Đăng ký mới
+              </button>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+              {authTab === 'signup' && (
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Tên hiển thị
+                  </label>
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Ví dụ: Hải"
+                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                  Mật khẩu (tối thiểu 6 ký tự)
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-semibold"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+              >
+                {submitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : authTab === 'login' ? (
+                  <LogIn className="w-4 h-4" />
+                ) : (
+                  <UserPlus className="w-4 h-4" />
+                )}
+                <span>
+                  {submitting
+                    ? 'Đang xử lý...'
+                    : authTab === 'login'
+                      ? 'Đăng nhập & Tự động đồng bộ'
+                      : 'Tạo tài khoản & Lưu lên mây'}
+                </span>
+              </button>
+            </form>
+
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowConfigForm(true)}
+                className="text-xs font-extrabold text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                Sửa cấu hình Supabase
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

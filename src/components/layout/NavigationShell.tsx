@@ -14,6 +14,9 @@ import {
   Flame,
   Sparkles,
   BookOpenCheck,
+  Cloud,
+  LogIn,
+  Loader2,
 } from 'lucide-react';
 import type { ActiveTab } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -118,6 +121,9 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
     vocabularies,
     todayRoleplay,
     noticeToast,
+    cloudUser,
+    cloudSyncStatus,
+    openAuthModal,
   } = useApp();
 
   const masteredCount = progress.masteredWordIds.length;
@@ -247,6 +253,41 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                   )}
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={openAuthModal}
+                className={`btn-gamified flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer ${
+                  cloudUser
+                    ? 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100'
+                    : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
+                }`}
+                title={
+                  cloudUser
+                    ? `Đang đồng bộ: ${cloudUser.email}`
+                    : 'Đăng nhập để đồng bộ tiến độ giữa 2 thiết bị'
+                }
+              >
+                {cloudUser ? (
+                  <>
+                    {cloudSyncStatus === 'syncing' ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <Cloud className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="hidden sm:inline max-w-[110px] truncate">
+                      {cloudUser.displayName}
+                    </span>
+                    <span className="sm:hidden">Sync</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">Đăng nhập</span>
+                    <span className="sm:hidden">Sync</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </header>

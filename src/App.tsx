@@ -1,6 +1,7 @@
 import { AppProvider, useApp } from './context/AppContext';
 import { NavigationShell } from './components/layout/NavigationShell';
 import { DailyCheckInModal } from './components/common/DailyCheckInModal';
+import { CloudAuthModal } from './components/common/CloudAuthModal';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { RoleplayView } from './components/roleplay/RoleplayView';
 import { DialogueListView } from './components/dialogues/DialogueListView';
@@ -63,6 +64,7 @@ function MainContent() {
     <NavigationShell>
       {renderActiveView()}
       <DailyCheckInModal />
+      <CloudAuthModal />
     </NavigationShell>
   );
 }

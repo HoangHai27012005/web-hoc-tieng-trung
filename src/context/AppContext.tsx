@@ -20,6 +20,17 @@ import {
 } from '../services/gamificationService';
 import { calculateNextReview, createInitialSrsState } from '../services/srsService';
 import {
+  createSocialClient,
+  getSocialUser,
+  loadCloudBackup,
+  resolveSupabaseConfig,
+  saveCloudBackup,
+  signInSocial,
+  signOutSocial,
+  signUpSocial,
+  syncMyProfile,
+} from '../services/socialService';
+import {
   clearAllStorage,
   deduplicateById,
   deduplicateVocabularies,
@@ -70,6 +81,14 @@ export interface BatchVocabResult {
   skippedCount: number;
 }
 
+export interface CloudUserInfo {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+
 export interface AppContextValue {
   isLoading: boolean;
   activeTab: ActiveTab;
@@ -86,6 +105,19 @@ export interface AppContextValue {
   dismissCheckInModal: () => void;
   noticeToast: NoticeToastState | null;
   showNotice: (label: string) => void;
+  cloudUser: CloudUserInfo | null;
+  cloudSyncStatus: CloudSyncStatus;
+  lastCloudSyncAt: string | null;
+  cloudError: string | null;
+  isCloudConfigured: boolean;
+  authModalOpen: boolean;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
+  signInCloud: (email: string, password: string) => Promise<void>;
+  signUpCloud: (email: string, password: string, displayName: string) => Promise<{ needsEmailConfirm: boolean }>;
+  signOutCloud: () => Promise<void>;
+  syncToCloudNow: () => Promise<void>;
+  pullFromCloudNow: () => Promise<void>;
   addVocabulary: (input: NewVocabInput) => Promise<VocabWord>;
   addVocabulariesBatch: (inputs: NewVocabInput[]) => Promise<BatchVocabResult>;
   updateVocabulary: (word: VocabWord) => Promise<void>;
@@ -146,6 +178,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toastTimerRef = useRef<number | null>(null);
   const vocabCountRef = useRef<number>(0);
+  const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const skipNextAutoSyncRef = useRef<boolean>(false);
+  const autoSyncTimerRef = useRef<number | null>(null);
+
+  const supabaseConfig = useMemo(
+    () => resolveSupabaseConfig(settings),
+    [settings.supabaseUrl, settings.supabaseAnonKey],
+  );
+  const isCloudConfigured = supabaseConfig.isConfigured;
+
+  const socialClient = useMemo(() => {
+    if (!supabaseConfig.isConfigured) {
+      return null;
+    }
+    return createSocialClient(supabaseConfig.url, supabaseConfig.anonKey);
+  }, [supabaseConfig.isConfigured, supabaseConfig.url, supabaseConfig.anonKey]);
 
   useEffect(() => {
     vocabCountRef.current = vocabularies.length;
@@ -665,6 +717,232 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commitProgress],
   );
 
+  const pushStateToCloud = useCallback(
+    async (user: CloudUserInfo, silent: boolean) => {
+      if (!socialClient) {
+        return;
+      }
+      setCloudSyncStatus('syncing');
+      setCloudError(null);
+      try {
+        const bundle = exportAllData();
+        const syncedAt = await saveCloudBackup(socialClient, user.id, bundle);
+        await syncMyProfile(socialClient, {
+          userId: user.id,
+          displayName: user.displayName,
+          streakDays: progress.streakDays,
+          longestStreak: progress.longestStreak,
+          lastCheckInDate: progress.lastCheckInDate,
+          masteredCount: progress.masteredWordIds.length,
+          roleplayCount: progress.completedRoleplayIds.length,
+        }).catch(() => undefined);
+        setLastCloudSyncAt(syncedAt);
+        setCloudSyncStatus('synced');
+        if (!silent) {
+          showNotice('Đã đồng bộ toàn bộ tiến độ lên đám mây!');
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu lên đám mây.';
+        setCloudError(message);
+        setCloudSyncStatus('error');
+        if (!silent) {
+          showNotice('Đồng bộ thất bại — kiểm tra kết nối Supabase');
+        }
+      }
+    },
+    [socialClient, exportAllData, progress, showNotice],
+  );
+
+  const pullStateFromCloud = useCallback(
+    async (user: CloudUserInfo, silent: boolean): Promise<boolean> => {
+      if (!socialClient) {
+        return false;
+      }
+      setCloudSyncStatus('syncing');
+      setCloudError(null);
+      try {
+        const remote = await loadCloudBackup(socialClient, user.id);
+        if (!remote) {
+          setCloudSyncStatus('idle');
+          return false;
+        }
+        skipNextAutoSyncRef.current = true;
+        await importAllData(remote.bundle);
+        setLastCloudSyncAt(remote.updatedAt);
+        setCloudSyncStatus('synced');
+        if (!silent) {
+          showNotice('Đã tải tiến độ mới nhất từ đám mây về máy này!');
+        }
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Không thể tải dữ liệu từ đám mây.';
+        setCloudError(message);
+        setCloudSyncStatus('error');
+        return false;
+      }
+    },
+    [socialClient, importAllData, showNotice],
+  );
+
+  useEffect(() => {
+    if (!socialClient || isLoading) {
+      if (!socialClient) {
+        setCloudUser(null);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    async function restoreSession() {
+      if (!socialClient) {
+        return;
+      }
+      const user = await getSocialUser(socialClient);
+      if (cancelled || !user) {
+        return;
+      }
+      const meta = user.user_metadata as { display_name?: unknown } | undefined;
+      const displayName =
+        typeof meta?.display_name === 'string' && meta.display_name.trim()
+          ? meta.display_name.trim()
+          : (user.email ?? 'Học viên').split('@')[0];
+      const info: CloudUserInfo = {
+        id: user.id,
+        email: user.email ?? '',
+        displayName,
+      };
+      setCloudUser(info);
+      const pulled = await pullStateFromCloud(info, true);
+      if (!pulled && !cancelled) {
+        await pushStateToCloud(info, true);
+      }
+    }
+
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [socialClient, isLoading]);
+
+  useEffect(() => {
+    if (!cloudUser || !socialClient || isLoading) {
+      return;
+    }
+    if (skipNextAutoSyncRef.current) {
+      skipNextAutoSyncRef.current = false;
+      return;
+    }
+    if (autoSyncTimerRef.current !== null) {
+      window.clearTimeout(autoSyncTimerRef.current);
+    }
+    autoSyncTimerRef.current = window.setTimeout(() => {
+      void pushStateToCloud(cloudUser, true);
+      autoSyncTimerRef.current = null;
+    }, 2500);
+
+    return () => {
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
+      }
+    };
+  }, [cloudUser, socialClient, isLoading, vocabularies, dialogues, roleplays, progress, pushStateToCloud]);
+
+  const openAuthModal = useCallback(() => {
+    setCloudError(null);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
+
+  const signInCloud = useCallback(
+    async (email: string, password: string): Promise<void> => {
+      if (!socialClient) {
+        throw new Error('Chưa cấu hình Supabase URL và Anon Key.');
+      }
+      setCloudError(null);
+      const user = await signInSocial(socialClient, email, password);
+      const meta = user.user_metadata as { display_name?: unknown } | undefined;
+      const displayName =
+        typeof meta?.display_name === 'string' && meta.display_name.trim()
+          ? meta.display_name.trim()
+          : (user.email ?? 'Học viên').split('@')[0];
+      const info: CloudUserInfo = {
+        id: user.id,
+        email: user.email ?? email,
+        displayName,
+      };
+      setCloudUser(info);
+      const pulled = await pullStateFromCloud(info, false);
+      if (!pulled) {
+        await pushStateToCloud(info, false);
+      }
+    },
+    [socialClient, pullStateFromCloud, pushStateToCloud],
+  );
+
+  const signUpCloud = useCallback(
+    async (
+      email: string,
+      password: string,
+      displayName: string,
+    ): Promise<{ needsEmailConfirm: boolean }> => {
+      if (!socialClient) {
+        throw new Error('Chưa cấu hình Supabase URL và Anon Key.');
+      }
+      setCloudError(null);
+      const { user, needsEmailConfirmation } = await signUpSocial(
+        socialClient,
+        email,
+        password,
+        displayName,
+      );
+      if (user && !needsEmailConfirmation) {
+        const info: CloudUserInfo = {
+          id: user.id,
+          email: user.email ?? email,
+          displayName: displayName.trim() || (user.email ?? 'Học viên').split('@')[0],
+        };
+        setCloudUser(info);
+        await pushStateToCloud(info, false);
+      }
+      return { needsEmailConfirm: needsEmailConfirmation };
+    },
+    [socialClient, pushStateToCloud],
+  );
+
+  const signOutCloud = useCallback(async (): Promise<void> => {
+    if (socialClient) {
+      await signOutSocial(socialClient);
+    }
+    setCloudUser(null);
+    setCloudSyncStatus('idle');
+    setLastCloudSyncAt(null);
+    setCloudError(null);
+    showNotice('Đã đăng xuất tài khoản đồng bộ');
+  }, [socialClient, showNotice]);
+
+  const syncToCloudNow = useCallback(async (): Promise<void> => {
+    if (!cloudUser) {
+      return;
+    }
+    await pushStateToCloud(cloudUser, false);
+  }, [cloudUser, pushStateToCloud]);
+
+  const pullFromCloudNow = useCallback(async (): Promise<void> => {
+    if (!cloudUser) {
+      return;
+    }
+    const pulled = await pullStateFromCloud(cloudUser, false);
+    if (!pulled) {
+      showNotice('Chưa có bản sao lưu nào trên đám mây cho tài khoản này.');
+    }
+  }, [cloudUser, pullStateFromCloud, showNotice]);
+
   return (
     <AppContext.Provider
       value={{
@@ -683,6 +961,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dismissCheckInModal,
         noticeToast,
         showNotice,
+        cloudUser,
+        cloudSyncStatus,
+        lastCloudSyncAt,
+        cloudError,
+        isCloudConfigured,
+        authModalOpen,
+        openAuthModal,
+        closeAuthModal,
+        signInCloud,
+        signUpCloud,
+        signOutCloud,
+        syncToCloudNow,
+        pullFromCloudNow,
         addVocabulary,
         addVocabulariesBatch,
         updateVocabulary,
