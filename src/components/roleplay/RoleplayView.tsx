@@ -314,6 +314,7 @@ function getQualityMeta(quality: TurnQuality): {
   badgeClass: string;
   panelClass: string;
   dotClass: string;
+  isTrap: boolean;
 } {
   if (quality === 'best') {
     return {
@@ -321,6 +322,7 @@ function getQualityMeta(quality: TurnQuality): {
       badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
       panelClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
       dotClass: 'bg-emerald-500',
+      isTrap: false,
     };
   }
   if (quality === 'acceptable') {
@@ -329,13 +331,24 @@ function getQualityMeta(quality: TurnQuality): {
       badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
       panelClass: 'bg-sky-50 border-sky-300 text-sky-900',
       dotClass: 'bg-sky-500',
+      isTrap: false,
+    };
+  }
+  if (quality === 'trap') {
+    return {
+      label: 'Sập bẫy! Sai ngữ cảnh',
+      badgeClass: 'bg-red-100 text-red-900 border-red-400',
+      panelClass: 'bg-red-50 border-red-400 text-red-950',
+      dotClass: 'bg-red-600',
+      isTrap: true,
     };
   }
   return {
     label: 'Hơi cứng / Thiếu tự nhiên',
-    badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
-    panelClass: 'bg-rose-50 border-rose-300 text-rose-900',
-    dotClass: 'bg-rose-500',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    panelClass: 'bg-amber-50 border-amber-300 text-amber-900',
+    dotClass: 'bg-amber-500',
+    isTrap: false,
   };
 }
 
@@ -768,6 +781,7 @@ export const RoleplayView: React.FC = () => {
       const bestCount = completedTurns.filter((item) => item.quality === 'best').length;
       const acceptableCount = completedTurns.filter((item) => item.quality === 'acceptable').length;
       const awkwardCount = completedTurns.filter((item) => item.quality === 'awkward').length;
+      const trapCount = completedTurns.filter((item) => item.quality === 'trap').length;
       const naturalScore =
         totalTurns > 0
           ? Math.round(((bestCount * 100 + acceptableCount * 70 + awkwardCount * 30) / totalTurns))
@@ -796,7 +810,7 @@ export const RoleplayView: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 mt-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
               <div className="bg-white/15 rounded-xl p-3 border border-white/25 text-center">
                 <div className="text-2xl font-black">{bestCount}</div>
                 <div className="text-xs font-bold text-emerald-50">Tuyệt vời</div>
@@ -808,6 +822,19 @@ export const RoleplayView: React.FC = () => {
               <div className="bg-white/15 rounded-xl p-3 border border-white/25 text-center">
                 <div className="text-2xl font-black">{awkwardCount}</div>
                 <div className="text-xs font-bold text-emerald-50">Cần tự nhiên hơn</div>
+              </div>
+              <div
+                className={`rounded-xl p-3 border text-center ${
+                  trapCount > 0
+                    ? 'bg-rose-500/40 border-rose-200/70'
+                    : 'bg-white/15 border-white/25'
+                }`}
+              >
+                <div className="text-2xl font-black inline-flex items-center justify-center gap-1.5">
+                  {trapCount > 0 && <AlertCircle size={18} className="text-rose-100" />}
+                  <span>{trapCount}</span>
+                </div>
+                <div className="text-xs font-bold text-emerald-50">Sập bẫy</div>
               </div>
             </div>
           </div>
@@ -1409,11 +1436,15 @@ export const RoleplayView: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-2 font-black text-sm">
-                    <span
-                      className={`w-2.5 h-2.5 rounded-full ${
-                        getQualityMeta(activeTurnResult.quality).dotClass
-                      }`}
-                    />
+                    {getQualityMeta(activeTurnResult.quality).isTrap ? (
+                      <AlertCircle size={17} className="text-red-600 shrink-0" />
+                    ) : (
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full ${
+                          getQualityMeta(activeTurnResult.quality).dotClass
+                        }`}
+                      />
+                    )}
                     <span>{getQualityMeta(activeTurnResult.quality).label}</span>
                   </div>
                   <p className="text-sm font-semibold leading-relaxed">

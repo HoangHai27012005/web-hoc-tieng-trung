@@ -36,26 +36,14 @@ const RATING_BUTTONS: {
   {
     rating: 'again',
     label: 'Quên',
-    sublabel: 'Again · 1 ngày',
+    sublabel: 'Ôn lại sớm · Đưa vào Từ hay quên',
     classes: 'bg-rose-500 hover:bg-rose-400 border-rose-700 text-white',
   },
   {
-    rating: 'hard',
-    label: 'Khó',
-    sublabel: 'Hard · Ôn sớm',
-    classes: 'bg-amber-500 hover:bg-amber-400 border-amber-700 text-white',
-  },
-  {
     rating: 'good',
-    label: 'Tốt',
-    sublabel: 'Good · Chuẩn SM-2',
+    label: 'Nhớ',
+    sublabel: 'Tăng chu kỳ ôn · Ghi nhớ vững',
     classes: 'bg-emerald-500 hover:bg-emerald-400 border-emerald-700 text-white',
-  },
-  {
-    rating: 'easy',
-    label: 'Dễ',
-    sublabel: 'Easy · Giãn cách xa',
-    classes: 'bg-sky-500 hover:bg-sky-400 border-sky-700 text-white',
   },
 ];
 
@@ -545,16 +533,16 @@ export const FlashcardView: React.FC = () => {
               <div className="text-center text-xs font-extrabold uppercase tracking-wider text-slate-500">
                 Đánh giá mức độ ghi nhớ của bạn
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 max-w-md mx-auto gap-3">
                 {RATING_BUTTONS.map((btn) => (
                   <button
                     key={btn.rating}
                     type="button"
                     onClick={() => handleRate(btn.rating)}
-                    className={`btn-gamified py-3 px-3 rounded-2xl border-b-4 font-extrabold text-center shadow-xs cursor-pointer ${btn.classes}`}
+                    className={`btn-gamified py-4 px-4 rounded-2xl border-b-4 font-extrabold text-center shadow-xs cursor-pointer ${btn.classes}`}
                   >
-                    <div className="text-base font-black">{btn.label}</div>
-                    <div className="text-[11px] opacity-90 font-bold mt-0.5">{btn.sublabel}</div>
+                    <div className="text-lg font-black">{btn.label}</div>
+                    <div className="text-xs opacity-90 font-bold mt-1">{btn.sublabel}</div>
                   </button>
                 ))}
               </div>

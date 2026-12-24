@@ -10,7 +10,7 @@ export interface RoleplayPromptOptions {
 }
 
 const VALID_HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
-const VALID_QUALITIES: Array<RoleplayChoice['quality']> = ['best', 'acceptable', 'awkward'];
+const VALID_QUALITIES: Array<RoleplayChoice['quality']> = ['best', 'acceptable', 'awkward', 'trap'];
 
 export function buildRoleplayAiPrompt(options: RoleplayPromptOptions): string {
   const topic = options.topic.trim() || 'Giao tiếp tiếng Trung đời sống hàng ngày';
@@ -31,10 +31,11 @@ export function buildRoleplayAiPrompt(options: RoleplayPromptOptions): string {
     `- Số lượt hội thoại mỗi kịch bản (turns): đúng ${turnsCount} lượt`,
     '',
     'YÊU CẦU NỘI DUNG:',
-    '- Mỗi lượt hội thoại gồm câu nói của đối phương (partnerHanzi, partnerPinyin có dấu thanh điệu chuẩn, partnerTranslation tiếng Việt tự nhiên), mục tiêu trả lời bằng tiếng Việt (userGoalVi), một mẹo văn hóa/ngữ pháp ngắn (cultureTip), và đúng 3 lựa chọn trả lời (choices).',
-    '- Trong 3 lựa chọn (choices), phải có đủ 3 mức quality: 1 lựa chọn "best" (tự nhiên, chuẩn bản xứ nhất), 1 lựa chọn "acceptable" (đúng ý nhưng hơi ngắn hoặc chưa khéo), và 1 lựa chọn "awkward" (không tự nhiên, sai ngữ cảnh hoặc thiếu lịch sự).',
-    '- Trộn thứ tự 3 lựa chọn ở mỗi lượt để đáp án "best" không nằm cố định ở một vị trí.',
-    '- Mỗi lựa chọn đều có "feedback" bằng tiếng Việt giải thích rõ vì sao hay hoặc chưa tự nhiên.',
+    '- Dùng tiếng Trung khẩu ngữ đời sống thực tế của người bản xứ (ví dụ: 微糖少冰, 扫码付款, AA制, 给您便宜十块钱, 麻烦您了...), tránh văn phong sách giáo khoa cứng nhắc.',
+    '- Mỗi lượt hội thoại gồm câu nói của đối phương (partnerHanzi, partnerPinyin có dấu thanh điệu chuẩn, partnerTranslation tiếng Việt tự nhiên), mục tiêu trả lời bằng tiếng Việt (userGoalVi), một mẹo văn hóa/ngữ pháp ngắn (cultureTip), và 4 lựa chọn trả lời (choices).',
+    '- Trong các lựa chọn (choices) của MỖI lượt, bắt buộc có: 1 lựa chọn "best" (khẩu ngữ bản xứ tự nhiên nhất), 1 lựa chọn "acceptable" (đúng ý đời sống nhưng hơi ngắn/chưa khéo), 0-1 lựa chọn "awkward" (hơi cứng/sách vở), và 1-2 lựa chọn "trap" (ĐÁP ÁN BẪY sai thực tế: dịch từng chữ từ tiếng Việt sang tiếng Trung, sai lượng từ, nhầm sắc thái lịch sự/thô lỗ, hoặc nhầm từ đồng âm/dễ hiểu lầm).',
+    '- Trộn thứ tự các lựa chọn ở mỗi lượt để đáp án "best" không nằm cố định ở một vị trí.',
+    '- Mỗi lựa chọn đều có "feedback" bằng tiếng Việt; riêng với lựa chọn "trap", bắt buộc giải thích rõ VÌ SAO đó là bẫy sai và người bản xứ sẽ hiểu nhầm thế nào.',
     '',
     'YÊU CẦU ĐỊNH DẠNG ĐẦU RA:',
     '- CHỈ trả về DUY NHẤT một mảng JSON hợp lệ (không giải thích thêm ngoài JSON).',
@@ -79,6 +80,13 @@ export function buildRoleplayAiPrompt(options: RoleplayPromptOptions): string {
     '            "translation": "Nghĩa tiếng Việt",',
     '            "quality": "awkward",',
     '            "feedback": "Giải thích tiếng Việt vì sao câu này chưa phù hợp."',
+    '          },',
+    '          {',
+    '            "hanzi": "Câu trả lời bẫy (dịch từng chữ từ tiếng Việt hoặc sai lượng từ/ngữ cảnh)",',
+    '            "pinyin": "Pinyin có dấu thanh điệu",',
+    '            "translation": "Nghĩa tiếng Việt",',
+    '            "quality": "trap",',
+    '            "feedback": "Cảnh báo bẫy: giải thích rõ vì sao người Việt hay mắc lỗi này và cách sửa chuẩn."',
     '          }',
     '        ]',
     '      }',
@@ -118,7 +126,9 @@ function normalizeChoice(raw: unknown, turnIndex: number, choiceIndex: number): 
       ? 'best'
       : choiceIndex === 1
         ? 'acceptable'
-        : 'awkward';
+        : choiceIndex === 2
+          ? 'awkward'
+          : 'trap';
 
   if (!hanzi || !translation) {
     throw new Error(
