@@ -4,8 +4,10 @@ import {
   Gamepad2,
   MessageSquareText,
   Layers,
+  PenTool,
   CheckCircle2,
   Headphones,
+  Users,
   ScanText,
   FolderKanban,
   Settings,
@@ -58,6 +60,13 @@ const NAV_ITEMS: NavItem[] = [
     activeColor: 'bg-amber-50 text-amber-700 border-amber-300',
   },
   {
+    id: 'writing',
+    label: 'Luyện viết chữ Hán',
+    shortLabel: 'Viết',
+    icon: PenTool,
+    activeColor: 'bg-orange-50 text-orange-700 border-orange-300',
+  },
+  {
     id: 'quiz',
     label: 'Trắc nghiệm',
     shortLabel: 'Quiz',
@@ -70,6 +79,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Nghe',
     icon: Headphones,
     activeColor: 'bg-rose-50 text-rose-700 border-rose-300',
+  },
+  {
+    id: 'friends',
+    label: 'Bạn bè & Nhóm học',
+    shortLabel: 'Bạn bè',
+    icon: Users,
+    activeColor: 'bg-cyan-50 text-cyan-700 border-cyan-300',
   },
   {
     id: 'import',

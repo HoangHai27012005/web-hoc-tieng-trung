@@ -594,6 +594,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSettings((prev) => {
         const next: AppSettings = {
           geminiApiKey: prev.geminiApiKey,
+          supabaseUrl: prev.supabaseUrl,
+          supabaseAnonKey: prev.supabaseAnonKey,
           geminiModel:
             typeof bundle.settings.geminiModel === 'string'
               ? bundle.settings.geminiModel

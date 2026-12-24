@@ -6,8 +6,10 @@ import { RoleplayView } from './components/roleplay/RoleplayView';
 import { DialogueListView } from './components/dialogues/DialogueListView';
 import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
 import { FlashcardView } from './components/flashcards/FlashcardView';
+import { WritingView } from './components/writing/WritingView';
 import { QuizView } from './components/quiz/QuizView';
 import { ListeningView } from './components/listening/ListeningView';
+import { FriendsView } from './components/friends/FriendsView';
 import { ImportStudioView } from './components/import/ImportStudioView';
 import { ContentManagerView } from './components/manager/ContentManagerView';
 import { SettingsView } from './components/settings/SettingsView';
@@ -38,10 +40,14 @@ function MainContent() {
         return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
       case 'flashcards':
         return <FlashcardView />;
+      case 'writing':
+        return <WritingView />;
       case 'quiz':
         return <QuizView />;
       case 'listening':
         return <ListeningView />;
+      case 'friends':
+        return <FriendsView />;
       case 'import':
         return <ImportStudioView />;
       case 'manager':

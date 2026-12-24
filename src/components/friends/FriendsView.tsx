@@ -1,0 +1,1209 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import {
+  AlertCircle,
+  Bell,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Copy,
+  Database,
+  ExternalLink,
+  Flame,
+  Loader2,
+  LogIn,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Settings2,
+  Shield,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { getTodayDateKey } from '../../services/gamificationService';
+import {
+  addFriendByCode,
+  createSocialClient,
+  createStudySquad,
+  fetchFriends,
+  fetchIncomingNudges,
+  fetchMySquads,
+  getSocialUser,
+  joinStudySquad,
+  leaveStudySquad,
+  removeFriend,
+  resolveSupabaseConfig,
+  sendNudge,
+  signInSocial,
+  signOutSocial,
+  signUpSocial,
+  SUPABASE_SCHEMA_SQL,
+  syncMyProfile,
+  type FriendNudge,
+  type SocialProfile,
+  type StudySquadWithMembers,
+} from '../../services/socialService';
+
+type AuthMode = 'signin' | 'signup';
+type SocialSubTab = 'friends' | 'squads';
+
+function isSameLocalDay(isoString: string, todayKey: string): boolean {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+  return getTodayDateKey(parsed) === todayKey;
+}
+
+function getUserDisplayName(user: User): string {
+  const meta = user.user_metadata as Record<string, unknown> | undefined;
+  const metaName = typeof meta?.display_name === 'string' ? meta.display_name.trim() : '';
+  if (metaName) {
+    return metaName;
+  }
+  if (user.email) {
+    return user.email.split('@')[0];
+  }
+  return 'Học viên HanziQuest';
+}
+
+export const FriendsView: React.FC = () => {
+  const { progress, vocabularies, settings, updateSettings, showNotice } = useApp();
+  const todayKey = getTodayDateKey();
+
+  const supabaseConfig = useMemo(
+    () =>
+      resolveSupabaseConfig({
+        supabaseUrl: settings.supabaseUrl,
+        supabaseAnonKey: settings.supabaseAnonKey,
+      }),
+    [settings.supabaseUrl, settings.supabaseAnonKey]
+  );
+
+  const client = useMemo(() => {
+    if (!supabaseConfig.isConfigured) {
+      return null;
+    }
+    return createSocialClient(supabaseConfig.url, supabaseConfig.anonKey);
+  }, [supabaseConfig.isConfigured, supabaseConfig.url, supabaseConfig.anonKey]);
+
+  const [isEditingConfig, setIsEditingConfig] = useState(false);
+  const [urlInput, setUrlInput] = useState(settings.supabaseUrl || supabaseConfig.url);
+  const [anonKeyInput, setAnonKeyInput] = useState(
+    settings.supabaseAnonKey || supabaseConfig.anonKey
+  );
+  const [copiedSchema, setCopiedSchema] = useState(false);
+  const [showSchemaPreview, setShowSchemaPreview] = useState(false);
+
+  const [authMode, setAuthMode] = useState<AuthMode>('signin');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [displayNameInput, setDisplayNameInput] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
+
+  const [checkingSession, setCheckingSession] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [myProfile, setMyProfile] = useState<SocialProfile | null>(null);
+  const [friends, setFriends] = useState<SocialProfile[]>([]);
+  const [squads, setSquads] = useState<StudySquadWithMembers[]>([]);
+  const [nudges, setNudges] = useState<FriendNudge[]>([]);
+
+  const [subTab, setSubTab] = useState<SocialSubTab>('friends');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const [friendCodeInput, setFriendCodeInput] = useState('');
+  const [addingFriend, setAddingFriend] = useState(false);
+  const [nudgingFriendId, setNudgingFriendId] = useState<string | null>(null);
+  const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const [newSquadName, setNewSquadName] = useState('');
+  const [creatingSquad, setCreatingSquad] = useState(false);
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [joiningSquad, setJoiningSquad] = useState(false);
+  const [leavingSquadId, setLeavingSquadId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUrlInput(settings.supabaseUrl || supabaseConfig.url);
+    setAnonKeyInput(settings.supabaseAnonKey || supabaseConfig.anonKey);
+  }, [settings.supabaseUrl, settings.supabaseAnonKey, supabaseConfig.url, supabaseConfig.anonKey]);
+
+  const loadSocialData = useCallback(
+    async (user: User, preferredName?: string) => {
+      if (!client) {
+        return;
+      }
+      setIsSyncing(true);
+      setSyncError(null);
+      try {
+        const syncedProfile = await syncMyProfile(client, {
+          userId: user.id,
+          displayName: preferredName || getUserDisplayName(user),
+          streakDays: progress.streakDays,
+          longestStreak: progress.longestStreak,
+          lastCheckInDate: progress.lastCheckInDate,
+          masteredCount: progress.masteredWordIds.length,
+          roleplayCount: progress.completedRoleplayIds.length,
+        });
+        setMyProfile(syncedProfile);
+
+        const [loadedFriends, loadedSquads, loadedNudges] = await Promise.all([
+          fetchFriends(client, user.id),
+          fetchMySquads(client, user.id),
+          fetchIncomingNudges(client, user.id),
+        ]);
+        setFriends(loadedFriends);
+        setSquads(loadedSquads);
+        setNudges(loadedNudges);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu từ Supabase.';
+        setSyncError(message);
+      } finally {
+        setIsSyncing(false);
+      }
+    },
+    [
+      client,
+      progress.streakDays,
+      progress.longestStreak,
+      progress.lastCheckInDate,
+      progress.masteredWordIds.length,
+      progress.completedRoleplayIds.length,
+    ]
+  );
+
+  useEffect(() => {
+    if (!client) {
+      setCurrentUser(null);
+      setMyProfile(null);
+      setFriends([]);
+      setSquads([]);
+      setNudges([]);
+      return;
+    }
+
+    let active = true;
+    setCheckingSession(true);
+
+    getSocialUser(client)
+      .then((user) => {
+        if (!active) {
+          return;
+        }
+        setCurrentUser(user);
+        if (user) {
+          void loadSocialData(user);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setCheckingSession(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [client, loadSocialData]);
+
+  const todayNudges = useMemo(
+    () => nudges.filter((item) => isSameLocalDay(item.created_at, todayKey)),
+    [nudges, todayKey]
+  );
+
+  const handleCopyText = async (text: string, label: string, key?: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showNotice(label);
+      if (key) {
+        setCopiedCode(key);
+        window.setTimeout(() => {
+          setCopiedCode((prev) => (prev === key ? null : prev));
+        }, 2000);
+      }
+    } catch {
+      showNotice('Không thể sao chép tự động, vui lòng copy thủ công.');
+    }
+  };
+
+  const handleCopySchema = async () => {
+    await handleCopyText(SUPABASE_SCHEMA_SQL, 'Đã sao chép SQL Schema!');
+    setCopiedSchema(true);
+    window.setTimeout(() => setCopiedSchema(false), 2200);
+  };
+
+  const handleSaveConfig = (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanUrl = urlInput.trim();
+    const cleanKey = anonKeyInput.trim();
+    if (!cleanUrl || !cleanKey) {
+      showNotice('Vui lòng nhập đầy đủ Project URL và Anon Public Key.');
+      return;
+    }
+    updateSettings({
+      supabaseUrl: cleanUrl,
+      supabaseAnonKey: cleanKey,
+    });
+    setIsEditingConfig(false);
+    setAuthError(null);
+    setAuthInfo(null);
+    showNotice('Đã lưu cấu hình Supabase thành công!');
+  };
+
+  const handleAuthSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!client) {
+      return;
+    }
+    setAuthError(null);
+    setAuthInfo(null);
+    setAuthLoading(true);
+    try {
+      if (authMode === 'signup') {
+        const result = await signUpSocial(client, emailInput, passwordInput, displayNameInput);
+        if (result.needsEmailConfirmation) {
+          setAuthInfo(
+            'Đăng ký thành công! Vui lòng kiểm tra hộp thư email để xác nhận tài khoản rồi đăng nhập.'
+          );
+          setAuthMode('signin');
+        } else if (result.user) {
+          setCurrentUser(result.user);
+          await loadSocialData(result.user, displayNameInput.trim() || undefined);
+          showNotice('Tạo tài khoản & đồng bộ thành công!');
+        }
+      } else {
+        const user = await signInSocial(client, emailInput, passwordInput);
+        setCurrentUser(user);
+        await loadSocialData(user);
+        showNotice('Đăng nhập thành công!');
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Xác thực thất bại.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (!client) {
+      return;
+    }
+    try {
+      await signOutSocial(client);
+      setCurrentUser(null);
+      setMyProfile(null);
+      setFriends([]);
+      setSquads([]);
+      setNudges([]);
+      showNotice('Đã đăng xuất tài khoản bạn bè.');
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Đăng xuất thất bại.');
+    }
+  };
+
+  const handleManualSync = async () => {
+    if (!currentUser) {
+      return;
+    }
+    await loadSocialData(currentUser, myProfile?.display_name);
+    showNotice('Đã đồng bộ tiến độ học tập lên Supabase!');
+  };
+
+  const handleAddFriend = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!client || !currentUser || !friendCodeInput.trim()) {
+      return;
+    }
+    setAddingFriend(true);
+    setSyncError(null);
+    try {
+      const added = await addFriendByCode(client, currentUser.id, friendCodeInput);
+      setFriendCodeInput('');
+      const updated = await fetchFriends(client, currentUser.id);
+      setFriends(updated);
+      showNotice(`Đã kết bạn với ${added.display_name}!`);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Không thể kết bạn.');
+    } finally {
+      setAddingFriend(false);
+    }
+  };
+
+  const handleNudgeFriend = async (friend: SocialProfile) => {
+    if (!client || !currentUser) {
+      return;
+    }
+    setNudgingFriendId(friend.id);
+    try {
+      const senderName = myProfile?.display_name || getUserDisplayName(currentUser);
+      await sendNudge(
+        client,
+        currentUser.id,
+        friend.id,
+        `${senderName} nhắc bạn vào học tiếng Trung hôm nay để giữ vững chuỗi nhé!`
+      );
+      showNotice(`Đã gửi lời nhắc học tới ${friend.display_name}!`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Gửi lời nhắc thất bại.');
+    } finally {
+      setNudgingFriendId(null);
+    }
+  };
+
+  const handleRemoveFriend = async (friend: SocialProfile) => {
+    if (!client || !currentUser) {
+      return;
+    }
+    setRemovingFriendId(friend.id);
+    try {
+      await removeFriend(client, currentUser.id, friend.id);
+      setFriends((prev) => prev.filter((item) => item.id !== friend.id));
+      showNotice(`Đã hủy kết bạn với ${friend.display_name}.`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Không thể xóa bạn bè.');
+    } finally {
+      setRemovingFriendId(null);
+    }
+  };
+
+  const handleCreateSquad = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!client || !currentUser || !newSquadName.trim()) {
+      return;
+    }
+    setCreatingSquad(true);
+    setSyncError(null);
+    try {
+      const created = await createStudySquad(client, currentUser.id, newSquadName);
+      setNewSquadName('');
+      setSquads((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      showNotice(`Đã tạo nhóm "${created.name}" (${created.invite_code})!`);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Không thể tạo nhóm học.');
+    } finally {
+      setCreatingSquad(false);
+    }
+  };
+
+  const handleJoinSquad = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!client || !currentUser || !joinCodeInput.trim()) {
+      return;
+    }
+    setJoiningSquad(true);
+    setSyncError(null);
+    try {
+      const joined = await joinStudySquad(client, currentUser.id, joinCodeInput);
+      setJoinCodeInput('');
+      setSquads((prev) => [joined, ...prev.filter((item) => item.id !== joined.id)]);
+      showNotice(`Đã tham gia nhóm "${joined.name}"!`);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Không thể tham gia nhóm học.');
+    } finally {
+      setJoiningSquad(false);
+    }
+  };
+
+  const handleLeaveSquad = async (squad: StudySquadWithMembers) => {
+    if (!client || !currentUser) {
+      return;
+    }
+    setLeavingSquadId(squad.id);
+    try {
+      await leaveStudySquad(client, currentUser.id, squad.id);
+      setSquads((prev) => prev.filter((item) => item.id !== squad.id));
+      showNotice(`Đã rời nhóm "${squad.name}".`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Không thể rời nhóm.');
+    } finally {
+      setLeavingSquadId(null);
+    }
+  };
+
+  if (!supabaseConfig.isConfigured || isEditingConfig) {
+    return (
+      <div className="space-y-6 max-w-4xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+              <Users className="w-7 h-7 text-emerald-600" />
+              Học cùng Bạn bè & Nhóm học
+            </h2>
+            <p className="text-sm font-semibold text-slate-500 mt-1">
+              Kết nối Supabase Free Tier để xem tiến độ bạn bè, nhắc nhau học và giữ chuỗi Study Squad 2–5 người.
+            </p>
+          </div>
+          {supabaseConfig.isConfigured && (
+            <button
+              type="button"
+              onClick={() => setIsEditingConfig(false)}
+              className="btn-gamified px-4 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50"
+            >
+              Quay lại
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center">
+                1
+              </div>
+              <h3 className="font-extrabold text-slate-900">Tạo project miễn phí</h3>
+              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
+                Đăng nhập vào Supabase và tạo một project gói Free Tier (hoàn toàn miễn phí cho nhóm học nhỏ).
+              </p>
+            </div>
+            <a
+              href="https://supabase.com"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-sm hover:bg-emerald-100"
+            >
+              Mở supabase.com
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          </div>
+
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-black flex items-center justify-center">
+                2
+              </div>
+              <h3 className="font-extrabold text-slate-900">Chạy SQL Schema</h3>
+              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
+                Mở mục <strong>SQL Editor</strong> trong Supabase, dán schema đã tích hợp sẵn RLS rồi bấm <strong>Run</strong>.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={handleCopySchema}
+                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-indigo-600 bg-indigo-600 text-white font-bold text-sm shadow-[0_3px_0_0_#3730a3] hover:bg-indigo-500"
+              >
+                {copiedSchema ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedSchema ? 'Đã copy SQL Schema' : 'Copy SQL Schema'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSchemaPreview((prev) => !prev)}
+                className="text-xs font-bold text-indigo-600 hover:underline"
+              >
+                {showSchemaPreview ? 'Ẩn xem trước SQL' : 'Xem trước SQL Schema'}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 font-black flex items-center justify-center">
+                3
+              </div>
+              <h3 className="font-extrabold text-slate-900">Dán URL & Anon Key</h3>
+              <p className="text-sm font-semibold text-slate-500 leading-relaxed">
+                Vào <strong>Project Settings → API</strong>, copy <code>Project URL</code> và <code>anon public</code> key dán xuống dưới.
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              <Shield className="w-4 h-4 shrink-0" />
+              Lưu cục bộ trên trình duyệt của bạn
+            </div>
+          </div>
+        </div>
+
+        {showSchemaPreview && (
+          <div className="rounded-2xl border-2 border-slate-200 bg-slate-900 text-slate-100 p-4 overflow-x-auto">
+            <pre className="text-xs font-mono leading-relaxed whitespace-pre">
+              {SUPABASE_SCHEMA_SQL}
+            </pre>
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSaveConfig}
+          className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm space-y-4"
+        >
+          <div className="flex items-center gap-2">
+            <Database className="w-5 h-5 text-emerald-600" />
+            <h3 className="text-lg font-extrabold text-slate-900">Kết nối dự án Supabase</h3>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                Project URL
+              </span>
+              <input
+                type="url"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder="https://your-project.supabase.co"
+                required
+                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                Anon Public Key
+              </span>
+              <input
+                type="password"
+                value={anonKeyInput}
+                onChange={(e) => setAnonKeyInput(e.target.value)}
+                placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                required
+                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+            <button
+              type="submit"
+              className="btn-gamified inline-flex items-center gap-2 px-6 py-3 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] hover:bg-emerald-600"
+            >
+              <Sparkles className="w-4 h-4" />
+              Lưu & Kết nối
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="rounded-2xl border-2 border-slate-200 bg-white p-10 flex flex-col items-center justify-center gap-3 max-w-2xl">
+        <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
+        <p className="text-sm font-bold text-slate-600">Đang kiểm tra phiên đăng nhập Supabase...</p>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="space-y-6 max-w-xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+              <Users className="w-7 h-7 text-emerald-600" />
+              Kết nối Bạn bè
+            </h2>
+            <p className="text-sm font-semibold text-slate-500 mt-1">
+              Đăng nhập hoặc tạo tài khoản để lấy mã kết bạn <strong>#HZ-XXXX</strong> và đồng bộ chuỗi học tập.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsEditingConfig(true)}
+            className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
+          >
+            <Settings2 className="w-4 h-4" />
+            Sửa Supabase
+          </button>
+        </div>
+
+        <div className="rounded-2xl border-2 border-slate-200 bg-white p-6 shadow-sm space-y-5">
+          <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 border-2 border-slate-200">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signin');
+                setAuthError(null);
+              }}
+              className={`py-2.5 rounded-xl text-sm font-extrabold transition-colors ${
+                authMode === 'signin'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              Đăng nhập
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signup');
+                setAuthError(null);
+              }}
+              className={`py-2.5 rounded-xl text-sm font-extrabold transition-colors ${
+                authMode === 'signup'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              Đăng ký tài khoản
+            </button>
+          </div>
+
+          {authError && (
+            <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          {authInfo && (
+            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 flex items-start gap-2">
+              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+              <span>{authInfo}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAuthSubmit} className="space-y-4">
+            {authMode === 'signup' && (
+              <label className="block space-y-1.5">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                  Tên hiển thị
+                </span>
+                <input
+                  type="text"
+                  value={displayNameInput}
+                  onChange={(e) => setDisplayNameInput(e.target.value)}
+                  placeholder="Ví dụ: Minh Anh"
+                  required
+                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+            )}
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                Email
+              </span>
+              <input
+                type="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="ban@example.com"
+                required
+                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                Mật khẩu
+              </span>
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Tối thiểu 6 ký tự"
+                minLength={6}
+                required
+                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_4px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+            >
+              {authLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LogIn className="w-4 h-4" />
+              )}
+              {authMode === 'signup' ? 'Tạo tài khoản ngay' : 'Đăng nhập'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 max-w-5xl">
+      <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-6 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-2xl font-extrabold text-slate-900">
+                {myProfile?.display_name || getUserDisplayName(currentUser)}
+              </h2>
+              {myProfile?.friend_code && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText(
+                      myProfile.friend_code,
+                      `Đã sao chép mã kết bạn ${myProfile.friend_code}`,
+                      'my-code'
+                    )
+                  }
+                  className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50"
+                >
+                  <span>{myProfile.friend_code}</span>
+                  {copiedCode === 'my-code' ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+            <p className="text-xs font-bold text-slate-500">
+              {currentUser.email} • Chia sẻ mã kết bạn để bạn bè thêm bạn vào danh sách theo dõi.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleManualSync}
+              disabled={isSyncing}
+              className="btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+              Đồng bộ tiến độ ngay
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditingConfig(true)}
+              className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 border-rose-200 bg-white text-rose-600 font-extrabold text-xs hover:bg-rose-50"
+            >
+              <LogOut className="w-4 h-4" />
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
+            <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-amber-500" />
+              Chuỗi hiện tại
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5">
+              {progress.streakDays} ngày
+            </div>
+          </div>
+
+          <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
+            <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-emerald-600" />
+              Từ thành thạo
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5">
+              {progress.masteredWordIds.length} / {vocabularies.length}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
+            <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+              <Compass className="w-4 h-4 text-indigo-600" />
+              Nhập vai hoàn thành
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5">
+              {progress.completedRoleplayIds.length} bài
+            </div>
+          </div>
+
+          <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
+            <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-teal-600" />
+              Hôm nay
+            </div>
+            <div className="text-sm font-black text-emerald-700 mt-1.5">
+              {progress.lastCheckInDate === todayKey ? 'Đã điểm danh' : 'Chưa điểm danh'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {todayNudges.length > 0 && (
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 space-y-2">
+          <div className="flex items-center gap-2 text-amber-900 font-extrabold text-sm">
+            <Bell className="w-5 h-5 text-amber-600" />
+            Bạn có {todayNudges.length} lời nhắc học hôm nay!
+          </div>
+          <div className="space-y-1.5">
+            {todayNudges.slice(0, 4).map((nudge) => (
+              <div
+                key={nudge.id}
+                className="rounded-xl bg-white/85 border border-amber-200 px-3.5 py-2 text-sm font-semibold text-amber-950 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  <strong className="font-extrabold">
+                    {nudge.sender?.display_name || 'Bạn học'}:
+                  </strong>{' '}
+                  {nudge.message}
+                </span>
+                <span className="text-xs font-bold text-amber-600">
+                  {new Date(nudge.created_at).toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {syncError && (
+        <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 flex items-start gap-2">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <span>{syncError}</span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setSubTab('friends')}
+          className={`btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border-2 font-extrabold text-sm ${
+            subTab === 'friends'
+              ? 'border-emerald-600 bg-emerald-500 text-white shadow-[0_3px_0_0_#059669]'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <UserPlus className="w-4 h-4" />
+          Bạn bè ({friends.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('squads')}
+          className={`btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl border-2 font-extrabold text-sm ${
+            subTab === 'squads'
+              ? 'border-indigo-600 bg-indigo-600 text-white shadow-[0_3px_0_0_#3730a3]'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          Nhóm học ({squads.length})
+        </button>
+      </div>
+
+      {subTab === 'friends' ? (
+        <div className="space-y-5">
+          <form
+            onSubmit={handleAddFriend}
+            className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row gap-3"
+          >
+            <input
+              type="text"
+              value={friendCodeInput}
+              onChange={(e) => setFriendCodeInput(e.target.value)}
+              placeholder="Nhập mã bạn bè (ví dụ: #HZ-A1B2)"
+              className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 uppercase focus:border-emerald-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={addingFriend || !friendCodeInput.trim()}
+              className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+            >
+              {addingFriend ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <UserPlus className="w-4 h-4" />
+              )}
+              Thêm bạn bè
+            </button>
+          </form>
+
+          {friends.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+              <Users className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="font-extrabold text-slate-700">Chưa có bạn bè nào</p>
+              <p className="text-sm font-semibold text-slate-500">
+                Nhập mã <strong>#HZ-XXXX</strong> của bạn bè để cùng theo dõi chuỗi học mỗi ngày!
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {friends.map((friend) => {
+                const studiedToday = friend.last_check_in_date === todayKey;
+                return (
+                  <div
+                    key={friend.id}
+                    className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-lg font-extrabold text-slate-900">
+                            {friend.display_name}
+                          </h3>
+                          <span className="text-xs font-black text-slate-400">
+                            {friend.friend_code}
+                          </span>
+                        </div>
+                        <div className="mt-1.5">
+                          {studiedToday ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Hôm nay đã học
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold">
+                              <Clock className="w-3.5 h-3.5" />
+                              Hôm nay chưa học
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFriend(friend)}
+                        disabled={removingFriendId === friend.id}
+                        title="Hủy kết bạn"
+                        className="p-2 rounded-xl border-2 border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                      >
+                        {removingFriendId === friend.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                        <div className="text-[11px] font-bold text-slate-500">Chuỗi</div>
+                        <div className="text-sm font-black text-amber-600 flex items-center gap-1">
+                          <Flame className="w-3.5 h-3.5" />
+                          {friend.streak_days} ngày
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                        <div className="text-[11px] font-bold text-slate-500">Thành thạo</div>
+                        <div className="text-sm font-black text-emerald-700">
+                          {friend.mastered_count} từ
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                        <div className="text-[11px] font-bold text-slate-500">Nhập vai</div>
+                        <div className="text-sm font-black text-indigo-700">
+                          {friend.roleplay_count} bài
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeFriend(friend)}
+                      disabled={nudgingFriendId === friend.id}
+                      className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-amber-500 bg-amber-400 text-amber-950 font-extrabold text-sm shadow-[0_3px_0_0_#d97706] hover:bg-amber-300 disabled:opacity-60"
+                    >
+                      {nudgingFriendId === friend.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Bell className="w-4 h-4" />
+                      )}
+                      Nhắc bạn học
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <form
+              onSubmit={handleCreateSquad}
+              className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm space-y-3"
+            >
+              <h3 className="font-extrabold text-slate-900 flex items-center gap-2 text-sm">
+                <Plus className="w-4 h-4 text-indigo-600" />
+                Tạo Nhóm học mới (2–5 người)
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newSquadName}
+                  onChange={(e) => setNewSquadName(e.target.value)}
+                  placeholder="Tên nhóm (VD: Team HSK3)"
+                  className="flex-1 rounded-2xl border-2 border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={creatingSquad || !newSquadName.trim()}
+                  className="btn-gamified px-4 py-2 rounded-2xl border-2 border-indigo-600 bg-indigo-600 text-white font-extrabold text-sm shadow-[0_3px_0_0_#3730a3] hover:bg-indigo-500 disabled:opacity-60"
+                >
+                  {creatingSquad ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Tạo'}
+                </button>
+              </div>
+            </form>
+
+            <form
+              onSubmit={handleJoinSquad}
+              className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm space-y-3"
+            >
+              <h3 className="font-extrabold text-slate-900 flex items-center gap-2 text-sm">
+                <Users className="w-4 h-4 text-emerald-600" />
+                Tham gia bằng mã mời
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={joinCodeInput}
+                  onChange={(e) => setJoinCodeInput(e.target.value)}
+                  placeholder="Mã mời (VD: SQ-8K2P9)"
+                  className="flex-1 rounded-2xl border-2 border-slate-200 px-3.5 py-2 text-sm font-bold text-slate-800 uppercase focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={joiningSquad || !joinCodeInput.trim()}
+                  className="btn-gamified px-4 py-2 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+                >
+                  {joiningSquad ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Vào nhóm'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {squads.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+              <Users className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="font-extrabold text-slate-700">Bạn chưa tham gia Nhóm học nào</p>
+              <p className="text-sm font-semibold text-slate-500">
+                Tạo một Study Squad 2–5 người hoặc nhập mã mời để giữ chuỗi học chung mỗi ngày.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {squads.map((squad) => {
+                const totalMembers = squad.members.length;
+                const studiedCount = squad.members.filter(
+                  (member) => member.last_check_in_date === todayKey
+                ).length;
+                const sharedMinStreak =
+                  totalMembers > 0
+                    ? Math.min(...squad.members.map((member) => member.streak_days))
+                    : 0;
+                const completionPct =
+                  totalMembers > 0 ? Math.round((studiedCount / totalMembers) * 100) : 0;
+
+                return (
+                  <div
+                    key={squad.id}
+                    className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm space-y-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-lg font-extrabold text-slate-900">{squad.name}</h3>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(
+                                squad.invite_code,
+                                `Đã copy mã mời nhóm ${squad.invite_code}`,
+                                squad.id
+                              )
+                            }
+                            className="btn-gamified inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-2 border-indigo-200 bg-indigo-50 text-indigo-700 font-black text-xs hover:bg-indigo-100"
+                          >
+                            <span>{squad.invite_code}</span>
+                            {copiedCode === squad.id ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <span className="text-xs font-extrabold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl">
+                            {totalMembers}/5 thành viên
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-500">
+                          {studiedCount}/{totalMembers} thành viên đã học hôm nay
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-amber-200 bg-amber-50 text-amber-800 text-xs font-extrabold">
+                          <Flame className="w-4 h-4 text-amber-500" />
+                          Chuỗi chung: {sharedMinStreak} ngày
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleLeaveSquad(squad)}
+                          disabled={leavingSquadId === squad.id}
+                          className="btn-gamified px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 font-bold text-xs"
+                        >
+                          {leavingSquadId === squad.id ? 'Đang rời...' : 'Rời nhóm'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="h-3 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-300"
+                          style={{ width: `${completionPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {squad.members.map((member) => {
+                        const memberStudiedToday = member.last_check_in_date === todayKey;
+                        const isMe = member.id === currentUser.id;
+                        return (
+                          <div
+                            key={member.id}
+                            className={`rounded-2xl border-2 px-3.5 py-3 flex items-center justify-between gap-2 ${
+                              memberStudiedToday
+                                ? 'border-emerald-200 bg-emerald-50/50'
+                                : 'border-slate-200 bg-slate-50/60'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-extrabold text-sm text-slate-900 truncate">
+                                {member.display_name}
+                                {isMe ? ' (Bạn)' : ''}
+                              </div>
+                              <div className="text-xs font-bold text-slate-500 flex items-center gap-1 mt-0.5">
+                                <Flame className="w-3.5 h-3.5 text-amber-500" />
+                                {member.streak_days} ngày
+                              </div>
+                            </div>
+                            {memberStudiedToday ? (
+                              <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Đã học
+                              </span>
+                            ) : (
+                              <span className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-200 text-slate-600 text-[11px] font-extrabold">
+                                <Clock className="w-3.5 h-3.5" />
+                                Chưa học
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

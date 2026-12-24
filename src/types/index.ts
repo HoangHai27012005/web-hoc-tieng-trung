@@ -5,8 +5,10 @@ export type ActiveTab =
   | 'roleplay'
   | 'dialogues'
   | 'flashcards'
+  | 'writing'
   | 'quiz'
   | 'listening'
+  | 'friends'
   | 'import'
   | 'manager'
   | 'settings';
@@ -135,6 +137,8 @@ export interface UserProgress {
 export interface AppSettings {
   geminiApiKey: string;
   geminiModel: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
   audioBasePath: string;
   speechRate: number;
   autoPlayAudio: boolean;
@@ -199,7 +203,7 @@ export interface ExportBundle {
   dialogues: DialogueScenario[];
   roleplays?: RoleplayScenario[];
   progress: UserProgress;
-  settings: Omit<AppSettings, 'geminiApiKey'>;
+  settings: Omit<AppSettings, 'geminiApiKey' | 'supabaseUrl' | 'supabaseAnonKey'>;
 }
 
 export interface CheckInResult {

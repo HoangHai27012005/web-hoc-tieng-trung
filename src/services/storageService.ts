@@ -23,6 +23,8 @@ const LS_ROLEPLAY_FALLBACK_KEY = 'hanzi_quest_roleplay_fallback';
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  supabaseUrl: '',
+  supabaseAnonKey: '',
   audioBasePath: './audio',
   speechRate: 1,
   autoPlayAudio: false,
@@ -380,6 +382,9 @@ export function loadSettings(): AppSettings {
     return {
       geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : DEFAULT_SETTINGS.geminiApiKey,
       geminiModel: typeof parsed.geminiModel === 'string' ? parsed.geminiModel : DEFAULT_SETTINGS.geminiModel,
+      supabaseUrl: typeof parsed.supabaseUrl === 'string' ? parsed.supabaseUrl : DEFAULT_SETTINGS.supabaseUrl,
+      supabaseAnonKey:
+        typeof parsed.supabaseAnonKey === 'string' ? parsed.supabaseAnonKey : DEFAULT_SETTINGS.supabaseAnonKey,
       audioBasePath: typeof parsed.audioBasePath === 'string' ? parsed.audioBasePath : DEFAULT_SETTINGS.audioBasePath,
       speechRate: typeof parsed.speechRate === 'number' ? parsed.speechRate : DEFAULT_SETTINGS.speechRate,
       autoPlayAudio: typeof parsed.autoPlayAudio === 'boolean' ? parsed.autoPlayAudio : DEFAULT_SETTINGS.autoPlayAudio,
