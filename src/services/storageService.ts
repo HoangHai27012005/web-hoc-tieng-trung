@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   DialogueScenario,
+  MockExam,
   RoleplayScenario,
   SrsState,
   UserProgress,
@@ -9,16 +10,18 @@ import type {
 import { createInitialProgress } from './gamificationService';
 
 const DB_NAME = 'hanzi_quest_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const VOCAB_STORE = 'vocabularies';
 const DIALOGUE_STORE = 'dialogues';
 const ROLEPLAY_STORE = 'roleplays';
+const EXAM_STORE = 'exams';
 
 const LS_PROGRESS_KEY = 'hanzi_quest_progress';
 const LS_SETTINGS_KEY = 'hanzi_quest_settings';
 const LS_VOCAB_FALLBACK_KEY = 'hanzi_quest_vocab_fallback';
 const LS_DIALOGUE_FALLBACK_KEY = 'hanzi_quest_dialogue_fallback';
 const LS_ROLEPLAY_FALLBACK_KEY = 'hanzi_quest_roleplay_fallback';
+const LS_EXAM_FALLBACK_KEY = 'hanzi_quest_exam_fallback';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: '',
@@ -136,6 +139,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(ROLEPLAY_STORE)) {
         db.createObjectStore(ROLEPLAY_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(EXAM_STORE)) {
+        db.createObjectStore(EXAM_STORE, { keyPath: 'id' });
       }
     };
 
@@ -311,6 +317,22 @@ export async function removeRoleplay(id: string): Promise<void> {
   return removeFromStore<RoleplayScenario>(ROLEPLAY_STORE, LS_ROLEPLAY_FALLBACK_KEY, id);
 }
 
+export async function loadAllExams(): Promise<MockExam[]> {
+  return getAllFromStore<MockExam>(EXAM_STORE, LS_EXAM_FALLBACK_KEY);
+}
+
+export async function saveAllExams(items: MockExam[]): Promise<void> {
+  return replaceAllInStore<MockExam>(EXAM_STORE, LS_EXAM_FALLBACK_KEY, items);
+}
+
+export async function upsertExam(item: MockExam): Promise<void> {
+  return upsertInStore<MockExam>(EXAM_STORE, LS_EXAM_FALLBACK_KEY, item);
+}
+
+export async function removeExam(id: string): Promise<void> {
+  return removeFromStore<MockExam>(EXAM_STORE, LS_EXAM_FALLBACK_KEY, id);
+}
+
 export function normalizeProgress(raw: Partial<UserProgress> | null | undefined): UserProgress {
   const initial = createInitialProgress();
   if (!raw || typeof raw !== 'object') {
@@ -416,10 +438,11 @@ export async function clearAllStorage(): Promise<void> {
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE, ROLEPLAY_STORE], 'readwrite');
+      const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE, ROLEPLAY_STORE, EXAM_STORE], 'readwrite');
       tx.objectStore(VOCAB_STORE).clear();
       tx.objectStore(DIALOGUE_STORE).clear();
       tx.objectStore(ROLEPLAY_STORE).clear();
+      tx.objectStore(EXAM_STORE).clear();
       tx.oncomplete = () => {
         db.close();
         resolve();
@@ -433,10 +456,12 @@ export async function clearAllStorage(): Promise<void> {
     window.localStorage.removeItem(LS_VOCAB_FALLBACK_KEY);
     window.localStorage.removeItem(LS_DIALOGUE_FALLBACK_KEY);
     window.localStorage.removeItem(LS_ROLEPLAY_FALLBACK_KEY);
+    window.localStorage.removeItem(LS_EXAM_FALLBACK_KEY);
   }
   window.localStorage.removeItem(LS_PROGRESS_KEY);
   window.localStorage.removeItem(LS_SETTINGS_KEY);
   window.localStorage.removeItem(LS_VOCAB_FALLBACK_KEY);
   window.localStorage.removeItem(LS_DIALOGUE_FALLBACK_KEY);
   window.localStorage.removeItem(LS_ROLEPLAY_FALLBACK_KEY);
+  window.localStorage.removeItem(LS_EXAM_FALLBACK_KEY);
 }

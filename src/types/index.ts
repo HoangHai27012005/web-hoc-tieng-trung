@@ -4,6 +4,7 @@ export type ActiveTab =
   | 'dashboard'
   | 'roleplay'
   | 'dialogues'
+  | 'rules'
   | 'flashcards'
   | 'writing'
   | 'quiz'
@@ -73,7 +74,7 @@ export interface RoleplayChoice {
   hanzi: string;
   pinyin: string;
   translation: string;
-  quality: 'best' | 'acceptable' | 'awkward';
+  quality: 'best' | 'acceptable' | 'awkward' | 'trap';
   feedback: string;
 }
 
@@ -196,12 +197,40 @@ export interface ExtractedVocabCandidate {
   selected: boolean;
 }
 
+export type ExamSectionType = 'listening' | 'reading' | 'grammar' | 'cloze';
+
+export interface MockExamQuestion {
+  id: string;
+  section: ExamSectionType;
+  prompt: string;
+  passageHanzi?: string;
+  passagePinyin?: string;
+  audioText?: string;
+  audioPath?: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+}
+
+export interface MockExam {
+  id: string;
+  title: string;
+  description: string;
+  difficulty: HskLevel;
+  durationMinutes: number;
+  passPercent: number;
+  questions: MockExamQuestion[];
+  isCustom?: boolean;
+  createdAt: string;
+}
+
 export interface ExportBundle {
   version: number;
   exportedAt: string;
   vocabularies: VocabWord[];
   dialogues: DialogueScenario[];
   roleplays?: RoleplayScenario[];
+  exams?: MockExam[];
   progress: UserProgress;
   settings: Omit<AppSettings, 'geminiApiKey' | 'supabaseUrl' | 'supabaseAnonKey'>;
 }

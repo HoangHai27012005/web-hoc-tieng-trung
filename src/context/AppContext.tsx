@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createSeedDialogues } from '../data/seedDialogues';
+import { createSeedExams } from '../data/examBankTemplates';
 import { createSeedRoleplays } from '../data/seedRoleplays';
 import { createSeedVocabulary } from '../data/seedVocabulary';
 import {
@@ -36,15 +37,18 @@ import {
   deduplicateVocabularies,
   DEFAULT_SETTINGS,
   loadAllDialogues,
+  loadAllExams,
   loadAllRoleplays,
   loadAllVocabularies,
   loadProgress,
   loadSettings,
   normalizeProgress,
   removeDialogue,
+  removeExam,
   removeRoleplay,
   removeVocabulary,
   saveAllDialogues,
+  saveAllExams,
   saveAllRoleplays,
   saveAllVocabularies,
   saveProgress,
@@ -58,6 +62,7 @@ import type {
   CheckInResult,
   DialogueScenario,
   ExportBundle,
+  MockExam,
   QuizMode,
   RoleplayScenario,
   SrsRating,
@@ -75,6 +80,8 @@ export type NewVocabInput = Omit<VocabWord, 'id' | 'srs' | 'createdAt'> & {
 };
 
 export type NewRoleplayInput = Omit<RoleplayScenario, 'id' | 'createdAt'>;
+
+export type NewExamInput = Omit<MockExam, 'id' | 'createdAt'>;
 
 export interface BatchVocabResult {
   added: VocabWord[];
@@ -98,6 +105,7 @@ export interface AppContextValue {
   vocabularies: VocabWord[];
   dialogues: DialogueScenario[];
   roleplays: RoleplayScenario[];
+  exams: MockExam[];
   todayRoleplay: RoleplayScenario | null;
   progress: UserProgress;
   settings: AppSettings;
@@ -130,6 +138,8 @@ export interface AppContextValue {
   addRoleplaysBatch: (inputs: NewRoleplayInput[]) => Promise<RoleplayScenario[]>;
   deleteRoleplay: (id: string) => Promise<void>;
   completeRoleplay: (scenarioId: string) => void;
+  addExamsBatch: (inputs: Array<Omit<MockExam, 'id' | 'createdAt'>>) => Promise<MockExam[]>;
+  deleteExam: (id: string) => Promise<void>;
   recordMissedWord: (wordId: string) => void;
   recordQuizResult: (mode: QuizMode, score: number, total: number) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
@@ -171,6 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [vocabularies, setVocabularies] = useState<VocabWord[]>([]);
   const [dialogues, setDialogues] = useState<DialogueScenario[]>([]);
   const [roleplays, setRoleplays] = useState<RoleplayScenario[]>([]);
+  const [exams, setExams] = useState<MockExam[]>([]);
   const [progress, setProgress] = useState<UserProgress>(() => createInitialProgress());
   const [settings, setSettings] = useState<AppSettings>(() => ({ ...DEFAULT_SETTINGS }));
   const [checkInModal, setCheckInModal] = useState<CheckInResult | null>(null);
@@ -237,6 +248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       let loadedVocab = await loadAllVocabularies();
       let loadedDialogues = await loadAllDialogues();
       let loadedRoleplays = await loadAllRoleplays();
+      let loadedExams = await loadAllExams();
 
       if (loadedVocab.length === 0) {
         loadedVocab = createSeedVocabulary();
@@ -271,6 +283,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      if (loadedExams.length === 0) {
+        loadedExams = createSeedExams();
+        await saveAllExams(loadedExams);
+      } else {
+        const cleanedExams = deduplicateById(loadedExams);
+        if (cleanedExams.length !== loadedExams.length) {
+          loadedExams = cleanedExams;
+          await saveAllExams(loadedExams);
+        }
+      }
+
       const loadedSettings = loadSettings();
       const loadedProgress = loadProgress();
       const { updatedProgress, result } = processDailyCheckIn(loadedProgress);
@@ -288,6 +311,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setVocabularies(loadedVocab);
       setDialogues(loadedDialogues);
       setRoleplays(loadedRoleplays);
+      setExams(loadedExams);
       setSettings(loadedSettings);
       setProgress(finalProgress);
 
@@ -549,6 +573,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRoleplays((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const addExamsBatch = useCallback(
+    async (inputs: Array<Omit<MockExam, 'id' | 'createdAt'>>): Promise<MockExam[]> => {
+      if (inputs.length === 0) {
+        return [];
+      }
+      const now = new Date().toISOString();
+      const created: MockExam[] = inputs.map((input, idx) => ({
+        ...input,
+        id: `exam-custom-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        isCustom: true,
+        createdAt: now,
+      }));
+      const merged = deduplicateById([...created, ...exams]);
+      await saveAllExams(merged);
+      setExams(merged);
+      showNotice(`Đã thêm ${created.length} đề thi thử mới`);
+      return created;
+    },
+    [exams, showNotice]
+  );
+
+  const deleteExam = useCallback(async (id: string): Promise<void> => {
+    await removeExam(id);
+    setExams((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const completeRoleplay = useCallback(
     (scenarioId: string) => {
       const today = getTodayDateKey();
@@ -599,11 +649,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const exportAllData = useCallback((): ExportBundle => {
     return {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       vocabularies: deduplicateVocabularies(vocabularies),
       dialogues: deduplicateById(dialogues),
       roleplays: deduplicateById(roleplays),
+      exams: deduplicateById(exams),
       progress,
       settings: {
         geminiModel: settings.geminiModel,
@@ -613,7 +664,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         showPinyinByDefault: settings.showPinyinByDefault,
       },
     };
-  }, [settings, vocabularies, dialogues, roleplays, progress]);
+  }, [settings, vocabularies, dialogues, roleplays, exams, progress]);
 
   const importAllData = useCallback(async (bundle: ExportBundle): Promise<void> => {
     if (!Array.isArray(bundle.vocabularies) || !Array.isArray(bundle.dialogues)) {
@@ -633,6 +684,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const dedupedRoleplays = deduplicateById(bundle.roleplays);
       await saveAllRoleplays(dedupedRoleplays);
       setRoleplays(dedupedRoleplays);
+    }
+
+    if (Array.isArray(bundle.exams) && bundle.exams.length > 0) {
+      const dedupedExams = deduplicateById(bundle.exams);
+      await saveAllExams(dedupedExams);
+      setExams(dedupedExams);
     }
 
     if (bundle.progress) {
@@ -680,6 +737,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const freshVocab = createSeedVocabulary();
     const freshDialogues = createSeedDialogues();
     const freshRoleplays = createSeedRoleplays();
+    const freshExams = createSeedExams();
     const freshProgress = createInitialProgress();
     const { updatedProgress } = processDailyCheckIn(freshProgress);
     updatedProgress.badges = evaluateBadges(updatedProgress, freshVocab.length);
@@ -687,6 +745,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await saveAllVocabularies(freshVocab);
     await saveAllDialogues(freshDialogues);
     await saveAllRoleplays(freshRoleplays);
+    await saveAllExams(freshExams);
     saveProgress(updatedProgress);
     saveSettings({ ...DEFAULT_SETTINGS });
 
@@ -694,6 +753,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setVocabularies(freshVocab);
     setDialogues(freshDialogues);
     setRoleplays(freshRoleplays);
+    setExams(freshExams);
     setProgress(updatedProgress);
     setSettings({ ...DEFAULT_SETTINGS });
     setSelectedScenarioId(freshDialogues[0]?.id ?? null);
@@ -848,7 +908,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         autoSyncTimerRef.current = null;
       }
     };
-  }, [cloudUser, socialClient, isLoading, vocabularies, dialogues, roleplays, progress, pushStateToCloud]);
+  }, [cloudUser, socialClient, isLoading, vocabularies, dialogues, roleplays, exams, progress, pushStateToCloud]);
 
   const openAuthModal = useCallback(() => {
     setCloudError(null);
@@ -954,6 +1014,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         vocabularies,
         dialogues,
         roleplays,
+        exams,
         todayRoleplay,
         progress,
         settings,
@@ -986,6 +1047,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addRoleplaysBatch,
         deleteRoleplay,
         completeRoleplay,
+        addExamsBatch,
+        deleteExam,
         recordMissedWord,
         recordQuizResult,
         updateSettings,

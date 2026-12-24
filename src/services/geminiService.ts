@@ -1,6 +1,8 @@
+import { buildExamAiPrompt, parseExamAiJson } from '../data/examBankTemplates';
 import type {
   ExtractedVocabCandidate,
   HskLevel,
+  MockExam,
   QuizQuestion,
   VocabWord,
 } from '../types';
@@ -356,4 +358,33 @@ export async function generateAiQuizWithGemini(params: {
   }
 
   return questions;
+}
+
+export async function generateMockExamWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  difficulty: HskLevel;
+  topic: string;
+  questionCount: number;
+  durationMinutes: number;
+}): Promise<Omit<MockExam, 'id' | 'createdAt'>> {
+  const prompt = buildExamAiPrompt({
+    difficulty: params.difficulty,
+    topic: params.topic,
+    questionCount: params.questionCount,
+    durationMinutes: params.durationMinutes,
+  });
+
+  const raw = await callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [{ text: prompt }],
+    jsonMode: true,
+  });
+
+  const exams = parseExamAiJson(raw);
+  if (exams.length === 0) {
+    throw new Error('Gemini không tạo được đề thi hợp lệ. Vui lòng thử lại.');
+  }
+  return exams[0];
 }

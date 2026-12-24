@@ -12,15 +12,18 @@ import {
   Settings,
   Brain,
   AlertCircle,
+  Award,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { generateLocalQuiz } from '../../services/quizGeneratorService';
 import { generateAiQuizWithGemini } from '../../services/geminiService';
 import { getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
+import { ExamBankPanel } from './ExamBankPanel';
 import type { HskLevel, QuizMode, QuizQuestion } from '../../types';
 
 type QuizPhase = 'setup' | 'active' | 'results';
+type QuizSubTab = 'quick' | 'exam';
 type QuizLevelFilter = 'ALL' | HskLevel;
 
 const QUIZ_LEVELS: { value: QuizLevelFilter; label: string }[] = [
@@ -92,6 +95,7 @@ const QUESTION_COUNTS = [5, 10, 15] as const;
 
 export const QuizView: React.FC = () => {
   const { vocabularies, dialogues, progress, settings, recordQuizResult, recordMissedWord, setActiveTab } = useApp();
+  const [quizSubTab, setQuizSubTab] = useState<QuizSubTab>('quick');
   const [phase, setPhase] = useState<QuizPhase>('setup');
   const [selectedLevel, setSelectedLevel] = useState<QuizLevelFilter>('ALL');
   const [onlyWeakWords, setOnlyWeakWords] = useState(false);
@@ -261,9 +265,48 @@ export const QuizView: React.FC = () => {
     setErrorMessage(null);
   };
 
+  const renderModeSwitcher = () => (
+    <div className="flex flex-wrap items-center gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200 shadow-xs max-w-4xl mx-auto">
+      <button
+        type="button"
+        onClick={() => setQuizSubTab('quick')}
+        className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+          quizSubTab === 'quick'
+            ? 'bg-amber-500 text-white border-b-4 border-amber-700 shadow-xs'
+            : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+        }`}
+      >
+        <Brain size={16} />
+        <span>Trắc nghiệm nhanh</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setQuizSubTab('exam')}
+        className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+          quizSubTab === 'exam'
+            ? 'bg-indigo-600 text-white border-b-4 border-indigo-800 shadow-xs'
+            : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+        }`}
+      >
+        <Award size={16} />
+        <span>Đề thi thực chiến HSK</span>
+      </button>
+    </div>
+  );
+
+  if (quizSubTab === 'exam') {
+    return (
+      <div className="space-y-6">
+        {renderModeSwitcher()}
+        <ExamBankPanel />
+      </div>
+    );
+  }
+
   if (phase === 'setup') {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
+        {renderModeSwitcher()}
         <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-2xl p-6 text-white shadow-md border-b-4 border-orange-700">
           <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-2">
             <Brain size={14} />
