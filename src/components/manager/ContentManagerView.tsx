@@ -20,6 +20,7 @@ import {
 import type { DialogueLine, DialogueScenario, HskLevel, VocabWord } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { AudioButton } from '../common/AudioButton';
+import { ScenarioIcon } from '../common/ScenarioIcon';
 import {
   getDefaultWordAudioPath,
   getDefaultDialogueAudioPath,
@@ -887,7 +888,9 @@ export const ContentManagerView: React.FC = () => {
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3">
-                        <span className="text-3xl leading-none">{scenario.icon}</span>
+                        <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0 text-2xl">
+                          <ScenarioIcon icon={scenario.icon} className="w-6 h-6" />
+                        </div>
                         <div>
                           <h3 className="font-extrabold text-slate-900">
                             {scenario.title}

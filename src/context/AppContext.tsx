@@ -2346,6 +2346,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       undefined;
     } finally {
       try {
+        const wasAdmin = isAdminRef.current;
         cloudUserRef.current = null;
         isAdminRef.current = false;
         adminCheckFailedRef.current = false;
@@ -2356,7 +2357,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setMySocialProfile(null);
         setIsAdmin(false);
         setAdminPreviewLearnerMode(false);
-        setActiveTabState((prev) => (prev === 'accounts' ? 'dashboard' : prev));
+        setActiveTabState((prev) =>
+          prev === 'accounts' || (wasAdmin && ADMIN_WORKSPACE_TABS.has(prev))
+            ? 'dashboard'
+            : prev,
+        );
         setCloudSyncStatus('idle');
         setLastCloudSyncAt(null);
         setCloudError(null);
