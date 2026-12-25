@@ -1243,6 +1243,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         geminiModel: currentSettings.geminiModel,
         audioBasePath: currentSettings.audioBasePath,
         speechRate: currentSettings.speechRate,
+        voiceGender: currentSettings.voiceGender,
+        preferredVoiceName: currentSettings.preferredVoiceName,
         autoPlayAudio: currentSettings.autoPlayAudio,
         showPinyinByDefault: currentSettings.showPinyinByDefault,
         examGoal: currentSettings.examGoal ?? null,
@@ -1310,6 +1312,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
             typeof bundle.settings.speechRate === 'number'
               ? bundle.settings.speechRate
               : prev.speechRate,
+          voiceGender:
+            bundle.settings.voiceGender === 'auto' ||
+            bundle.settings.voiceGender === 'female' ||
+            bundle.settings.voiceGender === 'male'
+              ? bundle.settings.voiceGender
+              : prev.voiceGender,
+          preferredVoiceName:
+            typeof bundle.settings.preferredVoiceName === 'string'
+              ? bundle.settings.preferredVoiceName
+              : prev.preferredVoiceName,
           autoPlayAudio:
             typeof bundle.settings.autoPlayAudio === 'boolean'
               ? bundle.settings.autoPlayAudio

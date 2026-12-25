@@ -36,6 +36,12 @@ function sanitizeMarkdownText(raw: string): string {
 
 function detectHskLevelFromText(text: string): HskLevel {
   const upper = text.toUpperCase();
+  if (upper.includes('HSK6') || upper.includes('HSK 6')) {
+    return 'HSK6';
+  }
+  if (upper.includes('HSK5') || upper.includes('HSK 5')) {
+    return 'HSK5';
+  }
   if (upper.includes('HSK4') || upper.includes('HSK 4')) {
     return 'HSK4';
   }
@@ -89,7 +95,7 @@ function extractStructuredVocabLines(raw: string): ExtractedVocabCandidate[] {
             const meaning = hasPinyinAndMeaning
               ? secondExtra
               : firstExtra || dictEntry?.meaning || 'Cần bổ sung nghĩa tiếng Việt';
-            const levelHint = cells.find((c) => /HSK\s*[1-4]/i.test(c));
+            const levelHint = cells.find((c) => /HSK\s*[1-6]/i.test(c));
 
             seen.add(hanzi);
             results.push({

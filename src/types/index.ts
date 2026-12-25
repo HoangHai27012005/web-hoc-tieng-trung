@@ -151,6 +151,8 @@ export interface ExamGoalSetting {
   examDate: string;
 }
 
+export type VoiceGenderPreference = 'auto' | 'female' | 'male';
+
 export interface AppSettings {
   geminiApiKey: string;
   geminiModel: string;
@@ -158,6 +160,8 @@ export interface AppSettings {
   supabaseAnonKey: string;
   audioBasePath: string;
   speechRate: number;
+  voiceGender: VoiceGenderPreference;
+  preferredVoiceName: string;
   autoPlayAudio: boolean;
   showPinyinByDefault: boolean;
   examGoal?: ExamGoalSetting | null;

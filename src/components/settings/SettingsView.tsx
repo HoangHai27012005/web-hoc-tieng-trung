@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Settings,
   Sparkles,
@@ -15,10 +15,20 @@ import {
   FolderTree,
   ShieldCheck,
 } from 'lucide-react';
-import type { ExportBundle } from '../../types';
+import type { ExportBundle, VoiceGenderPreference } from '../../types';
 import { useApp } from '../../context/AppContext';
+import {
+  subscribeChineseVoices,
+  type ChineseVoiceInfo,
+} from '../../services/audioService';
 import { testGeminiConnection } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
+
+const VOICE_MODE_OPTIONS: Array<{ id: VoiceGenderPreference; label: string }> = [
+  { id: 'auto', label: 'Tự động theo nhân vật' },
+  { id: 'female', label: 'Giọng Nữ' },
+  { id: 'male', label: 'Giọng Nam' },
+];
 
 const GEMINI_MODELS = [
   { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Khuyên dùng · Nhanh)' },
@@ -35,8 +45,17 @@ export const SettingsView: React.FC = () => {
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [dataMessage, setDataMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [chineseVoices, setChineseVoices] = useState<ChineseVoiceInfo[]>([]);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return subscribeChineseVoices((voices) => {
+      setChineseVoices(voices);
+    });
+  }, []);
+
+  const naturalVoiceCount = chineseVoices.filter((voice) => voice.isNatural).length;
 
   const handleTestConnection = async () => {
     if (!settings.geminiApiKey.trim()) {
@@ -273,6 +292,90 @@ export const SettingsView: React.FC = () => {
                 className="flex-1 accent-sky-500 cursor-pointer"
               />
               <AudioButton text="你好，欢迎来到汉语冒险！" size="sm" label="Thử" />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-slate-50 border-2 border-slate-200 p-4 space-y-4">
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold text-slate-600">
+              Chế độ giọng đọc (Ưu tiên giọng mới tự nhiên)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {VOICE_MODE_OPTIONS.map((option) => {
+                const isSelected = settings.voiceGender === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => updateSettings({ voiceGender: option.id })}
+                    className={`btn-gamified px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-sky-500 text-white border-sky-600 border-b-4 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-sky-50 hover:border-sky-300'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-extrabold text-slate-600">
+              Chọn giọng cụ thể (Tùy chọn)
+            </label>
+            <select
+              value={settings.preferredVoiceName}
+              onChange={(e) => updateSettings({ preferredVoiceName: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-sky-500 focus:outline-none text-sm font-bold bg-white"
+            >
+              <option value="">Tự động chọn giọng mới tự nhiên nhất (Khuyên dùng)</option>
+              {chineseVoices.map((voice) => (
+                <option key={`${voice.name}-${voice.lang}`} value={voice.name}>
+                  {voice.name} ({voice.lang}) [{voice.gender === 'female' ? 'Nữ' : 'Nam'}]
+                  {voice.isNatural ? ' [Tự nhiên]' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              className={`inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl border ${
+                naturalVoiceCount > 0
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {naturalVoiceCount > 0 ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {naturalVoiceCount > 0
+                  ? `Phát hiện ${naturalVoiceCount} giọng tiếng Trung tự nhiên (tổng ${chineseVoices.length} giọng)`
+                  : 'Gợi ý: Mở bằng Microsoft Edge hoặc Google Chrome để có giọng tiếng Trung tự nhiên (Natural/Online) rõ ràng nhất.'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <AudioButton
+                text="你好，很高兴认识你！"
+                size="sm"
+                variant="pill"
+                label="Thử giọng Nữ"
+                forceGender="female"
+              />
+              <AudioButton
+                text="你好，今天天气真不错！"
+                size="sm"
+                variant="pill"
+                label="Thử giọng Nam"
+                forceGender="male"
+              />
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ import type {
   SrsState,
   UserProgress,
   VocabWord,
+  VoiceGenderPreference,
 } from '../types';
 import { createInitialProgress } from './gamificationService';
 
@@ -32,6 +33,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   supabaseAnonKey: '',
   audioBasePath: './audio',
   speechRate: 1,
+  voiceGender: 'auto',
+  preferredVoiceName: '',
   autoPlayAudio: false,
   showPinyinByDefault: true,
   examGoal: null,
@@ -425,6 +428,13 @@ function normalizeExamGoal(raw: unknown): ExamGoalSetting | null {
   return { targetLevel, examDate };
 }
 
+function normalizeVoiceGender(raw: unknown): VoiceGenderPreference {
+  if (raw === 'female' || raw === 'male' || raw === 'auto') {
+    return raw;
+  }
+  return 'auto';
+}
+
 export function loadSettings(): AppSettings {
   try {
     const raw = window.localStorage.getItem(LS_SETTINGS_KEY);
@@ -446,6 +456,11 @@ export function loadSettings(): AppSettings {
         typeof parsed.supabaseAnonKey === 'string' ? parsed.supabaseAnonKey : DEFAULT_SETTINGS.supabaseAnonKey,
       audioBasePath: typeof parsed.audioBasePath === 'string' ? parsed.audioBasePath : DEFAULT_SETTINGS.audioBasePath,
       speechRate: typeof parsed.speechRate === 'number' ? parsed.speechRate : DEFAULT_SETTINGS.speechRate,
+      voiceGender: normalizeVoiceGender(parsed.voiceGender),
+      preferredVoiceName:
+        typeof parsed.preferredVoiceName === 'string'
+          ? parsed.preferredVoiceName
+          : DEFAULT_SETTINGS.preferredVoiceName,
       autoPlayAudio: typeof parsed.autoPlayAudio === 'boolean' ? parsed.autoPlayAudio : DEFAULT_SETTINGS.autoPlayAudio,
       showPinyinByDefault:
         typeof parsed.showPinyinByDefault === 'boolean'

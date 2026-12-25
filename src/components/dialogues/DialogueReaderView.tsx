@@ -214,6 +214,11 @@ export const DialogueReaderView: React.FC = () => {
           audioPath: line.audioPath,
           audioBasePath: settings.audioBasePath,
           speechRate: settings.speechRate,
+          voiceGender: settings.voiceGender,
+          preferredVoiceName: settings.preferredVoiceName,
+          speakerName: line.speaker,
+          speakerRole: line.speakerRole,
+          speakerSide: speakerSides.get(line.speaker) ?? 'left',
         });
       } catch {
         break;
@@ -622,6 +627,9 @@ export const DialogueReaderView: React.FC = () => {
                       audioPath={line.audioPath}
                       size="sm"
                       variant="subtle"
+                      speakerName={line.speaker}
+                      speakerRole={line.speakerRole}
+                      speakerSide={side}
                     />
                   </div>
 

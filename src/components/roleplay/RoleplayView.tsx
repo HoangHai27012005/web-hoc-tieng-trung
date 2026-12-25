@@ -958,6 +958,9 @@ export const RoleplayView: React.FC = () => {
                             variant="pill"
                             label="1.0x"
                             speechRate={1}
+                            speakerName={activeScenario.partnerName}
+                            speakerRole={activeScenario.partnerRole}
+                            speakerSide="left"
                           />
                           <AudioButton
                             text={record.turn.partnerHanzi}
@@ -966,6 +969,9 @@ export const RoleplayView: React.FC = () => {
                             variant="subtle"
                             label="0.75x"
                             speechRate={0.75}
+                            speakerName={activeScenario.partnerName}
+                            speakerRole={activeScenario.partnerRole}
+                            speakerSide="left"
                           />
                         </div>
                       </div>
@@ -993,6 +999,9 @@ export const RoleplayView: React.FC = () => {
                           text={record.mode === 'free' ? best.hanzi : record.userHanzi}
                           size="sm"
                           variant="pill"
+                          speakerName={activeScenario.userRole}
+                          speakerRole={activeScenario.userRole}
+                          speakerSide="right"
                         />
                       </div>
                       <p className="font-hanzi text-lg font-bold text-slate-900">
@@ -1204,6 +1213,9 @@ export const RoleplayView: React.FC = () => {
                           variant="pill"
                           label="1.0x"
                           speechRate={1}
+                          speakerName={activeScenario.partnerName}
+                          speakerRole={activeScenario.partnerRole}
+                          speakerSide="left"
                         />
                         <AudioButton
                           text={record.turn.partnerHanzi}
@@ -1212,6 +1224,9 @@ export const RoleplayView: React.FC = () => {
                           variant="subtle"
                           label="0.75x"
                           speechRate={0.75}
+                          speakerName={activeScenario.partnerName}
+                          speakerRole={activeScenario.partnerRole}
+                          speakerSide="left"
                         />
                       </div>
                     </div>
@@ -1280,6 +1295,9 @@ export const RoleplayView: React.FC = () => {
                         variant="pill"
                         label="1.0x"
                         speechRate={1}
+                        speakerName={activeScenario.partnerName}
+                        speakerRole={activeScenario.partnerRole}
+                        speakerSide="left"
                       />
                       <AudioButton
                         text={currentTurn.partnerHanzi}
@@ -1288,6 +1306,9 @@ export const RoleplayView: React.FC = () => {
                         variant="subtle"
                         label="0.75x"
                         speechRate={0.75}
+                        speakerName={activeScenario.partnerName}
+                        speakerRole={activeScenario.partnerRole}
+                        speakerSide="left"
                       />
                     </div>
                   </div>

@@ -10,6 +10,10 @@ interface AudioButtonProps {
   variant?: 'primary' | 'subtle' | 'pill';
   label?: string;
   speechRate?: number;
+  speakerName?: string;
+  speakerRole?: string;
+  speakerSide?: 'left' | 'right';
+  forceGender?: 'female' | 'male';
   className?: string;
 }
 
@@ -46,6 +50,10 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
   variant = 'subtle',
   label,
   speechRate,
+  speakerName,
+  speakerRole,
+  speakerSide,
+  forceGender,
   className = '',
 }) => {
   const { settings } = useApp();
@@ -72,6 +80,12 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
         audioPath,
         audioBasePath: settings.audioBasePath,
         speechRate: speechRate ?? settings.speechRate,
+        voiceGender: settings.voiceGender,
+        preferredVoiceName: settings.preferredVoiceName,
+        speakerName,
+        speakerRole,
+        speakerSide,
+        forceGender,
       });
       setLastSource(resolveAudioSource(result, Boolean(audioPath)));
     } catch {

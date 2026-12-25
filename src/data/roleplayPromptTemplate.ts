@@ -9,7 +9,7 @@ export interface RoleplayPromptOptions {
   scenarioCount: number;
 }
 
-const VALID_HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
+const VALID_HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
 const VALID_QUALITIES: Array<RoleplayChoice['quality']> = ['best', 'acceptable', 'awkward', 'trap'];
 
 export function buildRoleplayAiPrompt(options: RoleplayPromptOptions): string {
@@ -21,13 +21,13 @@ export function buildRoleplayAiPrompt(options: RoleplayPromptOptions): string {
   const scenarioCount = Math.max(1, Math.min(5, Math.round(options.scenarioCount || 1)));
 
   return [
-    `Hãy đóng vai giáo viên tiếng Trung thực chiến và tạo đúng ${scenarioCount} kịch bản nhập vai giao tiếp (Roleplay) bằng tiếng Trung Giản thể + giải thích tiếng Việt.`,
+    `Hãy đóng vai giáo viên tiếng Trung thực chiến (chuẩn HSK 3.0) và tạo đúng ${scenarioCount} kịch bản nhập vai giao tiếp (Roleplay) bằng tiếng Trung Giản thể + giải thích tiếng Việt.`,
     '',
     'THÔNG TIN KỊCH BẢN:',
     `- Chủ đề: ${topic}`,
     `- Vai của người học (userRole): ${userRole}`,
     `- Vai của đối phương (partnerRole): ${partnerRole}`,
-    `- Trình độ: ${difficulty}`,
+    `- Trình độ: ${difficulty} (chuẩn HSK 3.0)`,
     `- Số lượt hội thoại mỗi kịch bản (turns): đúng ${turnsCount} lượt`,
     '',
     'YÊU CẦU NỘI DUNG:',

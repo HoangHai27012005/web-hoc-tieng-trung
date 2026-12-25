@@ -14,6 +14,17 @@ import type {
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash']);
 
+const HSK30_CLASSIFICATION_RULE = [
+  'Phân loại hskLevel bắt buộc theo chuẩn HSK 3.0 mới (2021, 9 bậc), KHÔNG dùng chuẩn HSK 2.0 cũ:',
+  '- "HSK1": 500 từ sơ cấp 1 (gồm cả các từ trước đây ở HSK 2/3 cũ như 帮, 半, 包, 病, 菜, 唱, 穿, 错, 懂, 饿, 房, 刚, 贵, 孩, 累, 慢, 忙, 跑, 票, 忘, 问, 找, 准...).',
+  '- "HSK2": bậc 2 HSK 3.0 (tích lũy khoảng 1.272 từ).',
+  '- "HSK3": bậc 3 HSK 3.0 (tích lũy khoảng 2.245 từ).',
+  '- "HSK4": bậc 4 HSK 3.0 (tích lũy khoảng 3.245 từ).',
+  '- "HSK5": bậc 5 HSK 3.0 (tích lũy khoảng 4.316 từ).',
+  '- "HSK6": bậc 6 HSK 3.0 (tích lũy khoảng 5.456 từ).',
+  '- "Custom": từ bậc 7–9 hoặc từ khẩu ngữ/chuyên ngành ngoài danh mục HSK 1–6.',
+].join('\n');
+
 function resolveActiveModel(model?: string): string {
   const trimmed = (model ?? '').trim();
   if (!trimmed || DEPRECATED_MODELS.has(trimmed)) {
@@ -148,7 +159,7 @@ export async function explainWordInContextWithGemini(params: {
   scenarioTitle: string;
 }): Promise<string> {
   const prompt = [
-    'Bạn là giáo viên dạy tiếng Trung giao tiếp cho người Việt.',
+    'Bạn là giáo viên dạy tiếng Trung giao tiếp chuẩn HSK 3.0 cho người Việt.',
     `Bối cảnh hội thoại: ${params.scenarioTitle}`,
     `Câu gốc: ${params.sentence}`,
     `Từ cần giải thích: ${params.hanzi} (${params.pinyin}) - nghĩa: ${params.meaning}`,
@@ -213,9 +224,10 @@ export async function extractVocabFromTextWithGemini(params: {
   text: string;
 }): Promise<ExtractedVocabCandidate[]> {
   const prompt = [
-    'Trích xuất tối đa 20 từ vựng tiếng Trung hữu ích nhất từ văn bản sau.',
+    'Trích xuất tối đa 20 từ vựng tiếng Trung Giản thể hữu ích nhất từ văn bản sau (theo chuẩn HSK 3.0).',
+    HSK30_CLASSIFICATION_RULE,
     'Trả về JSON array với mỗi phần tử có đúng các trường:',
-    'hanzi (string), pinyin (string có dấu thanh), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"HSK5"|"HSK6"|"Custom"), category (string).',
+    'hanzi (string chữ Hán Giản thể), pinyin (string có dấu thanh điệu chuẩn), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung Giản thể tự nhiên), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"HSK5"|"HSK6"|"Custom"), category (string).',
     'Văn bản:',
     params.text.slice(0, 6000),
   ].join('\n');
@@ -241,9 +253,10 @@ export async function extractVocabFromImageWithGemini(params: {
   mimeType: string;
 }): Promise<{ rawText: string; candidates: ExtractedVocabCandidate[] }> {
   const prompt = [
-    'Đọc toàn bộ văn bản tiếng Trung trong ảnh và trích xuất tối đa 20 từ vựng hữu ích.',
+    'Đọc toàn bộ văn bản tiếng Trung trong ảnh và trích xuất tối đa 20 từ vựng hữu ích theo chuẩn HSK 3.0.',
+    HSK30_CLASSIFICATION_RULE,
     'Trả về JSON object với định dạng:',
-    '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "", "pinyin": "", "meaning": "nghĩa tiếng Việt", "exampleSentence": "", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|HSK5|HSK6|Custom", "category": "Imported"}]}',
+    '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "chữ Hán Giản thể", "pinyin": "pinyin có dấu thanh", "meaning": "nghĩa tiếng Việt", "exampleSentence": "câu ví dụ tự nhiên", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|HSK5|HSK6|Custom", "category": "Imported"}]}',
   ].join('\n');
 
   const raw = await callGemini({
@@ -297,7 +310,7 @@ export async function generateAiQuizWithGemini(params: {
   }));
 
   const prompt = [
-    `Tạo đúng ${params.count} câu hỏi trắc nghiệm tiếng Trung thực tế bằng tiếng Việt dựa trên danh sách từ vựng sau.`,
+    `Tạo đúng ${params.count} câu hỏi trắc nghiệm tiếng Trung thực tế chuẩn HSK 3.0 (từ vựng, ngữ pháp và cách dùng giao tiếp tự nhiên) bằng tiếng Việt dựa trên danh sách từ vựng sau.`,
     'Mỗi câu có 4 lựa chọn khác nhau và 1 đáp án đúng nằm trong danh sách options.',
     'Trả về JSON array, mỗi phần tử gồm:',
     'type ("meaning-from-hanzi" | "hanzi-from-meaning" | "pinyin-from-hanzi" | "context-cloze"), prompt (câu hỏi tiếng Việt), promptHanzi (chữ Hán liên quan nếu có), promptPinyin (pinyin nếu phù hợp), options (mảng đúng 4 chuỗi), correctAnswer (phải khớp chính xác 1 phần tử trong options), explanation (giải thích ngắn tiếng Việt).',
