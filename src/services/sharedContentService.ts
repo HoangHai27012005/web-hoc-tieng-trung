@@ -58,16 +58,84 @@ function isValidExamPayload(payload: Record<string, unknown>): boolean {
 export async function fetchSharedContent(
   client: SupabaseClient
 ): Promise<SharedContentBundle> {
-  const { data, error } = await client
-    .from('shared_content')
-    .select('id, content_type, payload, updated_at')
-    .order('updated_at', { ascending: false });
+  const PAGE_SIZE = 500;
+  const MAX_PAGES = 50;
+  const rowMap = new Map<string, SharedContentRow>();
+  let lastId: string | null = null;
+  let expectedCount: number | null = null;
+  let reachedEnd = false;
 
-  if (error) {
-    throw new Error(error.message);
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const query =
+      page === 0
+        ? client
+            .from('shared_content')
+            .select('id, content_type, payload, updated_at', { count: 'exact' })
+            .order('id', { ascending: true })
+            .limit(PAGE_SIZE)
+        : client
+            .from('shared_content')
+            .select('id, content_type, payload, updated_at')
+            .order('id', { ascending: true })
+            .gt('id', lastId!)
+            .limit(PAGE_SIZE);
+
+    const { data, error, count } = await query;
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (page === 0 && typeof count === 'number') {
+      expectedCount = count;
+    }
+
+    const batch = (data ?? []) as SharedContentRow[];
+    if (batch.length === 0) {
+      reachedEnd = true;
+      break;
+    }
+
+    for (const row of batch) {
+      if (row && row.id) {
+        rowMap.set(row.id, row);
+      }
+    }
+
+    const nextLastId = batch[batch.length - 1]?.id ?? null;
+    if (!nextLastId || nextLastId === lastId) {
+      reachedEnd = true;
+      break;
+    }
+    lastId = nextLastId;
+
+    if (expectedCount !== null && rowMap.size >= expectedCount) {
+      reachedEnd = true;
+      break;
+    }
+
+    if (batch.length < PAGE_SIZE && expectedCount === null) {
+      reachedEnd = true;
+      break;
+    }
   }
 
-  const rows = (data ?? []) as SharedContentRow[];
+  if (!reachedEnd) {
+    throw new Error('Dữ liệu kho nội dung quá lớn hoặc tải chưa hoàn tất.');
+  }
+
+  const isComplete =
+    reachedEnd &&
+    (expectedCount !== null
+      ? rowMap.size >= expectedCount
+      : !(rowMap.size > 0 && rowMap.size % 1000 === 0));
+
+  const rows = Array.from(rowMap.values()).sort((a, b) => {
+    if (a.updated_at !== b.updated_at) {
+      return a.updated_at < b.updated_at ? 1 : -1;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+
   const vocabularies: VocabWord[] = [];
   const dialogues: DialogueScenario[] = [];
   const roleplays: RoleplayScenario[] = [];
@@ -124,6 +192,7 @@ export async function fetchSharedContent(
     exams,
     publishedIds,
     latestUpdatedAt,
+    isComplete,
   };
 }
 
@@ -225,14 +294,15 @@ export async function unpublishSharedContentItem(
 export function mergeSharedVocabularies(
   local: VocabWord[],
   remote: VocabWord[],
-  seedVocabById: Map<string, VocabWord>
+  seedVocabById: Map<string, VocabWord>,
+  allowPruneMissing = true
 ): VocabWord[] {
   const remoteIds = new Set(remote.map((item) => item.id));
   const keptLocal: VocabWord[] = [];
 
   for (const item of local) {
     const trackedId = item.adminContentId ?? item.id;
-    if (item.isAdminPublished && !remoteIds.has(trackedId)) {
+    if (allowPruneMissing && item.isAdminPublished && !remoteIds.has(trackedId)) {
       const seedVersion = seedVocabById.get(item.id);
       if (seedVersion) {
         keptLocal.push({
@@ -317,7 +387,12 @@ export function mergeSharedVocabularies(
 
 export function mergeSharedCollection<
   T extends { id: string; isAdminPublished?: boolean },
->(local: T[], remote: T[], seedById: Map<string, T>): T[] {
+>(
+  local: T[],
+  remote: T[],
+  seedById: Map<string, T>,
+  allowPruneMissing = true
+): T[] {
   const remoteById = new Map(remote.map((item) => [item.id, item]));
   const result: T[] = [];
   const seen = new Set<string>();
@@ -333,7 +408,7 @@ export function mergeSharedCollection<
       continue;
     }
 
-    if (item.isAdminPublished) {
+    if (allowPruneMissing && item.isAdminPublished) {
       const seedVersion = seedById.get(item.id);
       if (seedVersion) {
         result.push(seedVersion);

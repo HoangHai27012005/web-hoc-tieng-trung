@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Volume2, Square, Loader2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Volume2, Square } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 
@@ -58,23 +58,31 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
 }) => {
   const { settings } = useApp();
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [lastSource, setLastSource] = useState<'mp3' | 'tts' | null>(null);
+  const playRunIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleTogglePlay = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
 
-    if (isPlaying || isLoading) {
+    if (isPlaying) {
+      playRunIdRef.current += 1;
       stopChineseAudio();
       setIsPlaying(false);
-      setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
+    const runId = playRunIdRef.current + 1;
+    playRunIdRef.current = runId;
+    setIsPlaying(true);
     try {
-      setIsPlaying(true);
-      setIsLoading(false);
       const result: unknown = await playChineseAudio({
         text,
         audioPath,
@@ -87,12 +95,17 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
         speakerSide,
         forceGender,
       });
-      setLastSource(resolveAudioSource(result, Boolean(audioPath)));
+      if (mountedRef.current && playRunIdRef.current === runId) {
+        setLastSource(resolveAudioSource(result, Boolean(audioPath)));
+      }
     } catch {
-      setLastSource('tts');
+      if (mountedRef.current && playRunIdRef.current === runId) {
+        setLastSource('tts');
+      }
     } finally {
-      setIsPlaying(false);
-      setIsLoading(false);
+      if (mountedRef.current && playRunIdRef.current === runId) {
+        setIsPlaying(false);
+      }
     }
   };
 
@@ -119,11 +132,11 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
 
   const sourceHint = lastSource
     ? lastSource === 'mp3'
-      ? 'Nguồn phát: Tệp .mp3'
-      : 'Nguồn phát: Giọng đọc zh-CN TTS'
+      ? 'Nguồn phát: Tệp âm thanh'
+      : 'Nguồn phát: Giọng đọc trình duyệt'
     : audioPath
-      ? 'Phát âm thanh (.mp3 / zh-CN TTS)'
-      : 'Phát âm thanh (zh-CN TTS)';
+      ? 'Phát âm thanh (tệp âm thanh / giọng đọc trình duyệt)'
+      : 'Phát âm thanh (giọng đọc trình duyệt)';
 
   const shapeClass = variant === 'pill' || label ? 'rounded-full' : 'rounded-xl';
 
@@ -138,9 +151,7 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
           isPlaying ? 'ring-2 ring-sky-400 ring-offset-1 animate-pulse' : ''
         }`}
       >
-        {isLoading ? (
-          <Loader2 size={iconSize} className="animate-spin" />
-        ) : isPlaying ? (
+        {isPlaying ? (
           <Square size={iconSize - 2} className="fill-current" />
         ) : (
           <Volume2 size={iconSize} />

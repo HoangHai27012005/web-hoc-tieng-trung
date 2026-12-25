@@ -130,7 +130,8 @@ export const DialogueReaderView: React.FC = () => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [justCompleted, setJustCompleted] = useState(false);
-  const playbackCancelledRef = useRef(false);
+  const playbackRunIdRef = useRef(0);
+  const aiRequestIdRef = useRef(0);
 
   const vocabById = useMemo(() => {
     const map = new Map<string, VocabWord>();
@@ -157,7 +158,8 @@ export const DialogueReaderView: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      playbackCancelledRef.current = true;
+      playbackRunIdRef.current += 1;
+      aiRequestIdRef.current += 1;
       stopChineseAudio();
     };
   }, []);
@@ -167,11 +169,23 @@ export const DialogueReaderView: React.FC = () => {
     setAiExplanation(null);
     setAiError(null);
     setJustCompleted(false);
-    playbackCancelledRef.current = true;
+    playbackRunIdRef.current += 1;
+    aiRequestIdRef.current += 1;
     stopChineseAudio();
     setIsPlayingAll(false);
     setPlayingLineId(null);
   }, [selectedScenarioId]);
+
+  const segmentedLinesMap = useMemo(() => {
+    const map = new Map<string, TextSegment[]>();
+    if (!scenario) {
+      return map;
+    }
+    for (const line of scenario.lines) {
+      map.set(line.id, segmentLineWithVocab(line, vocabularies, vocabById));
+    }
+    return map;
+  }, [scenario, vocabularies, vocabById]);
 
   if (!scenario) {
     return (
@@ -193,18 +207,19 @@ export const DialogueReaderView: React.FC = () => {
 
   const handleTogglePlayAll = async () => {
     if (isPlayingAll) {
-      playbackCancelledRef.current = true;
+      playbackRunIdRef.current += 1;
       stopChineseAudio();
       setIsPlayingAll(false);
       setPlayingLineId(null);
       return;
     }
 
-    playbackCancelledRef.current = false;
+    const runId = playbackRunIdRef.current + 1;
+    playbackRunIdRef.current = runId;
     setIsPlayingAll(true);
 
     for (const line of scenario.lines) {
-      if (playbackCancelledRef.current) {
+      if (playbackRunIdRef.current !== runId) {
         break;
       }
       setPlayingLineId(line.id);
@@ -223,18 +238,22 @@ export const DialogueReaderView: React.FC = () => {
       } catch {
         break;
       }
-      if (!playbackCancelledRef.current) {
+      if (playbackRunIdRef.current === runId) {
         await new Promise((resolve) => window.setTimeout(resolve, 350));
       }
     }
 
-    setIsPlayingAll(false);
-    setPlayingLineId(null);
+    if (playbackRunIdRef.current === runId) {
+      setIsPlayingAll(false);
+      setPlayingLineId(null);
+    }
   };
 
   const handleSelectWord = (word: VocabWord, line: DialogueLine) => {
+    aiRequestIdRef.current += 1;
     setInspection({ word, line });
     setAiExplanation(null);
+    setAiLoading(false);
     setAiError(null);
   };
 
@@ -242,6 +261,8 @@ export const DialogueReaderView: React.FC = () => {
     if (!inspection || !settings.geminiApiKey.trim()) {
       return;
     }
+    const requestId = aiRequestIdRef.current + 1;
+    aiRequestIdRef.current = requestId;
     setAiLoading(true);
     setAiError(null);
     try {
@@ -254,13 +275,19 @@ export const DialogueReaderView: React.FC = () => {
         sentence: inspection.line.hanzi,
         scenarioTitle: scenario.title,
       });
-      setAiExplanation(response);
+      if (aiRequestIdRef.current === requestId) {
+        setAiExplanation(response);
+      }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Không thể kết nối Gemini AI. Vui lòng thử lại.';
-      setAiError(message);
+      if (aiRequestIdRef.current === requestId) {
+        const message =
+          error instanceof Error ? error.message : 'Không thể kết nối Gemini AI. Vui lòng thử lại.';
+        setAiError(message);
+      }
     } finally {
-      setAiLoading(false);
+      if (aiRequestIdRef.current === requestId) {
+        setAiLoading(false);
+      }
     }
   };
 
@@ -580,7 +607,7 @@ export const DialogueReaderView: React.FC = () => {
             const side = speakerSides.get(line.speaker) ?? 'left';
             const isRight = side === 'right';
             const isCurrentlyPlaying = playingLineId === line.id;
-            const segments = segmentLineWithVocab(line, vocabularies, vocabById);
+            const segments = segmentedLinesMap.get(line.id) ?? [];
             const visuals = resolveScenarioVisuals({
               id: scenario.id,
               title: scenario.title,

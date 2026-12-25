@@ -19,10 +19,39 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 function buildOptions(correct: string, pool: string[], count = 4): string[] {
-  const uniqueDistractors = Array.from(
-    new Set(pool.filter((item) => item && item !== correct))
-  );
-  const picked = shuffleArray(uniqueDistractors).slice(0, count - 1);
+  const needed = Math.max(0, count - 1);
+  if (pool.length <= 24) {
+    const uniqueDistractors = Array.from(
+      new Set(pool.filter((item) => item && item !== correct))
+    );
+    const picked = shuffleArray(uniqueDistractors).slice(0, needed);
+    return shuffleArray([correct, ...picked]);
+  }
+
+  const picked: string[] = [];
+  const pickedSet = new Set<string>();
+  const maxAttempts = Math.min(pool.length * 2, 120);
+
+  for (let attempt = 0; attempt < maxAttempts && picked.length < needed; attempt += 1) {
+    const candidate = pool[Math.floor(Math.random() * pool.length)];
+    if (candidate && candidate !== correct && !pickedSet.has(candidate)) {
+      pickedSet.add(candidate);
+      picked.push(candidate);
+    }
+  }
+
+  if (picked.length < needed) {
+    for (const candidate of pool) {
+      if (candidate && candidate !== correct && !pickedSet.has(candidate)) {
+        pickedSet.add(candidate);
+        picked.push(candidate);
+        if (picked.length >= needed) {
+          break;
+        }
+      }
+    }
+  }
+
   return shuffleArray([correct, ...picked]);
 }
 

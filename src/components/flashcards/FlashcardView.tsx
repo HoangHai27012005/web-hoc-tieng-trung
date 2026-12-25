@@ -68,20 +68,28 @@ export const FlashcardView: React.FC = () => {
     [vocabularies, progress.missedWordIds],
   );
 
+  const dueWords = useMemo(() => getDueWords(vocabularies), [vocabularies]);
+
   const categories = useMemo(() => {
     const unique = new Set<string>();
     for (const word of vocabularies) {
-      if (word.category) {
+      if (word.category && (levelFilter === 'ALL' || word.hskLevel === levelFilter)) {
         unique.add(word.category);
       }
     }
     return Array.from(unique).sort();
-  }, [vocabularies]);
+  }, [vocabularies, levelFilter]);
+
+  useEffect(() => {
+    if (categoryFilter !== 'ALL' && !categories.includes(categoryFilter)) {
+      setCategoryFilter('ALL');
+    }
+  }, [categories, categoryFilter]);
 
   const levelCounts = useMemo(() => {
     const base =
       queueMode === 'due'
-        ? getDueWords(vocabularies)
+        ? dueWords
         : queueMode === 'weak'
           ? weakWords
           : vocabularies;
@@ -99,12 +107,12 @@ export const FlashcardView: React.FC = () => {
       counts[word.hskLevel] = (counts[word.hskLevel] ?? 0) + 1;
     }
     return counts;
-  }, [vocabularies, queueMode, weakWords]);
+  }, [vocabularies, dueWords, queueMode, weakWords]);
 
   const filteredPool = useMemo(() => {
     const base =
       queueMode === 'due'
-        ? getDueWords(vocabularies)
+        ? dueWords
         : queueMode === 'weak'
           ? weakWords
           : vocabularies;
@@ -114,7 +122,7 @@ export const FlashcardView: React.FC = () => {
       return matchesLevel && matchesCategory;
     });
     return queueMode === 'weak' ? filtered.slice(0, 10) : filtered;
-  }, [vocabularies, queueMode, weakWords, levelFilter, categoryFilter]);
+  }, [vocabularies, dueWords, queueMode, weakWords, levelFilter, categoryFilter]);
 
   useEffect(() => {
     setSessionQueue(filteredPool);

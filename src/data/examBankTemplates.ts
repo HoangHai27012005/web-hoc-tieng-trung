@@ -63,7 +63,7 @@ export const HSK_WRITTEN_BLUEPRINTS: Record<HskWrittenLevel, HskWrittenBlueprint
     reading: 35,
     writing: 2,
     total: 72,
-    durationLabel: '~110 phút',
+    durationLabel: '~105 phút',
     summary: 'Trung cao cấp: Đọc hiểu sâu & Viết 2 đoạn văn ngắn',
   },
   HSK6: {
@@ -1276,7 +1276,12 @@ function normalizeQuestion(
         `Đề thi ${examIndex + 1}, câu hỏi ${questionIndex + 1} có "correctAnswer" không khớp với bất kỳ phần tử nào trong "options".`
       );
     }
-    options = uniqueOptions.slice(0, 4);
+    if (uniqueOptions.length > 4) {
+      const distractors = uniqueOptions.filter((opt) => opt !== correctAnswer).slice(0, 3);
+      options = uniqueOptions.filter((opt) => opt === correctAnswer || distractors.includes(opt)).slice(0, 4);
+    } else {
+      options = uniqueOptions;
+    }
   }
 
   const passageHanzi = asNonEmptyString(obj.passageHanzi) || undefined;

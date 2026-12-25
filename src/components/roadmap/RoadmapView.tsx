@@ -186,6 +186,7 @@ export const RoadmapView: React.FC = () => {
           partOfSpeech: w.partOfSpeech,
           hskLevel: w.hskLevel,
           category: w.category,
+          audioPath: w.audioPath,
           exampleSentence: w.exampleSentence,
           examplePinyin: w.examplePinyin,
           exampleMeaning: w.exampleMeaning,
@@ -797,9 +798,9 @@ export const RoadmapView: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={loadingWordsDayId === activeDay.id}
+                      disabled={loadingWordsDayId === activeDay.id || activeDayAllInSrs}
                       onClick={() => void handleAddDayWordsToSrs(activeDay)}
-                      className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-extrabold border-b-2 border-amber-700 cursor-pointer disabled:opacity-60"
+                      className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-extrabold border-b-2 border-amber-700 cursor-pointer disabled:opacity-60 disabled:cursor-default"
                     >
                       {loadingWordsDayId === activeDay.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -520,7 +520,7 @@ export const SettingsView: React.FC = () => {
               }`}
             >
               <span
-                className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                className={`toggle-knob block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
                   settings.autoPlayAudio ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
@@ -544,7 +544,7 @@ export const SettingsView: React.FC = () => {
               }`}
             >
               <span
-                className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                className={`toggle-knob block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
                   settings.showPinyinByDefault ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />

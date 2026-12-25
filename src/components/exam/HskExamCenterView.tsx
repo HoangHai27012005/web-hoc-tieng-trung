@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildExamAiPrompt, parseExamAiJson } from '../../data/examBankTemplates';
+import { stopChineseAudio } from '../../services/audioService';
 import { generateMockExamWithGemini } from '../../services/geminiService';
 import {
   isSpeechRecognitionSupported,
@@ -108,7 +109,7 @@ const WRITTEN_BLUEPRINTS: WrittenBlueprintRow[] = [
     reading: '35 câu',
     writing: '2 câu',
     totalQuestions: '72 câu',
-    duration: '~110 phút',
+    duration: '~105 phút',
   },
   {
     level: 'HSK6',
@@ -246,21 +247,118 @@ function extractHanziChars(text: string): string[] {
   return matches ?? [];
 }
 
+interface WritingEvalResult {
+  passed: boolean;
+  matchPercent: number;
+  hanziCount: number;
+  minRequired: number | null;
+  copiedPrompt: boolean;
+  isLongEssay: boolean;
+}
+
+function parseMinHanziRequirement(promptText: string): number | null {
+  const viMatch = promptText.match(/tối\s*thiểu\s*(\d+)\s*(?:chữ|từ)/i);
+  if (viMatch) {
+    return Number(viMatch[1]);
+  }
+  const zhMatch = promptText.match(/(\d+)\s*字(?:\s*以上|左右)?/);
+  if (zhMatch) {
+    return Number(zhMatch[1]);
+  }
+  return null;
+}
+
+function countOriginalCharsAgainstPassage(userText: string, passageText: string): number {
+  const cleanUser = userText.replace(/\s+/g, '');
+  const cleanPassage = passageText.replace(/\s+/g, '');
+  if (!cleanUser || !cleanPassage || cleanPassage.length < 12) {
+    return extractHanziChars(userText).length;
+  }
+  const copiedIndices = new Set<number>();
+  const windowSize = 12;
+  for (let i = 0; i <= cleanUser.length - windowSize; i += 1) {
+    const slice = cleanUser.slice(i, i + windowSize);
+    if (cleanPassage.includes(slice)) {
+      for (let j = i; j < i + windowSize; j += 1) {
+        copiedIndices.add(j);
+      }
+    }
+  }
+  let originalHanzi = 0;
+  for (let i = 0; i < cleanUser.length; i += 1) {
+    if (!copiedIndices.has(i) && /[\u4e00-\u9fff]/.test(cleanUser[i])) {
+      originalHanzi += 1;
+    }
+  }
+  return originalHanzi;
+}
+
 function evaluateTextWriting(
   userText: string,
-  sampleText: string
-): { passed: boolean; matchPercent: number; charCount: number } {
+  sampleText: string,
+  question?: MockExamQuestion
+): WritingEvalResult {
   const cleanedUser = userText.trim();
   const userChars = extractHanziChars(cleanedUser);
-  const charCount = cleanedUser.length;
+  const hanziCount = userChars.length;
+  const sampleChars = extractHanziChars(sampleText);
+  const parsedMin = question?.prompt ? parseMinHanziRequirement(question.prompt) : null;
+  const isLongEssay = parsedMin !== null || sampleChars.length >= 80;
+  const minRequired = isLongEssay
+    ? (parsedMin ?? (sampleChars.length >= 250 ? 200 : 100))
+    : null;
 
-  if (charCount === 0) {
-    return { passed: false, matchPercent: 0, charCount: 0 };
+  if (cleanedUser.length === 0 || hanziCount === 0) {
+    return {
+      passed: false,
+      matchPercent: 0,
+      hanziCount: 0,
+      minRequired,
+      copiedPrompt: false,
+      isLongEssay,
+    };
   }
 
-  const sampleChars = extractHanziChars(sampleText);
+  const passageHanzi = question?.passageHanzi ?? '';
+  const originalHanzi = passageHanzi
+    ? countOriginalCharsAgainstPassage(cleanedUser, passageHanzi)
+    : hanziCount;
+  const copiedPrompt =
+    Boolean(passageHanzi) && hanziCount >= 12 && originalHanzi < hanziCount * 0.4;
+
+  if (isLongEssay && minRequired !== null) {
+    const nonSpaceLength = Math.max(1, cleanedUser.replace(/\s+/g, '').length);
+    const hanziRatio = hanziCount / nonSpaceLength;
+    const uniqueUserCount = new Set(userChars).size;
+    const minPassChars = Math.round(minRequired * 0.8);
+    const lengthScore = Math.min(100, Math.round((originalHanzi / minRequired) * 100));
+    const minUniqueRequired = Math.min(35, Math.round(minRequired * 0.35));
+    const passed =
+      !copiedPrompt &&
+      originalHanzi >= minPassChars &&
+      hanziRatio >= 0.65 &&
+      uniqueUserCount >= minUniqueRequired;
+
+    return {
+      passed,
+      matchPercent: copiedPrompt ? 0 : lengthScore,
+      hanziCount,
+      minRequired,
+      copiedPrompt,
+      isLongEssay: true,
+    };
+  }
+
   if (sampleChars.length === 0) {
-    return { passed: charCount >= 4, matchPercent: charCount >= 4 ? 100 : 30, charCount };
+    const ok = !copiedPrompt && hanziCount >= 4;
+    return {
+      passed: ok,
+      matchPercent: ok ? 100 : Math.min(90, hanziCount * 20),
+      hanziCount,
+      minRequired: null,
+      copiedPrompt,
+      isLongEssay: false,
+    };
   }
 
   const sampleSet = new Set(sampleChars);
@@ -273,9 +371,18 @@ function evaluateTextWriting(
     }
   }
 
-  const matchPercent = Math.min(100, Math.round((matched / sampleSet.size) * 100));
-  const passed = matchPercent >= 35;
-  return { passed, matchPercent, charCount };
+  const matchPercent = copiedPrompt
+    ? 0
+    : Math.min(100, Math.round((matched / sampleSet.size) * 100));
+  const passed = !copiedPrompt && matchPercent >= 35;
+  return {
+    passed,
+    matchPercent,
+    hanziCount,
+    minRequired: null,
+    copiedPrompt,
+    isLongEssay: false,
+  };
 }
 
 function getExamSectionCounts(exam: MockExam): {
@@ -351,6 +458,7 @@ export const HskExamCenterView: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
+  const navBtnRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const submittedRef = useRef(false);
   const answersRef = useRef<Record<string, string>>({});
   const remainingRef = useRef(0);
@@ -380,8 +488,19 @@ export const HskExamCenterView: React.FC = () => {
         speechSessionRef.current.abort();
         speechSessionRef.current = null;
       }
+      stopChineseAudio();
     };
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'exam') {
+      return;
+    }
+    const targetBtn = navBtnRefs.current[currentQIndex];
+    if (targetBtn) {
+      targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [mode, currentQIndex]);
 
   const writtenExams = useMemo(
     () => exams.filter((e) => (e.track ?? 'written') === 'written'),
@@ -465,7 +584,7 @@ export const HskExamCenterView: React.FC = () => {
         for (const q of exam.questions) {
           const userVal = (finalAnswers[q.id] ?? '').trim();
           if (isTextWritingQuestion(q)) {
-            const evalRes = evaluateTextWriting(userVal, q.sampleAnswer ?? q.correctAnswer);
+            const evalRes = evaluateTextWriting(userVal, q.sampleAnswer ?? q.correctAnswer, q);
             if (evalRes.passed) {
               correctCount += 1;
             }
@@ -476,6 +595,7 @@ export const HskExamCenterView: React.FC = () => {
         recordQuizResult('mixed', correctCount, exam.questions.length);
       }
 
+      stopChineseAudio();
       setMode('result');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
@@ -488,21 +608,57 @@ export const HskExamCenterView: React.FC = () => {
     }
 
     const timer = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          finalizeExam(activeExam, answersRef.current, 0);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [mode, activeExam, finalizeExam]);
+  }, [mode, activeExam]);
+
+  useEffect(() => {
+    if (mode === 'exam' && activeExam && remainingSeconds === 0) {
+      finalizeExam(activeExam, answersRef.current, 0);
+    }
+  }, [mode, activeExam, remainingSeconds, finalizeExam]);
+
+  const navigateToQuestion = useCallback(
+    (nextIndex: number) => {
+      stopRecordingSafely();
+      stopChineseAudio();
+      setCurrentQIndex(nextIndex);
+      setShowListeningTranscript(false);
+      setSpeechError(null);
+    },
+    [stopRecordingSafely]
+  );
+
+  const handleConfirmSubmit = () => {
+    if (!activeExam) {
+      return;
+    }
+    const answeredCount = activeExam.questions.filter(
+      (q) => (answersRef.current[q.id] ?? '').trim().length > 0
+    ).length;
+    const unanswered = activeExam.questions.length - answeredCount;
+    const message =
+      unanswered > 0
+        ? `Bạn vẫn còn ${unanswered} câu chưa trả lời. Bạn có chắc muốn nộp bài ngay?`
+        : 'Bạn có chắc muốn nộp bài và xem kết quả?';
+    if (window.confirm(message)) {
+      finalizeExam(activeExam, answersRef.current, remainingRef.current);
+    }
+  };
 
   const handleExitExam = () => {
+    if (mode === 'exam' && activeExam) {
+      const ok = window.confirm(
+        'Bạn đang làm dở bài thi. Thoát ra sẽ không lưu kết quả lần này. Bạn có chắc muốn thoát?'
+      );
+      if (!ok) {
+        return;
+      }
+    }
     stopRecordingSafely();
+    stopChineseAudio();
     setMode('browse');
     setActiveExam(null);
   };
@@ -605,6 +761,7 @@ export const HskExamCenterView: React.FC = () => {
         apiKey: settings.geminiApiKey.trim(),
         model: settings.geminiModel,
         difficulty: formDifficulty,
+        track: createTrack,
         topic: topicWithTrack,
         questionCount: formQuestionCount,
         durationMinutes: formDuration,
@@ -672,6 +829,7 @@ export const HskExamCenterView: React.FC = () => {
 
     const promptText = buildExamAiPrompt({
       difficulty: formDifficulty,
+      track: createTrack,
       topic: promptTopic,
       questionCount: formQuestionCount,
       durationMinutes: formDuration,
@@ -788,7 +946,7 @@ export const HskExamCenterView: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => finalizeExam(activeExam, answersRef.current, remainingRef.current)}
+            onClick={handleConfirmSubmit}
             className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black border-b-2 border-emerald-700 cursor-pointer"
           >
             <Send size={13} />
@@ -796,8 +954,8 @@ export const HskExamCenterView: React.FC = () => {
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl border-2 border-slate-200 p-3 shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-2 px-1">
+        <div className="bg-white rounded-2xl border-2 border-slate-200 p-3 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
             <span className="text-xs font-black text-slate-700 truncate">{activeExam.title}</span>
             <span
               className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border shrink-0 ${
@@ -807,6 +965,32 @@ export const HskExamCenterView: React.FC = () => {
               {HSK_LABELS[activeExam.difficulty]}
             </span>
           </div>
+          {questions.length >= 20 && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1">
+              {(['listening', 'reading', 'writing', 'speaking'] as ExamSectionType[]).map((sec) => {
+                const firstIdx = questions.findIndex((q) => q.section === sec);
+                if (firstIdx === -1) {
+                  return null;
+                }
+                const count = questions.filter((q) => q.section === sec).length;
+                const isActiveSection = currentQ?.section === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => navigateToQuestion(firstIdx)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer transition-colors ${
+                      isActiveSection
+                        ? 'bg-indigo-600 text-white border-indigo-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {SECTION_META[sec].label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {questions.map((q, idx) => {
               const isCurrent = idx === currentQIndex;
@@ -814,13 +998,11 @@ export const HskExamCenterView: React.FC = () => {
               return (
                 <button
                   key={q.id}
-                  type="button"
-                  onClick={() => {
-                    stopRecordingSafely();
-                    setCurrentQIndex(idx);
-                    setShowListeningTranscript(false);
-                    setSpeechError(null);
+                  ref={(el) => {
+                    navBtnRefs.current[idx] = el;
                   }}
+                  type="button"
+                  onClick={() => navigateToQuestion(idx)}
                   className={`min-w-[40px] h-10 rounded-xl font-black text-xs border-2 transition-all shrink-0 cursor-pointer ${
                     isCurrent
                       ? 'bg-indigo-600 text-white border-indigo-800 shadow-xs'
@@ -859,6 +1041,7 @@ export const HskExamCenterView: React.FC = () => {
               <div className="bg-sky-50/80 border-2 border-sky-200 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <AudioButton
+                    key={`${currentQ.id}-normal`}
                     text={currentQ.audioText ?? currentQ.passageHanzi ?? ''}
                     audioPath={currentQ.audioPath}
                     size="md"
@@ -867,6 +1050,7 @@ export const HskExamCenterView: React.FC = () => {
                     label="Nghe chuẩn (1.0x)"
                   />
                   <AudioButton
+                    key={`${currentQ.id}-slow`}
                     text={currentQ.audioText ?? currentQ.passageHanzi ?? ''}
                     audioPath={currentQ.audioPath}
                     size="md"
@@ -1036,12 +1220,7 @@ export const HskExamCenterView: React.FC = () => {
               <button
                 type="button"
                 disabled={currentQIndex === 0}
-                onClick={() => {
-                  stopRecordingSafely();
-                  setCurrentQIndex((prev) => Math.max(0, prev - 1));
-                  setShowListeningTranscript(false);
-                  setSpeechError(null);
-                }}
+                onClick={() => navigateToQuestion(Math.max(0, currentQIndex - 1))}
                 className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-black text-sm border-2 border-slate-200 cursor-pointer disabled:cursor-default"
               >
                 <ArrowLeft size={16} />
@@ -1051,12 +1230,7 @@ export const HskExamCenterView: React.FC = () => {
               {currentQIndex + 1 < questions.length ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    stopRecordingSafely();
-                    setCurrentQIndex((prev) => Math.min(questions.length - 1, prev + 1));
-                    setShowListeningTranscript(false);
-                    setSpeechError(null);
-                  }}
+                  onClick={() => navigateToQuestion(Math.min(questions.length - 1, currentQIndex + 1))}
                   className="btn-gamified inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm border-b-4 border-indigo-800 cursor-pointer"
                 >
                   <span>Câu tiếp theo</span>
@@ -1065,7 +1239,7 @@ export const HskExamCenterView: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={() => finalizeExam(activeExam, answersRef.current, remainingRef.current)}
+                  onClick={handleConfirmSubmit}
                   className="btn-gamified inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-b-4 border-emerald-700 cursor-pointer"
                 >
                   <Send size={16} />
@@ -1213,7 +1387,7 @@ export const HskExamCenterView: React.FC = () => {
     const evaluations = activeExam.questions.map((q) => {
       const userVal = (answers[q.id] ?? '').trim();
       if (isTextWritingQuestion(q)) {
-        const res = evaluateTextWriting(userVal, q.sampleAnswer ?? q.correctAnswer);
+        const res = evaluateTextWriting(userVal, q.sampleAnswer ?? q.correctAnswer, q);
         if (res.passed) {
           correctCount += 1;
         }
@@ -1221,7 +1395,7 @@ export const HskExamCenterView: React.FC = () => {
           question: q,
           userAnswer: userVal,
           isCorrect: res.passed,
-          writingMatchPercent: res.matchPercent,
+          writingEval: res,
         };
       }
       const isCorrect = userVal === q.correctAnswer;
@@ -1232,9 +1406,19 @@ export const HskExamCenterView: React.FC = () => {
         question: q,
         userAnswer: userVal,
         isCorrect,
-        writingMatchPercent: null as number | null,
+        writingEval: null as WritingEvalResult | null,
       };
     });
+
+    const sectionSummary = new Map<ExamSectionType, { correct: number; total: number }>();
+    for (const ev of evaluations) {
+      const entry = sectionSummary.get(ev.question.section) ?? { correct: 0, total: 0 };
+      entry.total += 1;
+      if (ev.isCorrect) {
+        entry.correct += 1;
+      }
+      sectionSummary.set(ev.question.section, entry);
+    }
 
     const percent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const passed = percent >= activeExam.passPercent;
@@ -1293,6 +1477,22 @@ export const HskExamCenterView: React.FC = () => {
             </div>
           </div>
 
+          {sectionSummary.size > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {Array.from(sectionSummary.entries()).map(([section, stat]) => (
+                <span
+                  key={section}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-extrabold ${SECTION_META[section].style}`}
+                >
+                  <span>{SECTION_META[section].label}:</span>
+                  <span>
+                    {stat.correct}/{stat.total}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             <button
               type="button"
@@ -1345,9 +1545,13 @@ export const HskExamCenterView: React.FC = () => {
                     </span>
                   </div>
 
-                  {item.writingMatchPercent !== null && (
+                  {item.writingEval !== null && (
                     <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                      Độ khớp chữ Hán: {item.writingMatchPercent}%
+                      {item.writingEval.copiedPrompt
+                        ? 'Trùng nội dung đề bài'
+                        : item.writingEval.isLongEssay && item.writingEval.minRequired !== null
+                          ? `${item.writingEval.hanziCount}/${item.writingEval.minRequired} chữ Hán`
+                          : `Độ khớp chữ Hán: ${item.writingEval.matchPercent}%`}
                     </span>
                   )}
                 </div>
@@ -1366,7 +1570,12 @@ export const HskExamCenterView: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <AudioButton text={q.audioText ?? q.passageHanzi} size="sm" variant="subtle" />
+                    <AudioButton
+                      text={q.audioText ?? q.passageHanzi}
+                      audioPath={q.audioPath}
+                      size="sm"
+                      variant="subtle"
+                    />
                   </div>
                 )}
 

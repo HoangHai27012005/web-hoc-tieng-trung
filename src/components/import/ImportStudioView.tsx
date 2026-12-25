@@ -400,7 +400,7 @@ export const ImportStudioView: React.FC = () => {
             }`}
           >
             <span
-              className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+              className={`toggle-knob block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
                 effectiveAiMode ? 'translate-x-5' : 'translate-x-0'
               }`}
             />

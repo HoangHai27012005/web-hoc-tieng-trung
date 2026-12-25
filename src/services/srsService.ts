@@ -68,9 +68,20 @@ export function isWordDue(word: VocabWord, now: Date = new Date()): boolean {
 }
 
 export function getDueWords(words: VocabWord[], now: Date = new Date()): VocabWord[] {
-  return words
-    .filter((word) => isWordDue(word, now))
-    .sort((a, b) => new Date(a.srs.nextReviewAt).getTime() - new Date(b.srs.nextReviewAt).getTime());
+  const nowMs = now.getTime();
+  const dueEntries: Array<{ word: VocabWord; timeMs: number }> = [];
+
+  for (const word of words) {
+    const timeMs = Date.parse(word.srs.nextReviewAt);
+    if (Number.isNaN(timeMs)) {
+      dueEntries.push({ word, timeMs: 0 });
+    } else if (timeMs <= nowMs) {
+      dueEntries.push({ word, timeMs });
+    }
+  }
+
+  dueEntries.sort((a, b) => a.timeMs - b.timeMs);
+  return dueEntries.map((entry) => entry.word);
 }
 
 export function getWeakWords(words: VocabWord[], missedWordIds: string[] = []): VocabWord[] {

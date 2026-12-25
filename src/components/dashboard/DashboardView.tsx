@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Flame,
   Layers,
@@ -166,32 +166,41 @@ export const DashboardView: React.FC = () => {
 
   const daysUntilExam = existingGoal ? getDaysUntilExam(existingGoal.examDate) : null;
 
-  const srsStats = getSrsStats(vocabularies);
-  const weakWords = getWeakWords(vocabularies, progress.missedWordIds);
-  const lastFourteenDays = getLastFourteenDays();
-  const checkInSet = new Set(progress.checkInHistory);
-  const unlockedBadgeSet = new Set(progress.badges);
-  const completedDialogueSet = new Set(progress.completedDialogueIds);
+  const srsStats = useMemo(() => getSrsStats(vocabularies), [vocabularies]);
+  const weakWords = useMemo(
+    () => getWeakWords(vocabularies, progress.missedWordIds),
+    [vocabularies, progress.missedWordIds],
+  );
+  const lastFourteenDays = useMemo(() => getLastFourteenDays(), []);
+  const checkInSet = useMemo(() => new Set(progress.checkInHistory), [progress.checkInHistory]);
+  const unlockedBadgeSet = useMemo(() => new Set(progress.badges), [progress.badges]);
+  const completedDialogueSet = useMemo(
+    () => new Set(progress.completedDialogueIds),
+    [progress.completedDialogueIds],
+  );
   const isTodayRoleplayDone = todayRoleplay
     ? progress.completedRoleplayIds.includes(todayRoleplay.id)
     : false;
 
-  const recommendedScenarios = dialogues.slice(0, 6);
+  const recommendedScenarios = useMemo(() => dialogues.slice(0, 6), [dialogues]);
 
   const activeRoadmapLevel = resolveRoadmapLevel(existingGoal?.targetLevel);
-  const activeRoadmapTrack = buildDynamicRoadmapTrack(
-    activeRoadmapLevel,
-    vocabularies,
-    dialogues,
+  const activeRoadmapTrack = useMemo(
+    () => buildDynamicRoadmapTrack(activeRoadmapLevel, vocabularies, dialogues),
+    [activeRoadmapLevel, vocabularies, dialogues],
   );
-  const nextRoadmapDay = findNextRoadmapDay(
-    activeRoadmapTrack,
-    progress.completedRoadmapDayIds,
+  const nextRoadmapDay = useMemo(
+    () => findNextRoadmapDay(activeRoadmapTrack, progress.completedRoadmapDayIds),
+    [activeRoadmapTrack, progress.completedRoadmapDayIds],
   );
-  const roadmapStats = getTrackCompletionStats(
-    activeRoadmapTrack,
-    progress.completedRoadmapDayIds,
-    progress.completedCheckpointIds,
+  const roadmapStats = useMemo(
+    () =>
+      getTrackCompletionStats(
+        activeRoadmapTrack,
+        progress.completedRoadmapDayIds,
+        progress.completedCheckpointIds,
+      ),
+    [activeRoadmapTrack, progress.completedRoadmapDayIds, progress.completedCheckpointIds],
   );
 
   const handleOpenScenario = (scenarioId: string) => {

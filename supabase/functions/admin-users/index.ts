@@ -201,33 +201,50 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const [profilesRes, adminsRes, backupsRes] = await Promise.all([
-      adminClient
-        .from("profiles")
-        .select(
-          "id, display_name, friend_code, tag_name, streak_days, longest_streak, last_check_in_date, mastered_count, roleplay_count, updated_at",
-        ),
-      adminClient.from("admin_users").select("user_id, created_at"),
-      adminClient.from("user_cloud_backups").select("user_id, updated_at"),
-    ]);
+    const profileRows: ProfileRow[] = [];
+    const adminRows: AdminRow[] = [];
+    const backupRows: BackupRow[] = [];
+    const userIds = authUsers.map((u) => u.id);
+    const idChunkSize = 200;
 
-    if (profilesRes.error || adminsRes.error || backupsRes.error) {
-      return jsonResponse(req, 500, {
-        error: "Không thể tổng hợp dữ liệu hồ sơ người dùng.",
-      });
+    for (let i = 0; i < userIds.length; i += idChunkSize) {
+      const chunk = userIds.slice(i, i + idChunkSize);
+      const [profilesRes, adminsRes, backupsRes] = await Promise.all([
+        adminClient
+          .from("profiles")
+          .select(
+            "id, display_name, friend_code, tag_name, streak_days, longest_streak, last_check_in_date, mastered_count, roleplay_count, updated_at",
+          )
+          .in("id", chunk),
+        adminClient
+          .from("admin_users")
+          .select("user_id, created_at")
+          .in("user_id", chunk),
+        adminClient
+          .from("user_cloud_backups")
+          .select("user_id, updated_at")
+          .in("user_id", chunk),
+      ]);
+
+      if (profilesRes.error || adminsRes.error || backupsRes.error) {
+        return jsonResponse(req, 500, {
+          error: "Không thể tổng hợp dữ liệu hồ sơ người dùng.",
+        });
+      }
+
+      profileRows.push(...((profilesRes.data ?? []) as ProfileRow[]));
+      adminRows.push(...((adminsRes.data ?? []) as AdminRow[]));
+      backupRows.push(...((backupsRes.data ?? []) as BackupRow[]));
     }
 
     const profileMap = new Map<string, ProfileRow>(
-      ((profilesRes.data ?? []) as ProfileRow[]).map((row) => [row.id, row]),
+      profileRows.map((row) => [row.id, row]),
     );
     const adminSet = new Set<string>(
-      ((adminsRes.data ?? []) as AdminRow[]).map((row) => row.user_id),
+      adminRows.map((row) => row.user_id),
     );
     const backupMap = new Map<string, string>(
-      ((backupsRes.data ?? []) as BackupRow[]).map((row) => [
-        row.user_id,
-        row.updated_at,
-      ]),
+      backupRows.map((row) => [row.user_id, row.updated_at]),
     );
 
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;

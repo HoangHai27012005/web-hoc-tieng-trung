@@ -460,9 +460,17 @@ export function buildDynamicRoadmapTrack(
       return a.category.localeCompare(b.category, 'vi');
     });
 
+    const usedDayKeys = new Set<string>();
     const dynamicDays: RoadmapDay[] = groups.map((group, idx) => {
       const dayNumber = idx + 1;
-      const dayKey = group.lessonNum !== null ? `b${group.lessonNum}` : `g${idx + 1}`;
+      const baseDayKey = group.lessonNum !== null ? `b${group.lessonNum}` : `g${idx + 1}`;
+      let dayKey = baseDayKey;
+      let suffix = 2;
+      while (usedDayKeys.has(dayKey)) {
+        dayKey = `${baseDayKey}-${suffix}`;
+        suffix += 1;
+      }
+      usedDayKeys.add(dayKey);
       const matchedDialogue = findMatchingDialogue(
         level,
         group.category,
@@ -476,6 +484,24 @@ export function buildDynamicRoadmapTrack(
           ? sourceGrammarDay.grammarPoints
           : cloneGrammarPointsForDay(sourceGrammarDay.grammarPoints, dayKey)
         : [];
+      const fallbackPractice =
+        level === 'HSK5' && idx % 4 === 2
+          ? {
+              label: 'Luyện viết & chính tả HSK 5',
+              description: `Luyện viết chữ Hán và đặt câu văn viết chuẩn HSK 5 (3.0) cho ${group.category}.`,
+              targetTab: 'writing' as const,
+            }
+          : level === 'HSK5' && idx % 4 === 3
+            ? {
+                label: 'Luyện đề thi HSK 5 (3.0)',
+                description: 'Thực chiến đề thi chuẩn HSK 5 bản 3.0 gồm 72 câu Nghe – Đọc – Viết.',
+                targetTab: 'exam' as const,
+              }
+            : {
+                label: 'Ôn Flashcards SRS bài này',
+                description: `Luyện ghi nhớ ${group.words.length} từ vựng trọng tâm trong ${group.category}.`,
+                targetTab: 'flashcards' as const,
+              };
 
       return {
         id: `rm-dyn-${level.toLowerCase()}-${dayKey}`,
@@ -493,11 +519,7 @@ export function buildDynamicRoadmapTrack(
               conversationMode: 'dialogues',
               dialogueId: matchedDialogue.id,
             }
-          : {
-              label: 'Ôn Flashcards SRS bài này',
-              description: `Luyện ghi nhớ ${group.words.length} từ vựng trọng tâm trong ${group.category}.`,
-              targetTab: 'flashcards',
-            },
+          : fallbackPractice,
       };
     });
 
@@ -555,7 +577,10 @@ export function buildDynamicRoadmapTrack(
 
     return {
       ...baseTrack,
-      subtitle: `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
+      subtitle:
+        level === 'HSK5'
+          ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng HSK 5 (3.0) thành ${groups.length} bài / ${milestones.length} chặng, kết hợp 12 cấu trúc văn viết trọng tâm.`
+          : `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
       hsk30TargetVocab: `${levelVocab.length} từ trong kho`,
       isSyncedFromAdmin: true,
       syncedVocabCount: adminLevelVocab.length,
@@ -577,13 +602,15 @@ export function buildDynamicRoadmapTrack(
   }));
 
   const extraAdminWords = adminLevelVocab.filter((w) => !coveredHanzi.has(w.hanzi.trim()));
-  if (extraAdminWords.length > 0) {
+  if (extraAdminWords.length >= 3) {
     const extraKey = `extra-${level.toLowerCase()}`;
     const extraWordItems = extraAdminWords.map((w) => toRoadmapWordItem(w, level));
     const fallbackGrammar =
       baseDays.length > 0 ? cloneGrammarPointsForDay(baseDays[0].grammarPoints, extraKey) : [];
     const extraOrder = baseTrack.milestones.length + 1;
     const extraMilestoneId = `rm-dyn-${level.toLowerCase()}-extra`;
+    const sameLevelPool = vocabularies.filter((v) => v.hskLevel === level);
+    const distractorPool = sameLevelPool.length >= 6 ? sameLevelPool : [...sameLevelPool, ...vocabularies];
 
     enrichedMilestones.push({
       id: extraMilestoneId,
@@ -612,12 +639,21 @@ export function buildDynamicRoadmapTrack(
         passPercent: 60,
         questions: buildVocabCheckpointQuestions(
           extraWordItems,
-          vocabularies,
+          distractorPool,
           extraMilestoneId,
           4,
         ),
       },
     });
+  } else if (extraAdminWords.length > 0 && enrichedMilestones.length > 0) {
+    const lastMilestone = enrichedMilestones[enrichedMilestones.length - 1];
+    if (lastMilestone.days.length > 0) {
+      const lastDay = lastMilestone.days[lastMilestone.days.length - 1];
+      lastDay.words = [
+        ...lastDay.words,
+        ...extraAdminWords.map((w) => toRoadmapWordItem(w, level)),
+      ];
+    }
   }
 
   return {
@@ -626,7 +662,7 @@ export function buildDynamicRoadmapTrack(
       levelVocab.length > 0
         ? `${baseTrack.hsk30TargetVocab} · Hiện có ${levelVocab.length} từ`
         : baseTrack.hsk30TargetVocab,
-    isSyncedFromAdmin: adminLevelVocab.length > 0,
+    isSyncedFromAdmin: adminLevelVocab.length >= 10,
     syncedVocabCount: adminLevelVocab.length,
     milestones: enrichedMilestones,
   };

@@ -946,7 +946,13 @@ export const DictationPanel: React.FC = () => {
                         height="276"
                         rx="14"
                         fill="none"
-                        stroke="#e2e8f0"
+                        stroke={
+                          settings.theme === 'dark'
+                            ? '#25344d'
+                            : settings.theme === 'reading'
+                              ? '#dccfb8'
+                              : '#e2e8f0'
+                        }
                         strokeWidth="2"
                       />
                       <line
@@ -954,7 +960,13 @@ export const DictationPanel: React.FC = () => {
                         y1="0"
                         x2="280"
                         y2="280"
-                        stroke="#e2e8f0"
+                        stroke={
+                          settings.theme === 'dark'
+                            ? '#25344d'
+                            : settings.theme === 'reading'
+                              ? '#dccfb8'
+                              : '#e2e8f0'
+                        }
                         strokeWidth="1.5"
                         strokeDasharray="6 6"
                       />
@@ -963,7 +975,13 @@ export const DictationPanel: React.FC = () => {
                         y1="0"
                         x2="0"
                         y2="280"
-                        stroke="#e2e8f0"
+                        stroke={
+                          settings.theme === 'dark'
+                            ? '#25344d'
+                            : settings.theme === 'reading'
+                              ? '#dccfb8'
+                              : '#e2e8f0'
+                        }
                         strokeWidth="1.5"
                         strokeDasharray="6 6"
                       />
@@ -972,7 +990,13 @@ export const DictationPanel: React.FC = () => {
                         y1="0"
                         x2="140"
                         y2="280"
-                        stroke="#cbd5e1"
+                        stroke={
+                          settings.theme === 'dark'
+                            ? '#364968'
+                            : settings.theme === 'reading'
+                              ? '#cbbba0'
+                              : '#cbd5e1'
+                        }
                         strokeWidth="1.5"
                         strokeDasharray="6 6"
                       />
@@ -981,7 +1005,13 @@ export const DictationPanel: React.FC = () => {
                         y1="140"
                         x2="280"
                         y2="140"
-                        stroke="#cbd5e1"
+                        stroke={
+                          settings.theme === 'dark'
+                            ? '#364968'
+                            : settings.theme === 'reading'
+                              ? '#cbbba0'
+                              : '#cbd5e1'
+                        }
                         strokeWidth="1.5"
                         strokeDasharray="6 6"
                       />

@@ -386,6 +386,7 @@ export interface SharedContentBundle {
   exams: MockExam[];
   publishedIds: string[];
   latestUpdatedAt: string | null;
+  isComplete: boolean;
 }
 
 export interface AdminManagedUser {

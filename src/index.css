@@ -73,7 +73,7 @@ html[data-theme="dark"] {
   --color-slate-100: #162033;
   --color-slate-200: #25344d;
   --color-slate-300: #364968;
-  --color-slate-400: #64748b;
+  --color-slate-400: #8899b0;
   --color-slate-500: #94a3b8;
   --color-slate-600: #cbd5e1;
   --color-slate-700: #e2e8f0;
@@ -183,8 +183,36 @@ html[data-theme="dark"] .hover\:bg-white:hover {
   background-color: #1b2a44;
 }
 
+html[data-theme="dark"] .hover\:bg-white\/80:hover {
+  background-color: rgba(27, 42, 68, 0.85);
+}
+
+html[data-theme="dark"] .hover\:bg-slate-800:hover {
+  background-color: #334155;
+}
+
+html[data-theme="dark"] .bg-amber-400.hover\:bg-amber-300:hover {
+  background-color: #fcd34d;
+}
+
+html[data-theme="dark"] .bg-white\/25 .bg-amber-300 {
+  background-color: #fcd34d;
+}
+
+html[data-theme="dark"] .from-white {
+  --tw-gradient-from: #111c30;
+}
+
+html[data-theme="dark"] .to-white {
+  --tw-gradient-to: #111c30;
+}
+
 html[data-theme="dark"] .via-white {
   --tw-gradient-via: #111c30;
+}
+
+html[data-theme="dark"] .toggle-knob {
+  background-color: #ffffff;
 }
 
 html[data-theme="dark"] .border-white {
@@ -379,6 +407,42 @@ html[data-theme="dark"] .text-teal-100 {
   color: #ccfbf1;
 }
 
+html[data-theme="dark"] .text-amber-50 {
+  color: #fffbeb;
+}
+
+html[data-theme="dark"] .text-amber-100 {
+  color: #fef3c7;
+}
+
+html[data-theme="dark"] .text-amber-300 {
+  color: #fcd34d;
+}
+
+html[data-theme="dark"] .fill-amber-200 {
+  fill: #fde68a;
+}
+
+html[data-theme="dark"] .text-emerald-200 {
+  color: #a7f3d0;
+}
+
+html[data-theme="dark"] .text-emerald-300 {
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .bg-slate-900 .text-slate-100 {
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .bg-slate-900 .text-slate-200 {
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .bg-slate-900 .text-slate-300 {
+  color: #cbd5e1;
+}
+
 html[data-theme="dark"] .vocab-underline {
   text-decoration-color: #34d399;
 }
@@ -393,7 +457,7 @@ html[data-theme="dark"] .vocab-underline-active {
   color: #ecfdf5;
 }
 
-html[data-theme="dark"] input,
+html[data-theme="dark"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 html[data-theme="dark"] textarea,
 html[data-theme="dark"] select {
   background-color: #0e182a;
@@ -402,7 +466,7 @@ html[data-theme="dark"] select {
 
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
-  color: #64748b;
+  color: #8899b0;
 }
 
 html[data-theme="reading"] {
@@ -410,7 +474,7 @@ html[data-theme="reading"] {
   --color-slate-100: #ebe1cf;
   --color-slate-200: #dccfb8;
   --color-slate-300: #cbbba0;
-  --color-slate-400: #9a8870;
+  --color-slate-400: #7d6b56;
   --color-slate-500: #786652;
   --color-slate-600: #5f4e3d;
   --color-slate-700: #4a3b2c;
@@ -426,6 +490,7 @@ html[data-theme="reading"] {
   --color-fuchsia-50: #f2e9ea;
   --color-pink-50: #f4e9e6;
   --color-rose-50: #f5eae3;
+  --color-red-50: #f5eae3;
   --color-amber-50: #f7eed9;
   --color-orange-50: #f6eadc;
   --color-lime-50: #eef0df;
@@ -464,8 +529,28 @@ html[data-theme="reading"] .bg-white\/60 {
   background-color: rgba(251, 246, 236, 0.65);
 }
 
+html[data-theme="reading"] .hover\:bg-white:hover {
+  background-color: #fbf6ec;
+}
+
+html[data-theme="reading"] .hover\:bg-white\/80:hover {
+  background-color: rgba(251, 246, 236, 0.9);
+}
+
+html[data-theme="reading"] .from-white {
+  --tw-gradient-from: #fbf6ec;
+}
+
+html[data-theme="reading"] .to-white {
+  --tw-gradient-to: #fbf6ec;
+}
+
 html[data-theme="reading"] .via-white {
   --tw-gradient-via: #fbf6ec;
+}
+
+html[data-theme="reading"] .toggle-knob {
+  background-color: #ffffff;
 }
 
 html[data-theme="reading"] .border-white {
@@ -490,7 +575,7 @@ html[data-theme="reading"] .vocab-underline-active {
   color: #2b2016;
 }
 
-html[data-theme="reading"] input,
+html[data-theme="reading"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 html[data-theme="reading"] textarea,
 html[data-theme="reading"] select {
   background-color: #fdf9f1;
@@ -499,5 +584,5 @@ html[data-theme="reading"] select {
 
 html[data-theme="reading"] input::placeholder,
 html[data-theme="reading"] textarea::placeholder {
-  color: #9a8870;
+  color: #8c7963;
 }

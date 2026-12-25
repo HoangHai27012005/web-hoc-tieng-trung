@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import HanziWriter from 'hanzi-writer';
 import {
   AlertTriangle,
@@ -71,12 +71,105 @@ function toPracticeWord(word: VocabWord): ActivePracticeWord {
   };
 }
 
+interface WritingVocabListProps {
+  items: VocabWord[];
+  visibleCount: number;
+  selectedId: string | null;
+  practicedSet: Set<string>;
+  onSelect: (word: VocabWord) => void;
+  onShowMore: () => void;
+}
+
+const WritingVocabList = React.memo<WritingVocabListProps>(
+  ({ items, visibleCount, selectedId, practicedSet, onSelect, onShowMore }) => {
+    const visibleItems = items.slice(0, visibleCount);
+    const remaining = items.length - visibleItems.length;
+
+    if (items.length === 0) {
+      return (
+        <div className="py-12 px-4 text-center space-y-2">
+          <p className="text-slate-600 font-bold text-sm">
+            Không tìm thấy từ vựng phù hợp.
+          </p>
+          <p className="text-slate-400 text-xs font-semibold">
+            Bạn có thể đổi bộ lọc HSK hoặc nhập chữ Hán trực tiếp ở ô luyện nhanh phía trên.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <>
+        {visibleItems.map((word) => {
+          const isSelected = selectedId === word.id;
+          const chars = extractHanziChars(word.hanzi);
+          const isWordPracticed =
+            chars.length > 0 && chars.every((ch) => practicedSet.has(ch));
+
+          return (
+            <button
+              key={word.id}
+              type="button"
+              onClick={() => onSelect(word)}
+              className={`btn-gamified w-full text-left p-3.5 rounded-2xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                isSelected
+                  ? 'bg-emerald-50 border-emerald-400 shadow-xs'
+                  : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-hanzi text-xl font-bold text-slate-800 leading-none">
+                    {word.hanzi}
+                  </span>
+                  <span className="text-xs font-bold text-sky-600 truncate">
+                    {word.pinyin}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-500 truncate mt-1">
+                  {word.meaning}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isWordPracticed && (
+                  <CheckCircle2
+                    size={18}
+                    className="text-emerald-500"
+                    aria-label="Đã luyện trong phiên"
+                  />
+                )}
+                <span
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${HSK_BADGE_STYLES[word.hskLevel]}`}
+                >
+                  {word.hskLevel}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+        {remaining > 0 && (
+          <button
+            type="button"
+            onClick={onShowMore}
+            className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs cursor-pointer"
+          >
+            Xem thêm 50 từ (còn {remaining} từ)
+          </button>
+        )}
+      </>
+    );
+  }
+);
+
 export const WritingView: React.FC = () => {
   const { vocabularies, settings, showNotice } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<WritingSubTab>('stroke');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [visibleCount, setVisibleCount] = useState(50);
   const [customInput, setCustomInput] = useState('');
   const [selectedWord, setSelectedWord] = useState<ActivePracticeWord | null>(null);
   const [activeCharIndex, setActiveCharIndex] = useState(0);
@@ -127,8 +220,12 @@ export const WritingView: React.FC = () => {
     return counts;
   }, [vocabularies]);
 
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [levelFilter, deferredSearchQuery]);
+
   const filteredVocab = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return vocabularies.filter((word) => {
       if (levelFilter !== 'ALL' && word.hskLevel !== levelFilter) {
         return false;
@@ -142,7 +239,7 @@ export const WritingView: React.FC = () => {
         word.meaning.toLowerCase().includes(q)
       );
     });
-  }, [vocabularies, levelFilter, searchQuery]);
+  }, [vocabularies, levelFilter, deferredSearchQuery]);
 
   const activeWord = useMemo<ActivePracticeWord | null>(() => {
     if (selectedWord) {
@@ -315,10 +412,14 @@ export const WritingView: React.FC = () => {
     };
   }, [activeSubTab, activeChar, retryToken, startQuizOnWriter, settings.theme]);
 
-  const handleSelectVocab = (word: VocabWord) => {
+  const handleSelectVocab = useCallback((word: VocabWord) => {
     setSelectedWord(toPracticeWord(word));
     setActiveCharIndex(0);
-  };
+  }, []);
+
+  const handleShowMoreVocab = useCallback(() => {
+    setVisibleCount((prev) => prev + 50);
+  }, []);
 
   const handleCustomSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -557,65 +658,14 @@ export const WritingView: React.FC = () => {
           </div>
 
           <div className="max-h-[360px] lg:max-h-[580px] overflow-y-auto p-3 space-y-2">
-            {filteredVocab.length === 0 ? (
-              <div className="py-12 px-4 text-center space-y-2">
-                <p className="text-slate-600 font-bold text-sm">
-                  Không tìm thấy từ vựng phù hợp.
-                </p>
-                <p className="text-slate-400 text-xs font-semibold">
-                  Bạn có thể đổi bộ lọc HSK hoặc nhập chữ Hán trực tiếp ở ô luyện nhanh phía trên.
-                </p>
-              </div>
-            ) : (
-              filteredVocab.map((word) => {
-                const isSelected = activeWord?.id === word.id;
-                const chars = extractHanziChars(word.hanzi);
-                const isWordPracticed =
-                  chars.length > 0 && chars.every((ch) => practicedSet.has(ch));
-
-                return (
-                  <button
-                    key={word.id}
-                    type="button"
-                    onClick={() => handleSelectVocab(word)}
-                    className={`btn-gamified w-full text-left p-3.5 rounded-2xl border-2 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-emerald-50 border-emerald-400 shadow-xs'
-                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-hanzi text-xl font-bold text-slate-800 leading-none">
-                          {word.hanzi}
-                        </span>
-                        <span className="text-xs font-bold text-sky-600 truncate">
-                          {word.pinyin}
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold text-slate-500 truncate mt-1">
-                        {word.meaning}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isWordPracticed && (
-                        <CheckCircle2
-                          size={18}
-                          className="text-emerald-500"
-                          aria-label="Đã luyện trong phiên"
-                        />
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${HSK_BADGE_STYLES[word.hskLevel]}`}
-                      >
-                        {word.hskLevel}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })
-            )}
+            <WritingVocabList
+              items={filteredVocab}
+              visibleCount={visibleCount}
+              selectedId={activeWord?.id ?? null}
+              practicedSet={practicedSet}
+              onSelect={handleSelectVocab}
+              onShowMore={handleShowMoreVocab}
+            />
           </div>
         </div>
 
@@ -739,7 +789,13 @@ export const WritingView: React.FC = () => {
                       height="276"
                       rx="14"
                       fill="none"
-                      stroke="#e2e8f0"
+                      stroke={
+                        settings.theme === 'dark'
+                          ? '#25344d'
+                          : settings.theme === 'reading'
+                            ? '#dccfb8'
+                            : '#e2e8f0'
+                      }
                       strokeWidth="2"
                     />
                     <line
@@ -747,7 +803,13 @@ export const WritingView: React.FC = () => {
                       y1="0"
                       x2="280"
                       y2="280"
-                      stroke="#e2e8f0"
+                      stroke={
+                        settings.theme === 'dark'
+                          ? '#25344d'
+                          : settings.theme === 'reading'
+                            ? '#dccfb8'
+                            : '#e2e8f0'
+                      }
                       strokeWidth="1.5"
                       strokeDasharray="6 6"
                     />
@@ -756,7 +818,13 @@ export const WritingView: React.FC = () => {
                       y1="0"
                       x2="0"
                       y2="280"
-                      stroke="#e2e8f0"
+                      stroke={
+                        settings.theme === 'dark'
+                          ? '#25344d'
+                          : settings.theme === 'reading'
+                            ? '#dccfb8'
+                            : '#e2e8f0'
+                      }
                       strokeWidth="1.5"
                       strokeDasharray="6 6"
                     />
@@ -765,7 +833,13 @@ export const WritingView: React.FC = () => {
                       y1="0"
                       x2="140"
                       y2="280"
-                      stroke="#cbd5e1"
+                      stroke={
+                        settings.theme === 'dark'
+                          ? '#364968'
+                          : settings.theme === 'reading'
+                            ? '#cbbba0'
+                            : '#cbd5e1'
+                      }
                       strokeWidth="1.5"
                       strokeDasharray="6 6"
                     />
@@ -774,7 +848,13 @@ export const WritingView: React.FC = () => {
                       y1="140"
                       x2="280"
                       y2="140"
-                      stroke="#cbd5e1"
+                      stroke={
+                        settings.theme === 'dark'
+                          ? '#364968'
+                          : settings.theme === 'reading'
+                            ? '#cbbba0'
+                            : '#cbd5e1'
+                      }
                       strokeWidth="1.5"
                       strokeDasharray="6 6"
                     />

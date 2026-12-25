@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   FolderKanban,
   BookOpen,
@@ -115,7 +115,9 @@ export const ContentManagerView: React.FC = () => {
 
   const [activeSubTab, setActiveSubTab] = useState<ManagerTab>('vocab');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
+  const [vocabVisibleCount, setVocabVisibleCount] = useState(48);
   const [busyPublishId, setBusyPublishId] = useState<string | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [isBulkPublishing, setIsBulkPublishing] = useState(false);
@@ -179,8 +181,12 @@ export const ContentManagerView: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    setVocabVisibleCount(48);
+  }, [deferredSearchQuery, levelFilter, activeSubTab]);
+
   const filteredVocabularies = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = deferredSearchQuery.trim().toLowerCase();
     return vocabularies.filter((word) => {
       const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
       if (!matchesLevel) {
@@ -196,7 +202,25 @@ export const ContentManagerView: React.FC = () => {
         word.category.toLowerCase().includes(query)
       );
     });
-  }, [vocabularies, searchQuery, levelFilter]);
+  }, [vocabularies, deferredSearchQuery, levelFilter]);
+
+  const visibleVocabularies = useMemo(
+    () => filteredVocabularies.slice(0, vocabVisibleCount),
+    [filteredVocabularies, vocabVisibleCount],
+  );
+
+  const vocabById = useMemo(() => {
+    const map = new Map<string, VocabWord>();
+    for (const word of vocabularies) {
+      map.set(word.id, word);
+    }
+    return map;
+  }, [vocabularies]);
+
+  const defaultDialogueSuggestions = useMemo(
+    () => vocabularies.slice(0, 120),
+    [vocabularies],
+  );
 
   const openAddVocabModal = () => {
     setEditingWord(null);
@@ -745,7 +769,7 @@ export const ContentManagerView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredVocabularies.map((word) => {
+            {visibleVocabularies.map((word) => {
               const contentId = word.adminContentId ?? word.id;
               const isPublished = Boolean(word.isAdminPublished || publishedIdSet.has(contentId));
               const canDeleteVocab =
@@ -851,6 +875,25 @@ export const ContentManagerView: React.FC = () => {
               );
             })}
           </div>
+
+          {filteredVocabularies.length > vocabVisibleCount && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setVocabVisibleCount((prev) => prev + 48)}
+                className="btn-gamified px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
+              >
+                Xem thêm 48 từ (còn {filteredVocabularies.length - vocabVisibleCount} từ)
+              </button>
+              <button
+                type="button"
+                onClick={() => setVocabVisibleCount(filteredVocabularies.length)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs cursor-pointer"
+              >
+                Hiển thị tất cả ({filteredVocabularies.length})
+              </button>
+            </div>
+          )}
 
           {filteredVocabularies.length === 0 && (
             <div className="text-center py-12 bg-white rounded-2xl border-2 border-slate-200">
@@ -1702,24 +1745,49 @@ export const ContentManagerView: React.FC = () => {
                       <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl bg-white border border-slate-200">
                         {(() => {
                           const lineQuery = (focusWordQueries[line.id] ?? '').trim().toLowerCase();
-                          const lineMatchingWords = lineQuery
-                            ? vocabularies.filter(
-                                (word) =>
-                                  word.hanzi.toLowerCase().includes(lineQuery) ||
-                                  word.pinyin.toLowerCase().includes(lineQuery) ||
-                                  word.meaning.toLowerCase().includes(lineQuery) ||
-                                  word.category.toLowerCase().includes(lineQuery),
-                              )
-                            : vocabularies;
                           const selectedIds = new Set(line.focusWordIds);
-                          const selectedWords = vocabularies.filter((w) => selectedIds.has(w.id));
-                          const matchingUnselected = lineMatchingWords
-                            .filter((w) => !selectedIds.has(w.id))
-                            .slice(0, 100);
+                          const selectedWords: VocabWord[] = [];
+                          for (const id of line.focusWordIds) {
+                            const found = vocabById.get(id);
+                            if (found) {
+                              selectedWords.push(found);
+                            }
+                          }
+                          const matchingUnselected: VocabWord[] = [];
+                          let totalMatchingUnselected = 0;
+                          if (lineQuery) {
+                            for (const word of vocabularies) {
+                              if (selectedIds.has(word.id)) {
+                                continue;
+                              }
+                              if (
+                                word.hanzi.toLowerCase().includes(lineQuery) ||
+                                word.pinyin.toLowerCase().includes(lineQuery) ||
+                                word.meaning.toLowerCase().includes(lineQuery) ||
+                                word.category.toLowerCase().includes(lineQuery)
+                              ) {
+                                totalMatchingUnselected += 1;
+                                if (matchingUnselected.length < 100) {
+                                  matchingUnselected.push(word);
+                                }
+                              }
+                            }
+                          } else {
+                            for (const word of defaultDialogueSuggestions) {
+                              if (!selectedIds.has(word.id) && matchingUnselected.length < 100) {
+                                matchingUnselected.push(word);
+                              }
+                            }
+                            totalMatchingUnselected = Math.max(
+                              matchingUnselected.length,
+                              vocabularies.length - selectedWords.length,
+                            );
+                          }
                           const visibleWords = [...selectedWords, ...matchingUnselected];
-                          const hiddenCount =
-                            lineMatchingWords.filter((w) => !selectedIds.has(w.id)).length -
-                            matchingUnselected.length;
+                          const hiddenCount = Math.max(
+                            0,
+                            totalMatchingUnselected - matchingUnselected.length,
+                          );
                           if (visibleWords.length === 0) {
                             return (
                               <span className="text-[11px] font-semibold text-slate-400 px-1">

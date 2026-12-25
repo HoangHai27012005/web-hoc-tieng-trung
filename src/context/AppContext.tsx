@@ -321,6 +321,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const skipNextAutoSyncRef = useRef<boolean>(false);
   const autoSyncTimerRef = useRef<number | null>(null);
   const signOutHandlingRef = useRef<boolean>(false);
+  const cloudHydratingRef = useRef<boolean>(false);
+  const sharedApplySeqRef = useRef<number>(0);
+  const inFlightSharedFetchRef = useRef<Promise<SharedContentBundle> | null>(null);
 
   const seedVocabById = useMemo(
     () => new Map(createSeedVocabulary().map((item) => [item.id, item])),
@@ -595,6 +598,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const newByHanzi = new Map<string, VocabWord>();
       const newOrder: string[] = [];
       let skippedCount = 0;
+      let anyExistingUpdated = false;
 
       for (let idx = 0; idx < inputs.length; idx += 1) {
         const input = inputs[idx];
@@ -606,10 +610,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         const existingWord = existingByHanzi.get(normalizedHanzi);
         if (existingWord) {
-          existingByHanzi.set(
-            normalizedHanzi,
-            mergeInputIntoVocab(existingWord, { ...input, hanzi: normalizedHanzi })
-          );
+          const mergedExisting = mergeInputIntoVocab(existingWord, {
+            ...input,
+            hanzi: normalizedHanzi,
+          });
+          if (
+            mergedExisting.pinyin !== existingWord.pinyin ||
+            mergedExisting.meaning !== existingWord.meaning ||
+            mergedExisting.partOfSpeech !== existingWord.partOfSpeech ||
+            mergedExisting.audioPath !== existingWord.audioPath ||
+            mergedExisting.exampleSentence !== existingWord.exampleSentence ||
+            mergedExisting.examplePinyin !== existingWord.examplePinyin ||
+            mergedExisting.exampleMeaning !== existingWord.exampleMeaning ||
+            mergedExisting.contextNotes !== existingWord.contextNotes
+          ) {
+            existingByHanzi.set(normalizedHanzi, mergedExisting);
+            anyExistingUpdated = true;
+          }
           skippedCount += 1;
           continue;
         }
@@ -639,6 +656,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       const added = newOrder.map((key) => newByHanzi.get(key)!);
+      if (added.length === 0 && !anyExistingUpdated) {
+        if (skippedCount > 0) {
+          showNotice(`Bỏ qua ${skippedCount} từ trùng đã có trong kho`);
+        }
+        return { added: [], skippedCount };
+      }
+
       const updatedExisting = currentList.map(
         (word) => existingByHanzi.get(word.hanzi.trim()) ?? word
       );
@@ -663,27 +687,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commitProgress, showNotice]
   );
 
+  const loadSharedBundleDeduplicated = useCallback(
+    (client: SupabaseClient): Promise<SharedContentBundle> => {
+      if (inFlightSharedFetchRef.current) {
+        return inFlightSharedFetchRef.current;
+      }
+      const promise = fetchSharedContent(client).finally(() => {
+        if (inFlightSharedFetchRef.current === promise) {
+          inFlightSharedFetchRef.current = null;
+        }
+      });
+      inFlightSharedFetchRef.current = promise;
+      return promise;
+    },
+    [],
+  );
+
   const applySharedBundle = useCallback(
     async (bundle: SharedContentBundle) => {
+      const seq = sharedApplySeqRef.current + 1;
+      sharedApplySeqRef.current = seq;
+      const allowPruneMissing = bundle.isComplete;
       const mergedVocab = mergeSharedVocabularies(
         vocabulariesRef.current,
         bundle.vocabularies,
         seedVocabById,
+        allowPruneMissing,
       );
       const mergedDialogues = mergeSharedCollection(
         dialoguesRef.current,
         bundle.dialogues,
         seedDialoguesById,
+        allowPruneMissing,
       );
       const mergedRoleplays = mergeSharedCollection(
         roleplaysRef.current,
         bundle.roleplays,
         seedRoleplaysById,
+        allowPruneMissing,
       );
       const mergedExams = mergeSharedCollection(
         examsRef.current,
         bundle.exams,
         seedExamsById,
+        allowPruneMissing,
       );
 
       if (cloudUserRef.current !== null) {
@@ -695,6 +742,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         saveAllRoleplays(mergedRoleplays),
         saveAllExams(mergedExams),
       ]);
+
+      if (sharedApplySeqRef.current !== seq) {
+        return;
+      }
 
       vocabCountRef.current = mergedVocab.length;
       vocabulariesRef.current = mergedVocab;
@@ -720,7 +771,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setSharedSyncStatus('syncing');
       try {
-        const bundle = await fetchSharedContent(socialClient);
+        const bundle = await loadSharedBundleDeduplicated(socialClient);
         latestSharedBundleRef.current = bundle;
         await applySharedBundle(bundle);
         setSharedSyncStatus('synced');
@@ -736,7 +787,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [socialClient, applySharedBundle, showNotice],
+    [socialClient, loadSharedBundleDeduplicated, applySharedBundle, showNotice],
   );
 
   useEffect(() => {
@@ -1992,6 +2043,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!socialClient || adminCheckFailedRef.current) {
         return false;
       }
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
+      }
       setCloudSyncStatus('syncing');
       setCloudError(null);
       try {
@@ -2010,7 +2065,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         let sharedBundle = latestSharedBundleRef.current;
         try {
-          const freshBundle = await fetchSharedContent(socialClient);
+          const freshBundle = await loadSharedBundleDeduplicated(socialClient);
           if (cloudUserRef.current?.id !== user.id) {
             return false;
           }
@@ -2062,7 +2117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [socialClient, importAllData, applySharedBundle, showNotice],
+    [socialClient, importAllData, loadSharedBundleDeduplicated, applySharedBundle, showNotice],
   );
 
   useEffect(() => {
@@ -2078,17 +2133,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(autoSyncTimerRef.current);
           autoSyncTimerRef.current = null;
         }
+        const wasAdmin = isAdminRef.current;
         cloudUserRef.current = null;
         isAdminRef.current = false;
         adminCheckFailedRef.current = false;
         crossAccountSyncPausedRef.current = false;
+        cloudHydratingRef.current = false;
         skipNextAutoSyncRef.current = false;
         removeLastCloudUid();
         setCloudUser(null);
         setMySocialProfile(null);
         setIsAdmin(false);
         setAdminPreviewLearnerMode(false);
-        setActiveTabState((prev) => (prev === 'accounts' ? 'dashboard' : prev));
+        setActiveTabState((prev) =>
+          prev === 'accounts' || (wasAdmin && ADMIN_WORKSPACE_TABS.has(prev))
+            ? 'dashboard'
+            : prev,
+        );
         setCloudSyncStatus('idle');
         setLastCloudSyncAt(null);
         setCloudError(null);
@@ -2139,38 +2200,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
         typeof meta?.tag_name === 'string' && meta.tag_name.trim()
           ? meta.tag_name.trim()
           : undefined;
-      const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
-        user.id,
-        user.email ?? '',
-        displayName,
-        preferredTag,
-      );
-      if (cancelled) {
-        return;
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
       }
-      if (isAdminAccount) {
-        pendingCheckInRef.current = null;
-        setCheckInModal(null);
-        return;
-      }
-      if (adminCheckFailed) {
-        return;
-      }
-      if (pendingCheckInRef.current) {
-        setCheckInModal(pendingCheckInRef.current);
-        pendingCheckInRef.current = null;
-      }
-      const previousUid = readLastCloudUid();
-      const pulled = await pullStateFromCloud(info, true);
-      if (!pulled && !cancelled) {
-        if (previousUid && previousUid !== user.id) {
-          crossAccountSyncPausedRef.current = true;
-          showNotice(
-            'Tài khoản này chưa có bản sao lưu trên mây — tạm dừng tự đồng bộ để tránh ghi đè dữ liệu từ tài khoản trước.',
-          );
+      cloudHydratingRef.current = true;
+      try {
+        const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
+          user.id,
+          user.email ?? '',
+          displayName,
+          preferredTag,
+        );
+        if (cancelled) {
           return;
         }
-        await pushStateToCloud(info, true);
+        if (isAdminAccount) {
+          pendingCheckInRef.current = null;
+          setCheckInModal(null);
+          return;
+        }
+        if (adminCheckFailed) {
+          return;
+        }
+        if (pendingCheckInRef.current) {
+          setCheckInModal(pendingCheckInRef.current);
+          pendingCheckInRef.current = null;
+        }
+        const previousUid = readLastCloudUid();
+        const pulled = await pullStateFromCloud(info, true);
+        if (!pulled && !cancelled) {
+          if (previousUid && previousUid !== user.id) {
+            crossAccountSyncPausedRef.current = true;
+            showNotice(
+              'Tài khoản này chưa có bản sao lưu trên mây — tạm dừng tự đồng bộ để tránh ghi đè dữ liệu từ tài khoản trước.',
+            );
+            return;
+          }
+          await pushStateToCloud(info, true);
+        }
+      } finally {
+        cloudHydratingRef.current = false;
       }
     }
 
@@ -2187,7 +2257,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isLoading ||
       isAdmin ||
       adminCheckFailedRef.current ||
-      crossAccountSyncPausedRef.current
+      crossAccountSyncPausedRef.current ||
+      cloudHydratingRef.current
     ) {
       return;
     }
@@ -2202,7 +2273,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (
         isAdminRef.current ||
         adminCheckFailedRef.current ||
-        crossAccountSyncPausedRef.current
+        crossAccountSyncPausedRef.current ||
+        cloudHydratingRef.current
       ) {
         autoSyncTimerRef.current = null;
         return;
@@ -2250,33 +2322,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
         typeof meta?.tag_name === 'string' && meta.tag_name.trim()
           ? meta.tag_name.trim()
           : undefined;
-      const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
-        user.id,
-        user.email ?? email,
-        displayName,
-        preferredTag,
-      );
-      if (isAdminAccount) {
-        await resetLocalLearningStateToCleanSeed();
-        await refreshSharedContent(true);
-        return { isAdmin: true };
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+        autoSyncTimerRef.current = null;
       }
-      if (adminCheckFailed) {
-        return { isAdmin: false, adminCheckFailed: true };
-      }
-      const pulled = await pullStateFromCloud(info, false);
-      if (!pulled) {
-        await refreshSharedContent(true);
-        if (previousUid && previousUid !== user.id) {
-          crossAccountSyncPausedRef.current = true;
-          showNotice(
-            'Tài khoản mới chưa có bản sao lưu trên mây — không tự ghi đè dữ liệu từ tài khoản trước. Hãy bấm "Lưu lên mây ngay" nếu muốn lưu tiến độ hiện tại.',
-          );
-          return { isAdmin: false };
+      cloudHydratingRef.current = true;
+      try {
+        const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
+          user.id,
+          user.email ?? email,
+          displayName,
+          preferredTag,
+        );
+        if (isAdminAccount) {
+          await resetLocalLearningStateToCleanSeed();
+          await refreshSharedContent(true);
+          return { isAdmin: true };
         }
-        await pushStateToCloud(info, false);
+        if (adminCheckFailed) {
+          return { isAdmin: false, adminCheckFailed: true };
+        }
+        const pulled = await pullStateFromCloud(info, false);
+        if (!pulled) {
+          await refreshSharedContent(true);
+          if (previousUid && previousUid !== user.id) {
+            crossAccountSyncPausedRef.current = true;
+            showNotice(
+              'Tài khoản mới chưa có bản sao lưu trên mây — không tự ghi đè dữ liệu từ tài khoản trước. Hãy bấm "Lưu lên mây ngay" nếu muốn lưu tiến độ hiện tại.',
+            );
+            return { isAdmin: false };
+          }
+          await pushStateToCloud(info, false);
+        }
+        return { isAdmin: false };
+      } finally {
+        cloudHydratingRef.current = false;
       }
-      return { isAdmin: false };
     },
     [
       socialClient,
@@ -2339,20 +2420,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(autoSyncTimerRef.current);
       autoSyncTimerRef.current = null;
     }
-    if (
-      !isAdminRef.current &&
-      cloudUserRef.current &&
-      !crossAccountSyncPausedRef.current &&
-      !adminCheckFailedRef.current
-    ) {
-      try {
-        await pushStateToCloud(cloudUserRef.current, true);
-      } catch {
-        undefined;
-      }
-    }
     signOutHandlingRef.current = true;
     try {
+      if (
+        !isAdminRef.current &&
+        cloudUserRef.current &&
+        !crossAccountSyncPausedRef.current &&
+        !adminCheckFailedRef.current
+      ) {
+        try {
+          await pushStateToCloud(cloudUserRef.current, true);
+        } catch {
+          undefined;
+        }
+      }
       if (socialClient) {
         await signOutSocial(socialClient);
       }
@@ -2365,6 +2446,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isAdminRef.current = false;
         adminCheckFailedRef.current = false;
         crossAccountSyncPausedRef.current = false;
+        cloudHydratingRef.current = false;
         skipNextAutoSyncRef.current = false;
         removeLastCloudUid();
         setCloudUser(null);

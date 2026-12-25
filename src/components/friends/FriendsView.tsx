@@ -155,6 +155,7 @@ export const FriendsView: React.FC = () => {
   const [joiningSquad, setJoiningSquad] = useState(false);
   const [leavingSquadId, setLeavingSquadId] = useState<string | null>(null);
   const [confirmLeaveSquadId, setConfirmLeaveSquadId] = useState<string | null>(null);
+  const searchRequestIdRef = useRef(0);
 
   const myProfile = mySocialProfile ?? localProfile;
 
@@ -450,17 +451,25 @@ export const FriendsView: React.FC = () => {
     if (!client || !cloudUser || !friendCodeInput.trim()) {
       return;
     }
+    const requestId = searchRequestIdRef.current + 1;
+    searchRequestIdRef.current = requestId;
     setSearchingFriend(true);
     setSearchError(null);
     setSearchResult(null);
     setSyncError(null);
     try {
       const result = await lookupProfileByCodeOrTag(client, cloudUser.id, friendCodeInput);
-      setSearchResult(result);
+      if (searchRequestIdRef.current === requestId) {
+        setSearchResult(result);
+      }
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : 'Không thể tìm người dùng.');
+      if (searchRequestIdRef.current === requestId) {
+        setSearchError(err instanceof Error ? err.message : 'Không thể tìm người dùng.');
+      }
     } finally {
-      setSearchingFriend(false);
+      if (searchRequestIdRef.current === requestId) {
+        setSearchingFriend(false);
+      }
     }
   };
 
