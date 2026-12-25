@@ -21,6 +21,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Settings2,
   Shield,
   ShieldCheck,
@@ -28,6 +29,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getTodayDateKey } from '../../services/gamificationService';
@@ -41,12 +43,14 @@ import {
   formatProfileTag,
   joinStudySquad,
   leaveStudySquad,
+  lookupProfileByCodeOrTag,
   normalizeTagName,
   removeFriend,
   resolveSupabaseConfig,
   sendNudge,
   SUPABASE_SCHEMA_SQL,
   syncMyProfile,
+  type FriendLookupResult,
   type FriendNudge,
   type SocialProfile,
   type StudySquadWithMembers,
@@ -136,6 +140,9 @@ export const FriendsView: React.FC = () => {
 
   const [friendCodeInput, setFriendCodeInput] = useState('');
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(null);
+  const [searchingFriend, setSearchingFriend] = useState(false);
+  const [searchResult, setSearchResult] = useState<FriendLookupResult | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [addingFriend, setAddingFriend] = useState(false);
   const [nudgingFriendId, setNudgingFriendId] = useState<string | null>(null);
   const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
@@ -277,6 +284,9 @@ export const FriendsView: React.FC = () => {
     setSavingIdentity(false);
     setConfirmRemoveFriendId(null);
     setConfirmLeaveSquadId(null);
+    setSearchingFriend(false);
+    setSearchResult(null);
+    setSearchError(null);
     setAuthError(null);
     setAuthInfo(null);
     if (!client || !cloudUser) {
@@ -435,17 +445,38 @@ export const FriendsView: React.FC = () => {
     }
   };
 
-  const handleAddFriend = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const handleSearchFriend = async (event?: React.FormEvent) => {
+    event?.preventDefault();
     if (!client || !cloudUser || !friendCodeInput.trim()) {
+      return;
+    }
+    setSearchingFriend(true);
+    setSearchError(null);
+    setSearchResult(null);
+    setSyncError(null);
+    try {
+      const result = await lookupProfileByCodeOrTag(client, cloudUser.id, friendCodeInput);
+      setSearchResult(result);
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : 'Không thể tìm người dùng.');
+    } finally {
+      setSearchingFriend(false);
+    }
+  };
+
+  const handleAddFriend = async (targetTagOverride?: string) => {
+    const rawTarget = (targetTagOverride ?? friendCodeInput).trim();
+    if (!client || !cloudUser || !rawTarget) {
       return;
     }
     setAddingFriend(true);
     setSyncError(null);
+    setSearchError(null);
     try {
-      const added = await addFriendByCode(client, cloudUser.id, friendCodeInput);
+      const added = await addFriendByCode(client, cloudUser.id, rawTarget);
       setFriendCodeInput('');
       setPendingInviteCode(null);
+      setSearchResult(null);
       const updated = await fetchFriends(client, cloudUser.id);
       setFriends(updated);
       if (added.alreadyExists) {
@@ -1277,7 +1308,7 @@ export const FriendsView: React.FC = () => {
           )}
 
           <form
-            onSubmit={handleAddFriend}
+            onSubmit={handleSearchFriend}
             className="rounded-2xl border-2 border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row gap-3"
           >
             <input
@@ -1288,23 +1319,153 @@ export const FriendsView: React.FC = () => {
                 if (pendingInviteCode) {
                   setPendingInviteCode(null);
                 }
+                if (searchResult) {
+                  setSearchResult(null);
+                }
+                if (searchError) {
+                  setSearchError(null);
+                }
               }}
               placeholder="Nhập Tên#tagname hoặc #tagname (VD: Hải#cua1cang hoặc #cua1cang)"
               className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:outline-none"
             />
-            <button
-              type="submit"
-              disabled={addingFriend || !friendCodeInput.trim()}
-              className="btn-gamified inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
-            >
-              {addingFriend ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <UserPlus className="w-4 h-4" />
-              )}
-              Kết bạn
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="submit"
+                disabled={searchingFriend || !friendCodeInput.trim()}
+                className="btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-sky-600 bg-sky-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#0284c7] hover:bg-sky-600 disabled:opacity-60 cursor-pointer"
+              >
+                {searchingFriend ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+                Tìm kiếm
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleAddFriend()}
+                disabled={addingFriend || !friendCodeInput.trim()}
+                className="btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-sm shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
+              >
+                {addingFriend ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <UserPlus className="w-4 h-4" />
+                )}
+                Kết bạn
+              </button>
+            </div>
           </form>
+
+          {searchError && (
+            <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800 flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+                <span>{searchError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSearchError(null)}
+                aria-label="Đóng thông báo tìm kiếm"
+                className="p-1 rounded-lg text-amber-600 hover:bg-amber-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {searchResult && (() => {
+            const target = searchResult.profile;
+            const targetTag = formatProfileTag(target);
+            const targetStudiedToday = target.last_check_in_date === todayKey;
+            return (
+              <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/70 p-5 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-black uppercase">
+                        <Search className="w-3 h-3" />
+                        Kết quả tìm kiếm
+                      </span>
+                      {targetStudiedToday ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Hôm nay đã học
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold">
+                          <Clock className="w-3.5 h-3.5" />
+                          Hôm nay chưa học
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      {target.display_name}
+                    </h3>
+                    <p className="text-xs font-black text-sky-700">{targetTag}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {searchResult.isSelf ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-extrabold">
+                        Đây là tài khoản của bạn
+                      </span>
+                    ) : searchResult.isAlreadyFriend ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+                        <CheckCircle2 className="w-4 h-4" />
+                        Đã là bạn bè
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleAddFriend(targetTag)}
+                        disabled={addingFriend}
+                        className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-emerald-600 bg-emerald-500 text-white text-xs font-extrabold shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
+                      >
+                        {addingFriend ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <UserPlus className="w-4 h-4" />
+                        )}
+                        Xác nhận kết bạn
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSearchResult(null)}
+                      aria-label="Đóng kết quả tìm kiếm"
+                      className="p-2 rounded-xl border-2 border-sky-200 bg-white text-slate-500 hover:text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-white border border-sky-100 px-3 py-2">
+                    <div className="text-[11px] font-bold text-slate-500">Chuỗi</div>
+                    <div className="text-sm font-black text-amber-600 flex items-center gap-1">
+                      <Flame className="w-3.5 h-3.5" />
+                      {target.streak_days} ngày
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-sky-100 px-3 py-2">
+                    <div className="text-[11px] font-bold text-slate-500">Thành thạo</div>
+                    <div className="text-sm font-black text-emerald-700">
+                      {target.mastered_count} từ
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-sky-100 px-3 py-2">
+                    <div className="text-[11px] font-bold text-slate-500">Nhập vai</div>
+                    <div className="text-sm font-black text-indigo-700">
+                      {target.roleplay_count} bài
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {friends.length === 0 ? (
             <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center space-y-2">

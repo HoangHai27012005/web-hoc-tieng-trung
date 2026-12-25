@@ -371,12 +371,15 @@ export const ImportStudioView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+          <h2 className="text-2xl font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
             <ScanText className="w-7 h-7 text-teal-600" />
             Nhập liệu & Quét ảnh OCR
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200 text-xs font-black">
+              Chuẩn HSK 3.0
+            </span>
           </h2>
           <p className="text-sm font-semibold text-slate-500 mt-1">
-            Trích xuất từ vựng tiếng Trung từ văn bản, file PDF, Markdown, Word hoặc hình ảnh OCR
+            Trích xuất và phân cấp từ vựng chuẩn HSK 3.0 từ văn bản, file PDF, Markdown, Word hoặc hình ảnh OCR
           </p>
         </div>
 
@@ -385,7 +388,7 @@ export const ImportStudioView: React.FC = () => {
           <div className="text-xs">
             <p className="font-extrabold text-slate-800">Chế độ Gemini AI</p>
             <p className="font-semibold text-slate-500">
-              {hasGeminiKey ? 'Tự động điền Pinyin & nghĩa' : 'Chưa cấu hình API key'}
+              {hasGeminiKey ? 'Tự động điền Pinyin, nghĩa & cấp HSK 3.0' : 'Chưa cấu hình API key'}
             </p>
           </div>
           <button
@@ -476,7 +479,7 @@ export const ImportStudioView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs font-semibold text-slate-500">
                 {effectiveAiMode
-                  ? 'Đang dùng Gemini AI để phân tích ngữ cảnh, Pinyin và nghĩa tiếng Việt.'
+                  ? 'Đang dùng Gemini AI để phân tích ngữ cảnh, Pinyin, nghĩa tiếng Việt và phân cấp chuẩn HSK 3.0.'
                   : 'Đang dùng bộ tách từ cục bộ miễn phí (không cần mạng / API key).'}
               </p>
               <button
@@ -606,7 +609,7 @@ export const ImportStudioView: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs font-semibold text-slate-500">
                 {effectiveAiMode
-                  ? 'Gemini Vision sẽ đọc ảnh và tự động trích xuất từ vựng kèm Pinyin & nghĩa.'
+                  ? 'Gemini Vision sẽ đọc ảnh và tự động trích xuất từ vựng kèm Pinyin, nghĩa & cấp HSK 3.0.'
                   : 'Tesseract.js chạy 100% miễn phí ngay trên trình duyệt (lần đầu tải gói ngôn ngữ chi_sim).'}
               </p>
               <button
@@ -713,7 +716,7 @@ export const ImportStudioView: React.FC = () => {
                   <th className="py-2.5 px-2">Pinyin</th>
                   <th className="py-2.5 px-2">Nghĩa tiếng Việt</th>
                   <th className="py-2.5 px-2 w-32">Chủ đề</th>
-                  <th className="py-2.5 px-2 w-28">Cấp độ</th>
+                  <th className="py-2.5 px-2 w-32">Cấp HSK 3.0</th>
                   <th className="py-2.5 px-2 w-12 text-center">Xóa</th>
                 </tr>
               </thead>
@@ -794,7 +797,7 @@ export const ImportStudioView: React.FC = () => {
                       >
                         {HSK_LEVELS.map((lvl) => (
                           <option key={lvl} value={lvl}>
-                            {lvl}
+                            {lvl === 'Custom' ? 'Custom' : lvl.replace('HSK', 'HSK ')}
                           </option>
                         ))}
                       </select>

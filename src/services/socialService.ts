@@ -423,6 +423,12 @@ export type SyncProfileResult = SocialProfile & {
   tagFallbackFrom?: string;
 };
 
+export interface FriendLookupResult {
+  profile: SocialProfile;
+  isSelf: boolean;
+  isAlreadyFriend: boolean;
+}
+
 export interface FriendNudge {
   id: string;
   from_user_id: string;
@@ -954,11 +960,10 @@ export async function updateProfileIdentity(
   return savedProfile;
 }
 
-export async function addFriendByCode(
+async function findProfileByCodeOrTag(
   client: SupabaseClient,
-  myUserId: string,
   rawInput: string
-): Promise<SocialProfile & { alreadyExists?: boolean }> {
+): Promise<SocialProfile> {
   const trimmed = rawInput.trim();
   if (!trimmed) {
     throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
@@ -1007,6 +1012,45 @@ export async function addFriendByCode(
       `Không tìm thấy người dùng với "${trimmed}". Hãy kiểm tra lại Tên#tagname hoặc mã kết bạn.`
     );
   }
+
+  return target;
+}
+
+export async function lookupProfileByCodeOrTag(
+  client: SupabaseClient,
+  myUserId: string,
+  rawInput: string
+): Promise<FriendLookupResult> {
+  const profile = await findProfileByCodeOrTag(client, rawInput);
+  const isSelf = profile.id === myUserId;
+  if (isSelf) {
+    return { profile, isSelf: true, isAlreadyFriend: false };
+  }
+
+  const { data: existingRows, error: checkError } = await client
+    .from('friendships')
+    .select('id')
+    .or(
+      `and(user_id.eq.${myUserId},friend_id.eq.${profile.id}),and(user_id.eq.${profile.id},friend_id.eq.${myUserId})`
+    );
+
+  if (checkError) {
+    throw new Error(checkError.message);
+  }
+
+  return {
+    profile,
+    isSelf: false,
+    isAlreadyFriend: Boolean(existingRows && existingRows.length > 0),
+  };
+}
+
+export async function addFriendByCode(
+  client: SupabaseClient,
+  myUserId: string,
+  rawInput: string
+): Promise<SocialProfile & { alreadyExists?: boolean }> {
+  const target = await findProfileByCodeOrTag(client, rawInput);
 
   if (target.id === myUserId) {
     throw new Error('Bạn không thể tự kết bạn với chính mình.');
