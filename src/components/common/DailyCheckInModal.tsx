@@ -21,7 +21,7 @@ function getLastSevenDays(): { dateKey: string; dayLabel: string }[] {
 }
 
 export const DailyCheckInModal: React.FC = () => {
-  const { checkInModal, dismissCheckInModal, progress, setActiveTab } = useApp();
+  const { checkInModal, dismissCheckInModal, progress, openConversation } = useApp();
 
   if (!checkInModal) {
     return null;
@@ -32,7 +32,7 @@ export const DailyCheckInModal: React.FC = () => {
   const todayKey = lastSevenDays[lastSevenDays.length - 1]?.dateKey;
 
   const handlePlayTodayRoleplay = () => {
-    setActiveTab('roleplay');
+    openConversation('roleplay');
     dismissCheckInModal();
   };
 

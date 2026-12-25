@@ -18,9 +18,16 @@ import {
   GraduationCap,
   Target,
   Pencil,
+  Map as MapIcon,
 } from 'lucide-react';
 import type { HskLevel } from '../../types';
 import { useApp } from '../../context/AppContext';
+import {
+  findNextRoadmapDay,
+  getRoadmapTrack,
+  getTrackCompletionStats,
+  resolveRoadmapLevel,
+} from '../../data/hskRoadmap';
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
 import { getSrsStats, getWeakWords } from '../../services/srsService';
 import { ScenarioIcon } from '../common/ScenarioIcon';
@@ -124,7 +131,7 @@ export const DashboardView: React.FC = () => {
     updateSettings,
     showNotice,
     setActiveTab,
-    setSelectedScenarioId,
+    openConversation,
   } = useApp();
 
   const existingGoal = settings.examGoal ?? null;
@@ -168,9 +175,20 @@ export const DashboardView: React.FC = () => {
 
   const recommendedScenarios = dialogues.slice(0, 6);
 
+  const activeRoadmapLevel = resolveRoadmapLevel(existingGoal?.targetLevel);
+  const activeRoadmapTrack = getRoadmapTrack(activeRoadmapLevel);
+  const nextRoadmapDay = findNextRoadmapDay(
+    activeRoadmapTrack,
+    progress.completedRoadmapDayIds,
+  );
+  const roadmapStats = getTrackCompletionStats(
+    activeRoadmapTrack,
+    progress.completedRoadmapDayIds,
+    progress.completedCheckpointIds,
+  );
+
   const handleOpenScenario = (scenarioId: string) => {
-    setSelectedScenarioId(scenarioId);
-    setActiveTab('dialogues');
+    openConversation('dialogues', scenarioId);
   };
 
   return (
@@ -196,7 +214,7 @@ export const DashboardView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('roleplay')}
+                onClick={() => openConversation('roleplay')}
                 className="btn-gamified inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm border-b-4 border-emerald-200 cursor-pointer"
               >
                 <Gamepad2 className="w-4 h-4" />
@@ -262,7 +280,7 @@ export const DashboardView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setActiveTab('roleplay')}
+                onClick={() => openConversation('roleplay')}
                 className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm border-b-4 border-emerald-200 cursor-pointer"
               >
                 <span>{isTodayRoleplayDone ? 'Chơi lại tình huống' : 'Vào vai ngay'}</span>
@@ -270,6 +288,46 @@ export const DashboardView: React.FC = () => {
               </button>
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border-2 border-teal-200 bg-gradient-to-r from-teal-50 via-white to-emerald-50 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <MapIcon className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-extrabold">
+                  Lộ trình HSK 3.0 · {activeRoadmapTrack.level}
+                </span>
+                <span className="text-xs font-bold text-slate-500">
+                  Tiến độ: {roadmapStats.completedDays}/{roadmapStats.totalDays} ngày ({roadmapStats.percent}%)
+                </span>
+              </div>
+              <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                {nextRoadmapDay
+                  ? `Hôm nay: Ngày ${nextRoadmapDay.dayNumber} — ${nextRoadmapDay.title}`
+                  : activeRoadmapTrack.title}
+              </h3>
+              {nextRoadmapDay && (
+                <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                  {nextRoadmapDay.words.length} từ cốt lõi · {nextRoadmapDay.grammarPoints.length} cấu trúc hay thi · ~{nextRoadmapDay.estimatedMinutes} phút
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('roadmap')}
+              className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-sm border-b-4 border-teal-800 cursor-pointer"
+            >
+              <span>Học tiếp lộ trình</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -521,7 +579,7 @@ export const DashboardView: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => setActiveTab('dialogues')}
+            onClick={() => openConversation('dialogues')}
             className="text-sm font-extrabold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
           >
             Xem tất cả

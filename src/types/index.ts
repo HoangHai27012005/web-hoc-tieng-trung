@@ -1,9 +1,11 @@
 export type HskLevel = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5' | 'HSK6' | 'Custom';
 
+export type ConversationMode = 'roleplay' | 'dialogues';
+
 export type ActiveTab =
   | 'dashboard'
-  | 'roleplay'
-  | 'dialogues'
+  | 'roadmap'
+  | 'conversation'
   | 'rules'
   | 'flashcards'
   | 'writing'
@@ -130,6 +132,9 @@ export interface UserProgress {
   completedDialogueIds: string[];
   completedRoleplayIds: string[];
   completedRoleplayDates: string[];
+  completedRoadmapDayIds: string[];
+  completedCheckpointIds: string[];
+  lightModeDates: string[];
   masteredWordIds: string[];
   missedWordIds: string[];
   quizHistory: QuizRecord[];
@@ -258,4 +263,99 @@ export interface CheckInResult {
   isNewDay: boolean;
   streakDays: number;
   previousStreak: number;
+}
+
+export type RoadmapLevelId = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5';
+
+export interface RoadmapWordItem {
+  id: string;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  partOfSpeech: string;
+  hskLevel: RoadmapLevelId;
+  category: string;
+  exampleSentence: string;
+  examplePinyin: string;
+  exampleMeaning: string;
+  contextNotes: string;
+}
+
+export interface RoadmapGrammarExample {
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+}
+
+export interface RoadmapQuickQuizItem {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  explanationVi: string;
+}
+
+export interface RoadmapGrammarPoint {
+  id: string;
+  pattern: string;
+  title: string;
+  explanationVi: string;
+  examples: RoadmapGrammarExample[];
+  examTrapVi: string;
+  quickQuiz: RoadmapQuickQuizItem[];
+}
+
+export interface RoadmapPracticeLink {
+  label: string;
+  description: string;
+  targetTab: 'conversation' | 'writing' | 'flashcards' | 'exam' | 'listening';
+  conversationMode?: ConversationMode;
+}
+
+export interface RoadmapDay {
+  id: string;
+  dayNumber: number;
+  title: string;
+  theme: string;
+  estimatedMinutes: number;
+  words: RoadmapWordItem[];
+  grammarPoints: RoadmapGrammarPoint[];
+  recommendedPractice: RoadmapPracticeLink;
+}
+
+export interface RoadmapCheckpointQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  explanationVi: string;
+}
+
+export interface RoadmapMilestone {
+  id: string;
+  order: number;
+  title: string;
+  summary: string;
+  days: RoadmapDay[];
+  checkpoint: {
+    id: string;
+    title: string;
+    passPercent: number;
+    questions: RoadmapCheckpointQuestion[];
+  };
+}
+
+export interface RoadmapTrack {
+  level: RoadmapLevelId;
+  title: string;
+  subtitle: string;
+  hsk30TargetVocab: string;
+  accentColor: string;
+  milestones: RoadmapMilestone[];
+}
+
+export interface RoadmapAiExpansion {
+  extraExamples: RoadmapGrammarExample[];
+  extraQuiz: RoadmapQuickQuizItem[];
+  examTipVi: string;
 }

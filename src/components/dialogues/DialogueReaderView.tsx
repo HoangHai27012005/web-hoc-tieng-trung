@@ -17,10 +17,15 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import {
+  resolveDialogueSpeakerAvatar,
+  resolveScenarioVisuals,
+} from '../../data/sceneVisuals';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { explainWordInContextWithGemini } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
 import { ScenarioIcon } from '../common/ScenarioIcon';
+import { ConversationStage } from '../conversation/ConversationStage';
 import type { DialogueLine, VocabWord } from '../../types';
 
 interface TextSegment {
@@ -525,12 +530,62 @@ export const DialogueReaderView: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-12">
+          {(() => {
+            const visuals = resolveScenarioVisuals({
+              id: scenario.id,
+              title: scenario.title,
+              category: scenario.category,
+            });
+            const partnerLine =
+              scenario.lines.find((line) => (speakerSides.get(line.speaker) ?? 'left') === 'left') ??
+              scenario.lines[0];
+            const learnerLine = scenario.lines.find(
+              (line) => (speakerSides.get(line.speaker) ?? 'left') === 'right',
+            );
+            const activeLine = playingLineId
+              ? scenario.lines.find((line) => line.id === playingLineId)
+              : null;
+            const activeSpeaker: 'partner' | 'learner' | null = activeLine
+              ? (speakerSides.get(activeLine.speaker) ?? 'left') === 'right'
+                ? 'learner'
+                : 'partner'
+              : null;
+            return (
+              <ConversationStage
+                visuals={visuals}
+                settingText={scenario.description}
+                partnerName={partnerLine?.speaker ?? 'Người đối thoại'}
+                partnerRole={partnerLine?.speakerRole || 'Nhân vật'}
+                learnerName={learnerLine?.speaker ?? 'Bạn'}
+                learnerRole={learnerLine?.speakerRole || 'Người học'}
+                activeSpeaker={activeSpeaker}
+                statusHint={
+                  activeLine
+                    ? `${activeLine.speaker} đang nói...`
+                    : 'Bấm nghe từng câu hoặc nghe cả đoạn'
+                }
+              />
+            );
+          })()}
+        </div>
+
         <div className="lg:col-span-7 space-y-4">
           {scenario.lines.map((line) => {
             const side = speakerSides.get(line.speaker) ?? 'left';
             const isRight = side === 'right';
             const isCurrentlyPlaying = playingLineId === line.id;
             const segments = segmentLineWithVocab(line, vocabularies, vocabById);
+            const visuals = resolveScenarioVisuals({
+              id: scenario.id,
+              title: scenario.title,
+              category: scenario.category,
+            });
+            const avatarSrc = resolveDialogueSpeakerAvatar({
+              speaker: line.speaker,
+              side,
+              visuals,
+            });
 
             return (
               <div
@@ -547,16 +602,12 @@ export const DialogueReaderView: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black ${
-                          isRight
-                            ? 'bg-sky-500 text-white'
-                            : 'bg-emerald-500 text-white'
-                        }`}
-                      >
-                        {line.speaker.slice(0, 1).toUpperCase()}
-                      </span>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={avatarSrc}
+                        alt={line.speaker}
+                        className="w-8 h-8 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
+                      />
                       <div>
                         <span className="text-sm font-black text-slate-800">{line.speaker}</span>
                         {line.speakerRole && (

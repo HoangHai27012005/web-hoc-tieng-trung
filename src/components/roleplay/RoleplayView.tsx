@@ -14,7 +14,6 @@ import {
   Keyboard,
   Languages,
   Lightbulb,
-  MessageSquare,
   Mic,
   MicOff,
   MousePointerClick,
@@ -35,6 +34,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { buildRoleplayAiPrompt, parseRoleplayAiJson } from '../../data/roleplayPromptTemplate';
 import { MINI_DICTIONARY } from '../../data/miniDictionary';
+import { resolveScenarioVisuals } from '../../data/sceneVisuals';
 import { getTodayDateKey } from '../../services/gamificationService';
 import {
   isSpeechRecognitionSupported,
@@ -43,6 +43,7 @@ import {
 } from '../../services/speechRecognitionService';
 import { AudioButton } from '../common/AudioButton';
 import { ScenarioIcon } from '../common/ScenarioIcon';
+import { ConversationStage } from '../conversation/ConversationStage';
 import type {
   HskLevel,
   RoleplayChoice,
@@ -966,8 +967,30 @@ export const RoleplayView: React.FC = () => {
 
     const bestForCurrent = currentTurn ? getBestChoice(currentTurn) : null;
 
+    const activeVisuals = resolveScenarioVisuals({
+      id: activeScenario.id,
+      title: activeScenario.title,
+      setting: activeScenario.setting,
+      partnerName: activeScenario.partnerName,
+    });
+
     return (
       <div className="space-y-5 pb-10">
+        <ConversationStage
+          visuals={activeVisuals}
+          settingText={activeScenario.setting}
+          partnerName={activeScenario.partnerName}
+          partnerRole={activeScenario.partnerRole}
+          learnerName="Bạn"
+          learnerRole={activeScenario.userRole}
+          activeSpeaker={currentTurn ? 'learner' : 'partner'}
+          statusHint={
+            currentTurn
+              ? `Lượt ${Math.min(currentTurnIndex + 1, totalTurns)}/${totalTurns}: Đến lượt bạn phản xạ`
+              : 'Đang tổng kết hội thoại'
+          }
+        />
+
         <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 space-y-4 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -1162,8 +1185,12 @@ export const RoleplayView: React.FC = () => {
               <div className="flex justify-start">
                 <div className="max-w-[95%] sm:max-w-[85%] bg-white rounded-2xl rounded-tl-md border-2 border-teal-300 p-4 sm:p-5 shadow-sm space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
-                      <MessageSquare size={13} />
+                    <span className="inline-flex items-center gap-2 text-xs font-extrabold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
+                      <img
+                        src={activeVisuals.partnerAvatar}
+                        alt={activeScenario.partnerName}
+                        className="w-6 h-6 rounded-lg object-cover border border-white shadow-xs"
+                      />
                       <span>
                         {activeScenario.partnerName} ({activeScenario.partnerRole})
                       </span>
@@ -1579,10 +1606,40 @@ export const RoleplayView: React.FC = () => {
       {hubTab === 'today' && (
         <div className="space-y-5">
           {todayRoleplay ? (
+            (() => {
+              const todayVisuals = resolveScenarioVisuals({
+                id: todayRoleplay.id,
+                title: todayRoleplay.title,
+                setting: todayRoleplay.setting,
+                partnerName: todayRoleplay.partnerName,
+              });
+              return (
             <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-xs">
-              <div
-                className={`h-3 bg-gradient-to-r ${getAccentStyle(todayRoleplay.accentColor).bar}`}
-              />
+              <div className="relative h-40 sm:h-48 w-full overflow-hidden bg-slate-900">
+                <img
+                  src={todayVisuals.sceneImage}
+                  alt={todayVisuals.sceneLabel}
+                  className="w-full h-full object-cover"
+                />
+                <div className={`absolute inset-0 bg-gradient-to-t ${todayVisuals.accentGradient}`} />
+                <div className="absolute bottom-3 left-5 right-5 flex items-end justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={todayVisuals.partnerAvatar}
+                      alt={todayRoleplay.partnerName}
+                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white shadow-md"
+                    />
+                    <div className="text-white drop-shadow-sm">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
+                        {todayVisuals.sceneLabel}
+                      </p>
+                      <p className="text-sm sm:text-base font-black">
+                        {todayRoleplay.partnerName} · {todayRoleplay.partnerRole}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div className="p-5 sm:p-7 space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2">
@@ -1667,6 +1724,8 @@ export const RoleplayView: React.FC = () => {
                 </div>
               </div>
             </div>
+              );
+            })()
           ) : (
             <div className="bg-white rounded-2xl border-2 border-slate-200 p-8 text-center space-y-3">
               <p className="text-slate-600 font-bold">Chưa có kịch bản nhập vai nào trong kho.</p>
@@ -1742,13 +1801,44 @@ export const RoleplayView: React.FC = () => {
               {filteredRoleplays.map((scenario) => {
                 const isDone = progress.completedRoleplayIds.includes(scenario.id);
                 const accent = getAccentStyle(scenario.accentColor);
+                const cardVisuals = resolveScenarioVisuals({
+                  id: scenario.id,
+                  title: scenario.title,
+                  setting: scenario.setting,
+                  partnerName: scenario.partnerName,
+                });
                 return (
                   <div
                     key={scenario.id}
                     className={`bg-white rounded-2xl border-2 border-slate-200 ${accent.border} overflow-hidden flex flex-col justify-between transition-colors shadow-xs`}
                   >
                     <div>
-                      <div className={`h-2 bg-gradient-to-r ${accent.bar}`} />
+                      <div className="relative h-28 w-full overflow-hidden bg-slate-100">
+                        <img
+                          src={cardVisuals.sceneImage}
+                          alt={cardVisuals.sceneLabel}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className={`absolute inset-0 bg-gradient-to-t ${cardVisuals.accentGradient}`} />
+                        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={cardVisuals.partnerAvatar}
+                              alt={scenario.partnerName}
+                              className="w-8 h-8 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
+                            />
+                            <span className="text-[11px] font-extrabold text-white drop-shadow-sm truncate">
+                              {scenario.partnerName} · {cardVisuals.sceneLabel}
+                            </span>
+                          </div>
+                          {isDone && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500 text-white shrink-0 shadow-xs">
+                              <CheckCircle2 size={12} />
+                              <span>Xong</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
                       <div className="p-5 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5">
@@ -1771,13 +1861,6 @@ export const RoleplayView: React.FC = () => {
                               )}
                             </div>
                           </div>
-
-                          {isDone && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
-                              <CheckCircle2 size={12} />
-                              <span>Hoàn thành</span>
-                            </span>
-                          )}
                         </div>
 
                         <div>

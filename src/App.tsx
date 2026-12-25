@@ -4,9 +4,8 @@ import { NavigationShell } from './components/layout/NavigationShell';
 import { DailyCheckInModal } from './components/common/DailyCheckInModal';
 import { CloudAuthModal } from './components/common/CloudAuthModal';
 import { DashboardView } from './components/dashboard/DashboardView';
-import { RoleplayView } from './components/roleplay/RoleplayView';
-import { DialogueListView } from './components/dialogues/DialogueListView';
-import { DialogueReaderView } from './components/dialogues/DialogueReaderView';
+import { RoadmapView } from './components/roadmap/RoadmapView';
+import { ConversationHubView } from './components/conversation/ConversationHubView';
 import { PronunciationRulesView } from './components/rules/PronunciationRulesView';
 import { HskExamCenterView } from './components/exam/HskExamCenterView';
 import { FlashcardView } from './components/flashcards/FlashcardView';
@@ -19,7 +18,7 @@ import { ContentManagerView } from './components/manager/ContentManagerView';
 import { SettingsView } from './components/settings/SettingsView';
 
 function MainContent() {
-  const { isLoading, activeTab, setActiveTab, selectedScenarioId } = useApp();
+  const { isLoading, activeTab, setActiveTab } = useApp();
 
   useEffect(() => {
     const friendParam = new URLSearchParams(window.location.search).get('friend');
@@ -45,10 +44,10 @@ function MainContent() {
     switch (activeTab) {
       case 'dashboard':
         return <DashboardView />;
-      case 'roleplay':
-        return <RoleplayView />;
-      case 'dialogues':
-        return selectedScenarioId ? <DialogueReaderView /> : <DialogueListView />;
+      case 'roadmap':
+        return <RoadmapView />;
+      case 'conversation':
+        return <ConversationHubView />;
       case 'rules':
         return <PronunciationRulesView />;
       case 'exam':

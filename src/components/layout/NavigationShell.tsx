@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import {
   LayoutDashboard,
+  Map,
   Gamepad2,
   MessageSquareText,
   BookOpen,
@@ -44,16 +45,16 @@ const NAV_ITEMS: NavItem[] = [
     activeColor: 'bg-emerald-50 text-emerald-700 border-emerald-300',
   },
   {
-    id: 'roleplay',
-    label: 'Nhập vai',
-    shortLabel: 'Nhập vai',
-    icon: Gamepad2,
-    activeColor: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300',
+    id: 'roadmap',
+    label: 'Lộ trình HSK',
+    shortLabel: 'Lộ trình',
+    icon: Map,
+    activeColor: 'bg-teal-50 text-teal-700 border-teal-300',
   },
   {
-    id: 'dialogues',
-    label: 'Hội thoại',
-    shortLabel: 'Hội thoại',
+    id: 'conversation',
+    label: 'Giao tiếp',
+    shortLabel: 'Giao tiếp',
     icon: MessageSquareText,
     activeColor: 'bg-sky-50 text-sky-700 border-sky-300',
   },
@@ -133,6 +134,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
   const {
     activeTab,
     setActiveTab,
+    openConversation,
     progress,
     vocabularies,
     todayRoleplay,
@@ -256,7 +258,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
               {todayRoleplay && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('roleplay')}
+                  onClick={() => openConversation('roleplay')}
                   className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isTodayRoleplayDone
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'

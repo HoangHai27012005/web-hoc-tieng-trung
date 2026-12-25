@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { resolveScenarioVisuals } from '../../data/sceneVisuals';
 import { ScenarioIcon } from '../common/ScenarioIcon';
 import type { HskLevel } from '../../types';
 
@@ -294,6 +295,11 @@ export const DialogueListView: React.FC = () => {
                     const isCompleted = progress.completedDialogueIds.includes(scenario.id);
                     const accent = getAccentStyle(scenario.accentColor);
                     const levelClass = LEVEL_BADGE_STYLES[scenario.difficulty];
+                    const visuals = resolveScenarioVisuals({
+                      id: scenario.id,
+                      title: scenario.title,
+                      category: scenario.category,
+                    });
 
                     return (
                       <button
@@ -302,31 +308,47 @@ export const DialogueListView: React.FC = () => {
                         onClick={() => setSelectedScenarioId(scenario.id)}
                         className={`group text-left bg-white rounded-2xl border-2 border-slate-200 border-b-4 ${accent.border} overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col`}
                       >
-                        <div className={`h-2.5 w-full bg-gradient-to-r ${accent.header}`} />
-                        <div className="p-5 flex-1 flex flex-col">
-                          <div className="flex items-start justify-between gap-3 mb-3">
-                            <div
-                              className={`w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 ${accent.iconBg}`}
+                        <div className="relative h-32 w-full overflow-hidden bg-slate-100">
+                          <img
+                            src={visuals.sceneImage}
+                            alt={visuals.sceneLabel}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className={`absolute inset-0 bg-gradient-to-t ${visuals.accentGradient}`} />
+                          <div className="absolute top-2.5 right-2.5 flex flex-wrap items-center justify-end gap-1.5">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border shadow-xs backdrop-blur-sm ${levelClass}`}
                             >
-                              <ScenarioIcon icon={scenario.icon} className="w-6 h-6" />
-                            </div>
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${levelClass}`}
-                              >
-                                {scenario.difficulty}
+                              {scenario.difficulty}
+                            </span>
+                            {isCompleted && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-white shadow-xs">
+                                <CheckCircle2 size={13} />
+                                <span>Đã xong</span>
                               </span>
-                              {isCompleted && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-white">
-                                  <CheckCircle2 size={13} />
-                                  <span>Đã xong</span>
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
-
-                          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                            {scenario.category}
+                          <div className="absolute bottom-2 left-3 flex items-center gap-2">
+                            <img
+                              src={visuals.partnerAvatar}
+                              alt={scenario.title}
+                              className="w-9 h-9 rounded-xl object-cover border-2 border-white shadow-sm"
+                            />
+                            <span className="text-[11px] font-extrabold text-white drop-shadow-sm">
+                              {visuals.sceneLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="p-5 flex-1 flex flex-col">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div
+                              className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${accent.iconBg}`}
+                            >
+                              <ScenarioIcon icon={scenario.icon} className="w-4 h-4" />
+                            </div>
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 truncate">
+                              {scenario.category}
+                            </span>
                           </div>
                           <h3 className="text-lg font-black text-slate-800 group-hover:text-emerald-700 transition-colors leading-snug">
                             {scenario.title}

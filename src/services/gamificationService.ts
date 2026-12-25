@@ -57,6 +57,20 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     icon: 'Layers',
     color: '#EC4899',
   },
+  {
+    id: 'first-roadmap-day',
+    title: 'Bước đầu lộ trình',
+    description: 'Hoàn thành ngày học đầu tiên trong Lộ trình HSK 3.0',
+    icon: 'Compass',
+    color: '#14B8A6',
+  },
+  {
+    id: 'roadmap-checkpoint',
+    title: 'Vượt chặng HSK',
+    description: 'Đạt mốc kiểm tra cuối chặng trong Lộ trình HSK 3.0',
+    icon: 'Trophy',
+    color: '#F59E0B',
+  },
 ];
 
 export function getTodayDateKey(date: Date = new Date()): string {
@@ -96,6 +110,9 @@ export function createInitialProgress(): UserProgress {
     completedDialogueIds: [],
     completedRoleplayIds: [],
     completedRoleplayDates: [],
+    completedRoadmapDayIds: [],
+    completedCheckpointIds: [],
+    lightModeDates: [],
     masteredWordIds: [],
     missedWordIds: [],
     quizHistory: [],
@@ -182,6 +199,12 @@ export function evaluateBadges(progress: UserProgress, totalWords: number): stri
   }
   if (totalWords >= 50) {
     earned.add('collector-50');
+  }
+  if (progress.completedRoadmapDayIds.length >= 1) {
+    earned.add('first-roadmap-day');
+  }
+  if (progress.completedCheckpointIds.length >= 1) {
+    earned.add('roadmap-checkpoint');
   }
 
   return Array.from(earned);

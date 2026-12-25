@@ -356,6 +356,19 @@ export function normalizeProgress(raw: Partial<UserProgress> | null | undefined)
     completedRoleplayDates: Array.isArray(raw.completedRoleplayDates)
       ? raw.completedRoleplayDates
       : initial.completedRoleplayDates,
+    completedRoadmapDayIds: Array.isArray(raw.completedRoadmapDayIds)
+      ? Array.from(
+          new Set(raw.completedRoadmapDayIds.filter((v): v is string => typeof v === 'string')),
+        )
+      : initial.completedRoadmapDayIds,
+    completedCheckpointIds: Array.isArray(raw.completedCheckpointIds)
+      ? Array.from(
+          new Set(raw.completedCheckpointIds.filter((v): v is string => typeof v === 'string')),
+        )
+      : initial.completedCheckpointIds,
+    lightModeDates: Array.isArray(raw.lightModeDates)
+      ? Array.from(new Set(raw.lightModeDates.filter((v): v is string => typeof v === 'string')))
+      : initial.lightModeDates,
     masteredWordIds: Array.isArray(raw.masteredWordIds)
       ? raw.masteredWordIds
       : initial.masteredWordIds,

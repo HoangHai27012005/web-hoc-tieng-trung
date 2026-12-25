@@ -5,6 +5,9 @@ import type {
   HskLevel,
   MockExam,
   QuizQuestion,
+  RoadmapAiExpansion,
+  RoadmapDay,
+  RoadmapLevelId,
   VocabWord,
 } from '../types';
 
@@ -392,4 +395,99 @@ export async function generateMockExamWithGemini(params: {
     throw new Error('Gemini không tạo được đề thi hợp lệ. Vui lòng thử lại.');
   }
   return exams[0];
+}
+
+export async function generateRoadmapDayExpansionWithGemini(params: {
+  apiKey: string;
+  model?: string;
+  level: RoadmapLevelId;
+  day: RoadmapDay;
+}): Promise<RoadmapAiExpansion> {
+  const wordsSummary = params.day.words.map((w) => `${w.hanzi} (${w.meaning})`).join(', ');
+  const grammarSummary = params.day.grammarPoints
+    .map((g) => `${g.pattern} - ${g.title}`)
+    .join('; ');
+
+  const prompt = [
+    `Bạn là chuyên gia luyện thi HSK 3.0 (${params.level}) cho người Việt.`,
+    `Chủ đề ngày học: ${params.day.title} (${params.day.theme}).`,
+    `Từ vựng trọng tâm: ${wordsSummary}.`,
+    `Cấu trúc ngữ pháp: ${grammarSummary}.`,
+    'Hãy trả về DUY NHẤT một JSON object đúng cấu trúc sau (không thêm markdown):',
+    '{',
+    '  "extraExamples": [',
+    '    { "hanzi": "...", "pinyin": "...", "meaning": "..." },',
+    '    { "hanzi": "...", "pinyin": "...", "meaning": "..." }',
+    '  ],',
+    '  "extraQuiz": [',
+    '    {',
+    '      "id": "ai-q1",',
+    '      "prompt": "Câu hỏi tiếng Việt rõ ràng hoặc câu điền khuyết tiếng Trung...",',
+    '      "options": ["A", "B", "C", "D"],',
+    '      "correctAnswer": "một phần tử khớp chính xác với options",',
+    '      "explanationVi": "Giải thích ngắn gọn dễ hiểu"',
+    '    },',
+    '    {',
+    '      "id": "ai-q2",',
+    '      "prompt": "...",',
+    '      "options": ["A", "B", "C", "D"],',
+    '      "correctAnswer": "...",',
+    '      "explanationVi": "..."',
+    '    }',
+    '  ],',
+    '  "examTipVi": "Một mẹo ngắn 1-2 câu tránh mất điểm trong đề thi HSK 3.0."',
+    '}',
+  ].join('\n');
+
+  const raw = await callGemini({
+    apiKey: params.apiKey,
+    model: params.model,
+    parts: [{ text: prompt }],
+    jsonMode: true,
+  });
+
+  const parsed = extractJsonPayload(raw) as Partial<RoadmapAiExpansion>;
+  const extraExamples = Array.isArray(parsed.extraExamples)
+    ? parsed.extraExamples
+        .filter(
+          (item) =>
+            item &&
+            typeof item.hanzi === 'string' &&
+            typeof item.pinyin === 'string' &&
+            typeof item.meaning === 'string',
+        )
+        .slice(0, 3)
+    : [];
+
+  const extraQuiz = Array.isArray(parsed.extraQuiz)
+    ? parsed.extraQuiz
+        .filter(
+          (q) =>
+            q &&
+            typeof q.prompt === 'string' &&
+            Array.isArray(q.options) &&
+            q.options.length >= 2 &&
+            typeof q.correctAnswer === 'string' &&
+            q.options.includes(q.correctAnswer),
+        )
+        .map((q, idx) => ({
+          id: q.id || `ai-rm-${Date.now()}-${idx}`,
+          prompt: q.prompt,
+          options: q.options.slice(0, 4),
+          correctAnswer: q.correctAnswer,
+          explanationVi: typeof q.explanationVi === 'string' ? q.explanationVi : 'Đáp án đúng là phương án này.',
+        }))
+        .slice(0, 3)
+    : [];
+
+  const examTipVi =
+    typeof parsed.examTipVi === 'string' && parsed.examTipVi.trim()
+      ? parsed.examTipVi.trim()
+      : 'Chú ý thứ tự từ và sắc thái ngữ cảnh khi làm phần đọc hiểu HSK 3.0.';
+
+  if (extraExamples.length === 0 && extraQuiz.length === 0) {
+    throw new Error('Gemini không tạo được dữ liệu mở rộng hợp lệ. Vui lòng thử lại.');
+  }
+
+  return { extraExamples, extraQuiz, examTipVi };
 }

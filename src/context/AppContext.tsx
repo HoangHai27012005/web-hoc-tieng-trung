@@ -60,6 +60,7 @@ import type {
   ActiveTab,
   AppSettings,
   CheckInResult,
+  ConversationMode,
   DialogueScenario,
   ExportBundle,
   MockExam,
@@ -100,6 +101,9 @@ export interface AppContextValue {
   isLoading: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
+  conversationMode: ConversationMode;
+  setConversationMode: (mode: ConversationMode) => void;
+  openConversation: (mode: ConversationMode, scenarioId?: string | null) => void;
   selectedScenarioId: string | null;
   setSelectedScenarioId: (scenarioId: string | null) => void;
   vocabularies: VocabWord[];
@@ -138,6 +142,9 @@ export interface AppContextValue {
   addRoleplaysBatch: (inputs: NewRoleplayInput[]) => Promise<RoleplayScenario[]>;
   deleteRoleplay: (id: string) => Promise<void>;
   completeRoleplay: (scenarioId: string) => void;
+  completeRoadmapDay: (dayId: string) => void;
+  completeRoadmapCheckpoint: (checkpointId: string) => void;
+  markLightStudyToday: () => void;
   addExamsBatch: (inputs: Array<Omit<MockExam, 'id' | 'createdAt'>>) => Promise<MockExam[]>;
   deleteExam: (id: string) => Promise<void>;
   recordMissedWord: (wordId: string) => void;
@@ -177,6 +184,7 @@ function mergeInputIntoVocab(existing: VocabWord, input: NewVocabInput): VocabWo
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [conversationMode, setConversationMode] = useState<ConversationMode>('roleplay');
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [vocabularies, setVocabularies] = useState<VocabWord[]>([]);
   const [dialogues, setDialogues] = useState<DialogueScenario[]>([]);
@@ -600,6 +608,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setExams((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const openConversation = useCallback(
+    (mode: ConversationMode, scenarioId: string | null = null) => {
+      setConversationMode(mode);
+      setSelectedScenarioId(scenarioId);
+      setActiveTab('conversation');
+    },
+    [],
+  );
+
   const completeRoleplay = useCallback(
     (scenarioId: string) => {
       const today = getTodayDateKey();
@@ -620,6 +637,53 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [commitProgress, showNotice]
   );
+
+  const completeRoadmapDay = useCallback(
+    (dayId: string) => {
+      const alreadyDone = progress.completedRoadmapDayIds.includes(dayId);
+      commitProgress((prev) => {
+        const completedRoadmapDayIds = prev.completedRoadmapDayIds.includes(dayId)
+          ? prev.completedRoadmapDayIds
+          : [...prev.completedRoadmapDayIds, dayId];
+        return {
+          ...prev,
+          completedRoadmapDayIds,
+        };
+      });
+      showNotice(alreadyDone ? 'Đã ôn lại ngày học này!' : 'Hoàn thành ngày học trong lộ trình!');
+    },
+    [progress.completedRoadmapDayIds, commitProgress, showNotice],
+  );
+
+  const completeRoadmapCheckpoint = useCallback(
+    (checkpointId: string) => {
+      commitProgress((prev) => {
+        const completedCheckpointIds = prev.completedCheckpointIds.includes(checkpointId)
+          ? prev.completedCheckpointIds
+          : [...prev.completedCheckpointIds, checkpointId];
+        return {
+          ...prev,
+          completedCheckpointIds,
+        };
+      });
+      showNotice('Xuất sắc! Bạn đã vượt qua mốc kiểm tra chặng!');
+    },
+    [commitProgress, showNotice],
+  );
+
+  const markLightStudyToday = useCallback(() => {
+    const today = getTodayDateKey();
+    commitProgress((prev) => {
+      const lightModeDates = prev.lightModeDates.includes(today)
+        ? prev.lightModeDates
+        : [...prev.lightModeDates, today].slice(-90);
+      return {
+        ...prev,
+        lightModeDates,
+      };
+    });
+    showNotice('Tuyệt vời! Bạn đã giữ nhịp bằng buổi học nhẹ hôm nay.');
+  }, [commitProgress, showNotice]);
 
   const recordQuizResult = useCallback(
     (mode: QuizMode, score: number, total: number): void => {
@@ -1015,6 +1079,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isLoading,
         activeTab,
         setActiveTab,
+        conversationMode,
+        setConversationMode,
+        openConversation,
         selectedScenarioId,
         setSelectedScenarioId,
         vocabularies,
@@ -1053,6 +1120,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addRoleplaysBatch,
         deleteRoleplay,
         completeRoleplay,
+        completeRoadmapDay,
+        completeRoadmapCheckpoint,
+        markLightStudyToday,
         addExamsBatch,
         deleteExam,
         recordMissedWord,
