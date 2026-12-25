@@ -107,6 +107,7 @@ export const QuizView: React.FC = () => {
   const [comboStreak, setComboStreak] = useState(0);
   const [bestCombo, setBestCombo] = useState(0);
   const [hearts, setHearts] = useState(5);
+  const [outOfHearts, setOutOfHearts] = useState(false);
   const [missedEntries, setMissedEntries] = useState<MissedEntry[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -218,6 +219,7 @@ export const QuizView: React.FC = () => {
     setComboStreak(0);
     setBestCombo(0);
     setHearts(5);
+    setOutOfHearts(false);
     setMissedEntries([]);
     setPhase('active');
   };
@@ -251,6 +253,13 @@ export const QuizView: React.FC = () => {
   };
 
   const handleNextQuestion = () => {
+    if (hearts <= 0) {
+      recordQuizResult(selectedMode, score, questions.length);
+      setOutOfHearts(true);
+      setPhase('results');
+      return;
+    }
+
     if (currentIndex + 1 >= questions.length) {
       recordQuizResult(selectedMode, score, questions.length);
       setPhase('results');
@@ -486,20 +495,34 @@ export const QuizView: React.FC = () => {
 
     return (
       <div className="space-y-6 max-w-3xl mx-auto">
-        <div className="bg-white rounded-3xl border-2 border-emerald-200 border-b-4 p-7 md:p-9 text-center space-y-5 shadow-sm">
-          <div className="w-20 h-20 rounded-3xl bg-amber-100 border-2 border-amber-300 text-amber-500 flex items-center justify-center mx-auto">
-            <Trophy size={42} />
+        <div
+          className={`bg-white rounded-3xl border-2 border-b-4 p-7 md:p-9 text-center space-y-5 shadow-sm ${
+            outOfHearts ? 'border-rose-200' : 'border-emerald-200'
+          }`}
+        >
+          <div
+            className={`w-20 h-20 rounded-3xl border-2 flex items-center justify-center mx-auto ${
+              outOfHearts
+                ? 'bg-rose-100 border-rose-300 text-rose-500'
+                : 'bg-amber-100 border-amber-300 text-amber-500'
+            }`}
+          >
+            {outOfHearts ? <Heart size={42} /> : <Trophy size={42} />}
           </div>
           <div className="space-y-1">
             <h1 className="text-2xl md:text-3xl font-black text-slate-900">
-              {percentage >= 80
-                ? 'Xuất sắc! Phong độ cực đỉnh!'
-                : percentage >= 50
-                  ? 'Làm tốt lắm! Tiếp tục phát huy nhé!'
-                  : 'Cố gắng thêm chút nữa nhé!'}
+              {outOfHearts
+                ? 'Bạn đã hết lượt tim — hãy ôn lại rồi thử lại nhé!'
+                : percentage >= 80
+                  ? 'Xuất sắc! Phong độ cực đỉnh!'
+                  : percentage >= 50
+                    ? 'Làm tốt lắm! Tiếp tục phát huy nhé!'
+                    : 'Cố gắng thêm chút nữa nhé!'}
             </h1>
             <p className="text-slate-500 font-semibold">
-              Kết quả bài kiểm tra đã được lưu vào hồ sơ tiến độ của bạn.
+              {outOfHearts
+                ? `Bạn đã hoàn thành ${Math.min(currentIndex + 1, questions.length)}/${questions.length} câu trước khi hết tim. Hãy xem lại các câu sai bên dưới nhé.`
+                : 'Kết quả bài kiểm tra đã được lưu vào hồ sơ tiến độ của bạn.'}
             </p>
           </div>
 
@@ -735,9 +758,9 @@ export const QuizView: React.FC = () => {
                 onClick={handleNextQuestion}
                 className="btn-gamified inline-flex items-center gap-2 px-7 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-black text-sm border-b-4 border-sky-700 cursor-pointer"
               >
-                <span>
-                  {currentIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp theo'}
-                </span>
+              <span>
+                {hearts <= 0 || currentIndex + 1 >= questions.length ? 'Xem kết quả' : 'Câu tiếp theo'}
+              </span>
                 <ArrowRight size={17} />
               </button>
             </div>

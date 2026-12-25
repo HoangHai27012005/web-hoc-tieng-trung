@@ -55,9 +55,77 @@ create table if not exists public.squad_members (
   primary key (squad_id, user_id)
 );
 
+create unique index if not exists friendships_pair_unique_idx
+  on public.friendships (least(user_id, friend_id), greatest(user_id, friend_id));
+
+do $$
+begin
+  alter table public.friendships
+    add constraint friendships_no_self_check check (user_id <> friend_id);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.nudges
+    add constraint nudges_no_self_check check (from_user_id <> to_user_id);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.nudges
+    add constraint nudges_message_length_check check (char_length(message) between 1 and 280);
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.profiles
+    add constraint profiles_tag_name_format_check check (tag_name is null or tag_name ~ '^[a-z0-9_]{3,24}$');
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.profiles
+    add constraint profiles_display_name_length_check check (char_length(btrim(display_name)) between 1 and 40);
+exception when duplicate_object then null;
+end $$;
+
+create or replace function public.enforce_squad_member_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from public.squads where id = new.squad_id for update;
+  if exists (
+    select 1
+    from public.squad_members
+    where squad_id = new.squad_id and user_id = new.user_id
+  ) then
+    return new;
+  end if;
+  if (select count(*) from public.squad_members where squad_id = new.squad_id) >= 5 then
+    raise exception 'Nhóm học đã đủ tối đa 5 thành viên.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_squad_member_limit_trigger on public.squad_members;
+create trigger enforce_squad_member_limit_trigger
+  before insert on public.squad_members
+  for each row
+  execute function public.enforce_squad_member_limit();
+
 create index if not exists friendships_user_id_idx on public.friendships (user_id);
 create index if not exists friendships_friend_id_idx on public.friendships (friend_id);
+create index if not exists nudges_from_user_id_idx on public.nudges (from_user_id);
 create index if not exists nudges_to_user_id_idx on public.nudges (to_user_id);
+create index if not exists squads_owner_id_idx on public.squads (owner_id);
 create index if not exists squad_members_user_id_idx on public.squad_members (user_id);
 
 alter table public.profiles enable row level security;
@@ -78,50 +146,57 @@ create policy "profiles_insert_own"
   on public.profiles
   for insert
   to authenticated
-  with check (auth.uid() = id);
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own"
   on public.profiles
   for update
   to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "friendships_select_own" on public.friendships;
 create policy "friendships_select_own"
   on public.friendships
   for select
   to authenticated
-  using (auth.uid() = user_id or auth.uid() = friend_id);
+  using ((select auth.uid()) = user_id or (select auth.uid()) = friend_id);
 
 drop policy if exists "friendships_insert_own" on public.friendships;
 create policy "friendships_insert_own"
   on public.friendships
   for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "friendships_delete_own" on public.friendships;
 create policy "friendships_delete_own"
   on public.friendships
   for delete
   to authenticated
-  using (auth.uid() = user_id or auth.uid() = friend_id);
+  using ((select auth.uid()) = user_id or (select auth.uid()) = friend_id);
 
 drop policy if exists "nudges_select_own" on public.nudges;
 create policy "nudges_select_own"
   on public.nudges
   for select
   to authenticated
-  using (auth.uid() = to_user_id or auth.uid() = from_user_id);
+  using ((select auth.uid()) = to_user_id or (select auth.uid()) = from_user_id);
 
 drop policy if exists "nudges_insert_own" on public.nudges;
 create policy "nudges_insert_own"
   on public.nudges
   for insert
   to authenticated
-  with check (auth.uid() = from_user_id);
+  with check ((select auth.uid()) = from_user_id);
+
+drop policy if exists "nudges_delete_recipient" on public.nudges;
+create policy "nudges_delete_recipient"
+  on public.nudges
+  for delete
+  to authenticated
+  using ((select auth.uid()) = to_user_id);
 
 drop policy if exists "squads_select_authenticated" on public.squads;
 create policy "squads_select_authenticated"
@@ -135,14 +210,14 @@ create policy "squads_insert_own"
   on public.squads
   for insert
   to authenticated
-  with check (auth.uid() = owner_id);
+  with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "squads_delete_own" on public.squads;
 create policy "squads_delete_own"
   on public.squads
   for delete
   to authenticated
-  using (auth.uid() = owner_id);
+  using ((select auth.uid()) = owner_id);
 
 drop policy if exists "squad_members_select_authenticated" on public.squad_members;
 create policy "squad_members_select_authenticated"
@@ -156,14 +231,14 @@ create policy "squad_members_insert_own"
   on public.squad_members
   for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "squad_members_delete_own" on public.squad_members;
 create policy "squad_members_delete_own"
   on public.squad_members
   for delete
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 create table if not exists public.user_cloud_backups (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -178,29 +253,29 @@ create policy "user_cloud_backups_select_own"
   on public.user_cloud_backups
   for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "user_cloud_backups_insert_own" on public.user_cloud_backups;
 create policy "user_cloud_backups_insert_own"
   on public.user_cloud_backups
   for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "user_cloud_backups_update_own" on public.user_cloud_backups;
 create policy "user_cloud_backups_update_own"
   on public.user_cloud_backups
   for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "user_cloud_backups_delete_own" on public.user_cloud_backups;
 create policy "user_cloud_backups_delete_own"
   on public.user_cloud_backups
   for delete
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -214,7 +289,7 @@ create policy "admin_users_select_own"
   on public.admin_users
   for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 create table if not exists public.shared_content (
   id text primary key,
@@ -225,6 +300,7 @@ create table if not exists public.shared_content (
 );
 
 create index if not exists shared_content_type_idx on public.shared_content (content_type);
+create index if not exists shared_content_updated_by_idx on public.shared_content (updated_by);
 create index if not exists shared_content_updated_at_idx on public.shared_content (updated_at desc);
 
 alter table public.shared_content enable row level security;
@@ -241,22 +317,32 @@ create policy "shared_content_insert_admin"
   on public.shared_content
   for insert
   to authenticated
-  with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
+  with check (exists (select 1 from public.admin_users where user_id = (select auth.uid())));
 
 drop policy if exists "shared_content_update_admin" on public.shared_content;
 create policy "shared_content_update_admin"
   on public.shared_content
   for update
   to authenticated
-  using (exists (select 1 from public.admin_users where user_id = auth.uid()))
-  with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
+  using (exists (select 1 from public.admin_users where user_id = (select auth.uid())))
+  with check (exists (select 1 from public.admin_users where user_id = (select auth.uid())));
 
 drop policy if exists "shared_content_delete_admin" on public.shared_content;
 create policy "shared_content_delete_admin"
   on public.shared_content
   for delete
   to authenticated
-  using (exists (select 1 from public.admin_users where user_id = auth.uid()));
+  using (exists (select 1 from public.admin_users where user_id = (select auth.uid())));
+
+revoke all on table public.profiles from anon, authenticated;
+revoke all on table public.friendships from anon, authenticated;
+revoke all on table public.nudges from anon, authenticated;
+revoke all on table public.squads from anon, authenticated;
+revoke all on table public.squad_members from anon, authenticated;
+revoke all on table public.user_cloud_backups from anon, authenticated;
+revoke all on table public.admin_users from anon, authenticated;
+revoke all on table public.shared_content from anon, authenticated;
+revoke all on function public.enforce_squad_member_limit() from public, anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.shared_content to anon, authenticated;
@@ -264,7 +350,7 @@ grant insert, update, delete on public.shared_content to authenticated;
 grant select on public.admin_users to authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, delete on public.friendships to authenticated;
-grant select, insert on public.nudges to authenticated;
+grant select, insert, delete on public.nudges to authenticated;
 grant select, insert, delete on public.squads to authenticated;
 grant select, insert, delete on public.squad_members to authenticated;
 grant select, insert, update, delete on public.user_cloud_backups to authenticated;`;
@@ -446,9 +532,59 @@ export function createSocialClient(url: string, anonKey: string): SupabaseClient
   });
 }
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+export function translateAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('banned')) {
+    return 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ quản trị viên.';
+  }
+  if (lower.includes('invalid login credentials') || lower.includes('invalid credentials')) {
+    return 'Email hoặc mật khẩu chưa chính xác.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Email chưa được xác nhận. Vui lòng kiểm tra hộp thư (hoặc thư rác) để xác nhận.';
+  }
+  if (lower.includes('already registered') || lower.includes('already exists')) {
+    return 'Email này đã được đăng ký. Hãy chuyển sang tab Đăng nhập.';
+  }
+  if (
+    lower.includes('password should be at least') ||
+    lower.includes('weak password') ||
+    lower.includes('password is too weak')
+  ) {
+    return 'Mật khẩu quá yếu. Vui lòng dùng ít nhất 6 ký tự.';
+  }
+  if (
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('over_email_send_rate_limit')
+  ) {
+    return 'Bạn thao tác quá nhanh. Vui lòng chờ một lát rồi thử lại.';
+  }
+  if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
+    return 'Địa chỉ email không hợp lệ.';
+  }
+  if (lower.includes('signups not allowed') || lower.includes('signup is disabled')) {
+    return 'Tính năng đăng ký hiện đang tạm khóa.';
+  }
+  return 'Không thể hoàn tất xác thực. Vui lòng thử lại sau.';
+}
+
 export async function getSocialUser(client: SupabaseClient): Promise<User | null> {
   const { data, error } = await client.auth.getUser();
   if (error) {
+    const status = (error as { status?: number }).status;
+    const message = (error.message || '').toLowerCase();
+    const shouldSignOut =
+      status === 401 ||
+      status === 403 ||
+      /banned|invalid|expired|unauthorized|jwt|session_not_found|sub claim/.test(message);
+    if (shouldSignOut) {
+      await client.auth.signOut().catch(() => undefined);
+    }
     return null;
   }
   return data.user ?? null;
@@ -484,7 +620,7 @@ export async function signUpSocial(
   });
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error(translateAuthError(error.message));
   }
 
   return {
@@ -504,7 +640,11 @@ export async function signInSocial(
   });
 
   if (error || !data.user) {
-    throw new Error(error?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.');
+    throw new Error(
+      error?.message
+        ? translateAuthError(error.message)
+        : 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.'
+    );
   }
 
   return data.user;
@@ -528,6 +668,7 @@ export async function syncMyProfile(
     lastCheckInDate: string | null;
     masteredCount: number;
     roleplayCount: number;
+    skipStatsUpdate?: boolean;
   }
 ): Promise<SocialProfile> {
   const { data: existingData, error: fetchError } = await client
@@ -551,13 +692,16 @@ export async function syncMyProfile(
   if (existing) {
     const updatePayload: Record<string, unknown> = {
       display_name: safeDisplayName,
-      streak_days: params.streakDays,
-      longest_streak: params.longestStreak,
-      last_check_in_date: params.lastCheckInDate,
-      mastered_count: params.masteredCount,
-      roleplay_count: params.roleplayCount,
       updated_at: nowIso,
     };
+
+    if (!params.skipStatsUpdate) {
+      updatePayload.streak_days = params.streakDays;
+      updatePayload.longest_streak = params.longestStreak;
+      updatePayload.last_check_in_date = params.lastCheckInDate;
+      updatePayload.mastered_count = params.masteredCount;
+      updatePayload.roleplay_count = params.roleplayCount;
+    }
 
     if (!existing.tag_name || !existing.tag_name.trim()) {
       const derivedFromCode = existing.friend_code
@@ -654,7 +798,7 @@ export async function updateProfileIdentity(
   const { data: conflictData, error: conflictError } = await client
     .from('profiles')
     .select('id')
-    .ilike('tag_name', tagCheck.normalized)
+    .ilike('tag_name', escapeLikePattern(tagCheck.normalized))
     .neq('id', userId)
     .maybeSingle();
 
@@ -666,16 +810,17 @@ export async function updateProfileIdentity(
     throw new Error(`Tag #${tagCheck.normalized} đã có người dùng. Hãy chọn tag khác nhé!`);
   }
 
+  const nowIso = new Date().toISOString();
   const { data: updated, error: updateError } = await client
     .from('profiles')
     .update({
       display_name: cleanName,
       tag_name: tagCheck.normalized,
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     })
     .eq('id', userId)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (updateError) {
     const code = (updateError as { code?: string }).code;
@@ -685,7 +830,44 @@ export async function updateProfileIdentity(
     throw new Error(updateError.message);
   }
 
-  if (!updated) {
+  let savedProfile = updated as SocialProfile | null;
+
+  if (!savedProfile) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const friendCode = generateRandomCode('#HZ-', 4);
+      const { data: inserted, error: insertError } = await client
+        .from('profiles')
+        .insert({
+          id: userId,
+          display_name: cleanName,
+          friend_code: friendCode,
+          tag_name: tagCheck.normalized,
+          updated_at: nowIso,
+        })
+        .select('*')
+        .single();
+
+      if (!insertError && inserted) {
+        savedProfile = inserted as SocialProfile;
+        break;
+      }
+
+      const code = (insertError as { code?: string } | null)?.code;
+      const details = `${insertError?.message ?? ''} ${(insertError as { details?: string } | null)?.details ?? ''}`.toLowerCase();
+      if (code === '23505') {
+        if (details.includes('tag_name')) {
+          throw new Error(`Tag #${tagCheck.normalized} đã có người dùng. Hãy chọn tag khác nhé!`);
+        }
+        if (details.includes('friend_code')) {
+          continue;
+        }
+        throw new Error('Hồ sơ vừa được tạo đồng thời. Vui lòng thử lại.');
+      }
+      throw new Error(insertError?.message || 'Không thể tạo hồ sơ học tập.');
+    }
+  }
+
+  if (!savedProfile) {
     throw new Error('Không thể cập nhật thông tin cá nhân.');
   }
 
@@ -698,14 +880,14 @@ export async function updateProfileIdentity(
     })
     .catch(() => undefined);
 
-  return updated as SocialProfile;
+  return savedProfile;
 }
 
 export async function addFriendByCode(
   client: SupabaseClient,
   myUserId: string,
   rawInput: string
-): Promise<SocialProfile> {
+): Promise<SocialProfile & { alreadyExists?: boolean }> {
   const trimmed = rawInput.trim();
   if (!trimmed) {
     throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
@@ -722,7 +904,7 @@ export async function addFriendByCode(
   const { data: byTagData, error: byTagError } = await client
     .from('profiles')
     .select('*')
-    .ilike('tag_name', tagPart.toLowerCase())
+    .ilike('tag_name', escapeLikePattern(tagPart.toLowerCase()))
     .maybeSingle();
 
   if (byTagError) {
@@ -770,18 +952,23 @@ export async function addFriendByCode(
     throw new Error(checkError.message);
   }
 
-  if (!existingRows || existingRows.length === 0) {
-    const { error: insertError } = await client.from('friendships').insert({
-      user_id: myUserId,
-      friend_id: target.id,
-    });
-
-    if (insertError) {
-      throw new Error(insertError.message);
-    }
+  if (existingRows && existingRows.length > 0) {
+    return { ...target, alreadyExists: true };
   }
 
-  return target;
+  const { error: insertError } = await client.from('friendships').insert({
+    user_id: myUserId,
+    friend_id: target.id,
+  });
+
+  if (insertError) {
+    if ((insertError as { code?: string }).code === '23505') {
+      return { ...target, alreadyExists: true };
+    }
+    throw new Error(insertError.message);
+  }
+
+  return { ...target, alreadyExists: false };
 }
 
 export async function fetchFriends(
@@ -997,6 +1184,7 @@ export async function createStudySquad(
   });
 
   if (memberError) {
+    await client.from('squads').delete().eq('id', createdSquad.id);
     throw new Error(memberError.message);
   }
 
@@ -1008,7 +1196,7 @@ export async function joinStudySquad(
   client: SupabaseClient,
   myUserId: string,
   inviteCode: string
-): Promise<StudySquadWithMembers> {
+): Promise<StudySquadWithMembers & { alreadyExists?: boolean }> {
   const normalized = normalizeInviteCode(inviteCode);
   if (!normalized) {
     throw new Error('Vui lòng nhập mã mời nhóm học.');
@@ -1041,23 +1229,30 @@ export async function joinStudySquad(
   const existingMembers = (existingMembersData ?? []) as SquadMemberRow[];
   const alreadyInSquad = existingMembers.some((member) => member.user_id === myUserId);
 
-  if (!alreadyInSquad) {
-    if (existingMembers.length >= MAX_SQUAD_MEMBERS) {
-      throw new Error(`Nhóm học đã đạt tối đa ${MAX_SQUAD_MEMBERS} thành viên.`);
-    }
+  if (alreadyInSquad) {
+    const hydrated = await hydrateSquads(client, [squad]);
+    return { ...hydrated[0], alreadyExists: true };
+  }
 
-    const { error: joinError } = await client.from('squad_members').insert({
-      squad_id: squad.id,
-      user_id: myUserId,
-    });
+  if (existingMembers.length >= MAX_SQUAD_MEMBERS) {
+    throw new Error(`Nhóm học đã đạt tối đa ${MAX_SQUAD_MEMBERS} thành viên.`);
+  }
 
-    if (joinError) {
-      throw new Error(joinError.message);
+  const { error: joinError } = await client.from('squad_members').insert({
+    squad_id: squad.id,
+    user_id: myUserId,
+  });
+
+  if (joinError) {
+    if ((joinError as { code?: string }).code === '23505') {
+      const hydrated = await hydrateSquads(client, [squad]);
+      return { ...hydrated[0], alreadyExists: true };
     }
+    throw new Error(joinError.message);
   }
 
   const hydrated = await hydrateSquads(client, [squad]);
-  return hydrated[0];
+  return { ...hydrated[0], alreadyExists: false };
 }
 
 export async function fetchMySquads(
@@ -1107,6 +1302,27 @@ export async function leaveStudySquad(
 
   if (error) {
     throw new Error(error.message);
+  }
+
+  try {
+    const { data: squadRow } = await client
+      .from('squads')
+      .select('owner_id')
+      .eq('id', squadId)
+      .maybeSingle();
+
+    if (squadRow && (squadRow as { owner_id: string }).owner_id === myUserId) {
+      const { count } = await client
+        .from('squad_members')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('squad_id', squadId);
+
+      if (count === 0) {
+        await client.from('squads').delete().eq('id', squadId).eq('owner_id', myUserId);
+      }
+    }
+  } catch {
+    return;
   }
 }
 

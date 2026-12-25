@@ -104,13 +104,14 @@ export const FlashcardView: React.FC = () => {
       queueMode === 'due'
         ? getDueWords(vocabularies)
         : queueMode === 'weak'
-          ? weakWords.slice(0, 10)
+          ? weakWords
           : vocabularies;
-    return base.filter((word) => {
+    const filtered = base.filter((word) => {
       const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
       const matchesCategory = categoryFilter === 'ALL' || word.category === categoryFilter;
       return matchesLevel && matchesCategory;
     });
+    return queueMode === 'weak' ? filtered.slice(0, 10) : filtered;
   }, [vocabularies, queueMode, weakWords, levelFilter, categoryFilter]);
 
   useEffect(() => {
@@ -121,6 +122,15 @@ export const FlashcardView: React.FC = () => {
     setReviewedCount(0);
     setSessionComplete(false);
   }, [queueMode, levelFilter, categoryFilter, sessionKey]);
+
+  useEffect(() => {
+    if (sessionQueue.length === 0 && !sessionComplete && filteredPool.length > 0) {
+      setSessionQueue(filteredPool);
+      setCurrentIndex(0);
+      setIsFlipped(false);
+      setShowHint(false);
+    }
+  }, [filteredPool, sessionQueue.length, sessionComplete]);
 
   const currentCard = sessionQueue[currentIndex] ?? null;
 

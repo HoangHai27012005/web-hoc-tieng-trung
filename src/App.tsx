@@ -15,6 +15,7 @@ import { ListeningView } from './components/listening/ListeningView';
 import { FriendsView } from './components/friends/FriendsView';
 import { ImportStudioView } from './components/import/ImportStudioView';
 import { ContentManagerView } from './components/manager/ContentManagerView';
+import { AdminAccountsView } from './components/admin/AdminAccountsView';
 import { SettingsView } from './components/settings/SettingsView';
 
 function MainContent() {
@@ -66,6 +67,8 @@ function MainContent() {
         return <ImportStudioView />;
       case 'manager':
         return <ContentManagerView />;
+      case 'accounts':
+        return <AdminAccountsView />;
       case 'settings':
         return <SettingsView />;
       default:

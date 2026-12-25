@@ -21,9 +21,9 @@ function getLastSevenDays(): { dateKey: string; dayLabel: string }[] {
 }
 
 export const DailyCheckInModal: React.FC = () => {
-  const { checkInModal, dismissCheckInModal, progress, openConversation } = useApp();
+  const { checkInModal, dismissCheckInModal, progress, openConversation, isAdmin } = useApp();
 
-  if (!checkInModal) {
+  if (!checkInModal || isAdmin) {
     return null;
   }
 

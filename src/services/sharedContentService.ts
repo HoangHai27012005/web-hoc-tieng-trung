@@ -222,7 +222,7 @@ export async function unpublishSharedContentItem(
 export function mergeSharedVocabularies(
   local: VocabWord[],
   remote: VocabWord[],
-  seedIds: Set<string>
+  seedVocabById: Map<string, VocabWord>
 ): VocabWord[] {
   const remoteIds = new Set(remote.map((item) => item.id));
   const keptLocal: VocabWord[] = [];
@@ -230,12 +230,23 @@ export function mergeSharedVocabularies(
   for (const item of local) {
     const trackedId = item.adminContentId ?? item.id;
     if (item.isAdminPublished && !remoteIds.has(trackedId)) {
-      if (seedIds.has(item.id)) {
+      const seedVersion = seedVocabById.get(item.id);
+      if (seedVersion) {
+        keptLocal.push({
+          ...seedVersion,
+          isAdminPublished: false,
+          adminContentId: undefined,
+          srs: item.srs,
+        });
+        continue;
+      }
+      if (item.adminContentId && item.adminContentId !== item.id) {
         keptLocal.push({
           ...item,
           isAdminPublished: false,
           adminContentId: undefined,
         });
+        continue;
       }
       continue;
     }

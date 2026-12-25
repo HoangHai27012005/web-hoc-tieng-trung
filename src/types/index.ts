@@ -15,6 +15,7 @@ export type ActiveTab =
   | 'friends'
   | 'import'
   | 'manager'
+  | 'accounts'
   | 'settings';
 
 export type SrsRating = 'again' | 'hard' | 'good' | 'easy';
@@ -374,4 +375,30 @@ export interface SharedContentBundle {
   exams: MockExam[];
   publishedIds: string[];
   latestUpdatedAt: string | null;
+}
+
+export interface AdminManagedUser {
+  id: string;
+  email: string;
+  displayName: string;
+  tagName: string | null;
+  friendCode: string | null;
+  isAdmin: boolean;
+  isBanned: boolean;
+  bannedUntil: string | null;
+  emailConfirmed: boolean;
+  createdAt: string;
+  lastSignInAt: string | null;
+  lastSyncAt: string | null;
+  streakDays: number;
+  longestStreak: number;
+  masteredCount: number;
+  roleplayCount: number;
+}
+
+export interface AdminUsersStats {
+  totalUsers: number;
+  adminCount: number;
+  bannedCount: number;
+  activeLast7DaysCount: number;
 }

@@ -125,6 +125,7 @@ export const ContentManagerView: React.FC = () => {
   const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
   const [editingDialogue, setEditingDialogue] = useState<DialogueScenario | null>(null);
   const [publishDialogueOnSave, setPublishDialogueOnSave] = useState(true);
+  const [focusWordQuery, setFocusWordQuery] = useState('');
   const [dialogueForm, setDialogueForm] = useState<DialogueFormState>({
     title: '',
     subtitle: '',
@@ -218,6 +219,20 @@ export const ContentManagerView: React.FC = () => {
     setIsVocabModalOpen(true);
   };
 
+  const matchingFocusWords = useMemo(() => {
+    const query = focusWordQuery.trim().toLowerCase();
+    if (!query) {
+      return vocabularies;
+    }
+    return vocabularies.filter(
+      (word) =>
+        word.hanzi.toLowerCase().includes(query) ||
+        word.pinyin.toLowerCase().includes(query) ||
+        word.meaning.toLowerCase().includes(query) ||
+        word.category.toLowerCase().includes(query),
+    );
+  }, [vocabularies, focusWordQuery]);
+
   const handleSaveVocab = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!vocabForm.hanzi.trim() || !vocabForm.meaning.trim()) {
@@ -238,34 +253,58 @@ export const ContentManagerView: React.FC = () => {
       contextNotes: vocabForm.contextNotes.trim() || undefined,
     };
 
-    if (editingWord) {
-      const updatedWord: VocabWord = {
-        ...editingWord,
-        ...payload,
-      };
-      await updateVocabulary(updatedWord);
-      if (isAdmin && publishVocabOnSave) {
-        await publishVocabulariesToServer([updatedWord]).catch(() => undefined);
+    try {
+      if (editingWord) {
+        const contentId = editingWord.adminContentId ?? editingWord.id;
+        const wasPublished = Boolean(
+          editingWord.isAdminPublished || publishedIdSet.has(contentId),
+        );
+        const updatedWord: VocabWord = {
+          ...editingWord,
+          ...payload,
+        };
+        await updateVocabulary(updatedWord, { syncToServer: false });
+        if (isAdmin) {
+          if (publishVocabOnSave) {
+            await publishVocabulariesToServer([updatedWord]);
+          } else if (wasPublished) {
+            await unpublishContentFromServer('vocab', contentId);
+          }
+        }
+      } else {
+        const createdWord = await addVocabulary(payload);
+        if (isAdmin && publishVocabOnSave) {
+          await publishVocabulariesToServer([createdWord]);
+        }
       }
-    } else {
-      const createdWord = await addVocabulary(payload);
-      if (isAdmin && publishVocabOnSave) {
-        await publishVocabulariesToServer([createdWord]).catch(() => undefined);
-      }
+      setIsVocabModalOpen(false);
+    } catch (err) {
+      showNotice(
+        err instanceof Error
+          ? err.message
+          : 'Không thể lưu hoặc đồng bộ từ vựng lên máy chủ.',
+      );
     }
-    setIsVocabModalOpen(false);
   };
 
-  const handleDeleteVocab = (word: VocabWord) => {
+  const handleDeleteVocab = async (word: VocabWord) => {
     const confirmed = window.confirm(`Bạn có chắc muốn xóa từ "${word.hanzi}" không?`);
-    if (confirmed) {
-      deleteVocabulary(word.id);
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await deleteVocabulary(word.id);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Không thể xóa từ vựng này.',
+      );
     }
   };
 
   const openAddDialogueModal = () => {
     setEditingDialogue(null);
     setPublishDialogueOnSave(true);
+    setFocusWordQuery('');
     setDialogueForm({
       title: '',
       subtitle: '',
@@ -284,6 +323,7 @@ export const ContentManagerView: React.FC = () => {
     setPublishDialogueOnSave(
       Boolean(scenario.isAdminPublished || publishedIdSet.has(scenario.id)),
     );
+    setFocusWordQuery('');
     setDialogueForm({
       title: scenario.title,
       subtitle: scenario.subtitle,
@@ -378,30 +418,52 @@ export const ContentManagerView: React.FC = () => {
       isCustom: editingDialogue ? editingDialogue.isCustom : true,
     };
 
-    if (editingDialogue) {
-      const updatedScenario: DialogueScenario = {
-        ...editingDialogue,
-        ...payload,
-      };
-      await updateDialogue(updatedScenario);
-      if (isAdmin && publishDialogueOnSave) {
-        await publishDialogueToServer(updatedScenario).catch(() => undefined);
+    try {
+      if (editingDialogue) {
+        const wasPublished = Boolean(
+          editingDialogue.isAdminPublished || publishedIdSet.has(editingDialogue.id),
+        );
+        const updatedScenario: DialogueScenario = {
+          ...editingDialogue,
+          ...payload,
+        };
+        await updateDialogue(updatedScenario, { syncToServer: false });
+        if (isAdmin) {
+          if (publishDialogueOnSave) {
+            await publishDialogueToServer(updatedScenario);
+          } else if (wasPublished) {
+            await unpublishContentFromServer('dialogue', editingDialogue.id);
+          }
+        }
+      } else {
+        const createdScenario = await addDialogue(payload);
+        if (isAdmin && publishDialogueOnSave) {
+          await publishDialogueToServer(createdScenario);
+        }
       }
-    } else {
-      const createdScenario = await addDialogue(payload);
-      if (isAdmin && publishDialogueOnSave) {
-        await publishDialogueToServer(createdScenario).catch(() => undefined);
-      }
+      setIsDialogueModalOpen(false);
+    } catch (err) {
+      showNotice(
+        err instanceof Error
+          ? err.message
+          : 'Không thể lưu hoặc đồng bộ hội thoại lên máy chủ.',
+      );
     }
-    setIsDialogueModalOpen(false);
   };
 
-  const handleDeleteDialogue = (scenario: DialogueScenario) => {
+  const handleDeleteDialogue = async (scenario: DialogueScenario) => {
     const confirmed = window.confirm(
       `Bạn có chắc muốn xóa hội thoại "${scenario.title}" không?`
     );
-    if (confirmed) {
-      deleteDialogue(scenario.id);
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await deleteDialogue(scenario.id);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Không thể xóa hội thoại này.',
+      );
     }
   };
 
@@ -890,7 +952,13 @@ export const ContentManagerView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             if (window.confirm(`Bạn có chắc muốn xóa kịch bản "${scenario.title}"?`)) {
-                              void deleteRoleplay(scenario.id);
+                              void deleteRoleplay(scenario.id).catch((err) => {
+                                showNotice(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Không thể xóa kịch bản nhập vai.',
+                                );
+                              });
                             }
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
@@ -997,7 +1065,13 @@ export const ContentManagerView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             if (window.confirm(`Bạn có chắc muốn xóa đề thi "${exam.title}"?`)) {
-                              void deleteExam(exam.id);
+                              void deleteExam(exam.id).catch((err) => {
+                                showNotice(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Không thể xóa đề thi này.',
+                                );
+                              });
                             }
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
@@ -1440,28 +1514,68 @@ export const ContentManagerView: React.FC = () => {
                       className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white text-xs"
                     />
 
-                    <div>
-                      <p className="text-[11px] font-extrabold text-slate-500 mb-1.5">
-                        Từ vựng trọng tâm trong câu (bấm để chọn):
-                      </p>
-                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl bg-white border border-slate-200">
-                        {vocabularies.slice(0, 40).map((word) => {
-                          const selected = line.focusWordIds.includes(word.id);
+                    <div className="space-y-1.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                        <p className="text-[11px] font-extrabold text-slate-500">
+                          Từ vựng trọng tâm trong câu (bấm để chọn):
+                        </p>
+                        <div className="relative sm:w-56">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={focusWordQuery}
+                            onChange={(e) => setFocusWordQuery(e.target.value)}
+                            placeholder="Tìm chữ Hán, Pinyin, nghĩa..."
+                            className="w-full pl-8 pr-2.5 py-1 rounded-lg border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-[11px] font-semibold"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl bg-white border border-slate-200">
+                        {(() => {
+                          const selectedIds = new Set(line.focusWordIds);
+                          const selectedWords = vocabularies.filter((w) => selectedIds.has(w.id));
+                          const matchingUnselected = matchingFocusWords
+                            .filter((w) => !selectedIds.has(w.id))
+                            .slice(0, 100);
+                          const visibleWords = [...selectedWords, ...matchingUnselected];
+                          const hiddenCount =
+                            matchingFocusWords.filter((w) => !selectedIds.has(w.id)).length -
+                            matchingUnselected.length;
+                          if (visibleWords.length === 0) {
+                            return (
+                              <span className="text-[11px] font-semibold text-slate-400 px-1">
+                                Không tìm thấy từ vựng phù hợp.
+                              </span>
+                            );
+                          }
                           return (
-                            <button
-                              key={word.id}
-                              type="button"
-                              onClick={() => handleToggleLineFocusWord(line.id, word.id)}
-                              className={`px-2 py-0.5 rounded-lg text-xs font-hanzi font-bold border transition-colors cursor-pointer ${
-                                selected
-                                  ? 'bg-emerald-500 text-white border-emerald-600'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50'
-                              }`}
-                            >
-                              {word.hanzi}
-                            </button>
+                            <>
+                              {visibleWords.map((word) => {
+                                const selected = selectedIds.has(word.id);
+                                return (
+                                  <button
+                                    key={word.id}
+                                    type="button"
+                                    title={`${word.pinyin} — ${word.meaning}`}
+                                    onClick={() => handleToggleLineFocusWord(line.id, word.id)}
+                                    className={`px-2 py-0.5 rounded-lg text-xs font-hanzi font-bold border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-emerald-500 text-white border-emerald-600'
+                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50'
+                                    }`}
+                                  >
+                                    {word.hanzi}
+                                  </button>
+                                );
+                              })}
+                              {hiddenCount > 0 && (
+                                <span className="self-center text-[10px] font-semibold text-slate-400 px-1">
+                                  +{hiddenCount} từ khác (gõ từ khóa để lọc)
+                                </span>
+                              )}
+                            </>
                           );
-                        })}
+                        })()}
                       </div>
                     </div>
                   </div>

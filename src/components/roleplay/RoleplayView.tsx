@@ -381,6 +381,7 @@ export const RoleplayView: React.FC = () => {
   } = useApp();
 
   const [publishAsAdmin, setPublishAsAdmin] = useState(true);
+  const [publishingRoleplayId, setPublishingRoleplayId] = useState<string | null>(null);
   const publishedIdSet = useMemo(() => new Set(publishedContentIds), [publishedContentIds]);
 
   const [hubTab, setHubTab] = useState<HubTab>('today');
@@ -685,16 +686,33 @@ export const RoleplayView: React.FC = () => {
         return;
       }
       const saved = await addRoleplaysBatch(parsed);
+      let publishedOk = true;
+      let publishErrorMessage: string | null = null;
       if (isAdmin && publishAsAdmin && saved.length > 0) {
-        await publishRoleplaysToServer(saved).catch(() => undefined);
+        try {
+          await publishRoleplaysToServer(saved);
+        } catch (pubError) {
+          publishedOk = false;
+          publishErrorMessage =
+            pubError instanceof Error
+              ? pubError.message
+              : 'Không thể phát hành kịch bản lên máy chủ.';
+        }
       }
       setImportedScenarios(saved);
       setJsonInput('');
-      showNotice(
-        isAdmin && publishAsAdmin
-          ? `Đã nạp và phát hành ${saved.length} kịch bản cho mọi người!`
-          : `Đã nạp thành công ${saved.length} kịch bản nhập vai mới!`,
-      );
+      if (isAdmin && publishAsAdmin && saved.length > 0) {
+        if (publishedOk) {
+          showNotice(`Đã nạp và phát hành ${saved.length} kịch bản cho mọi người!`);
+        } else {
+          setImportError(
+            `Đã nạp ${saved.length} kịch bản vào máy nhưng phát hành lên máy chủ thất bại: ${publishErrorMessage}`,
+          );
+          showNotice('Đã nạp kịch bản vào máy, nhưng phát hành lên máy chủ thất bại.');
+        }
+      } else {
+        showNotice(`Đã nạp thành công ${saved.length} kịch bản nhập vai mới!`);
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -703,6 +721,35 @@ export const RoleplayView: React.FC = () => {
       setImportError(message);
     } finally {
       setIsImporting(false);
+    }
+  };
+
+  const handleTogglePublishRoleplay = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+    scenario: RoleplayScenario,
+  ) => {
+    event.stopPropagation();
+    if (publishingRoleplayId) {
+      return;
+    }
+    const isPub = scenario.isAdminPublished || publishedIdSet.has(scenario.id);
+    setPublishingRoleplayId(scenario.id);
+    try {
+      if (isPub) {
+        await unpublishContentFromServer('roleplay', scenario.id);
+      } else {
+        await publishRoleplaysToServer([scenario]);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : isPub
+            ? 'Gỡ kịch bản khỏi máy chủ thất bại.'
+            : 'Phát hành kịch bản lên máy chủ thất bại.';
+      showNotice(message);
+    } finally {
+      setPublishingRoleplayId(null);
     }
   };
 
@@ -1920,25 +1967,20 @@ export const RoleplayView: React.FC = () => {
                       {isAdmin && (
                         <button
                           type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            const isPub =
-                              scenario.isAdminPublished || publishedIdSet.has(scenario.id);
-                            if (isPub) {
-                              void unpublishContentFromServer('roleplay', scenario.id);
-                            } else {
-                              void publishRoleplaysToServer([scenario]);
-                            }
-                          }}
-                          className="btn-gamified inline-flex items-center justify-center px-3 h-11 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-2 border-indigo-200 text-xs font-extrabold cursor-pointer shrink-0"
+                          disabled={publishingRoleplayId === scenario.id}
+                          onClick={(event) => void handleTogglePublishRoleplay(event, scenario)}
+                          className="btn-gamified inline-flex items-center justify-center px-3 h-11 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-2 border-indigo-200 text-xs font-extrabold cursor-pointer shrink-0 disabled:opacity-60"
                         >
-                          {scenario.isAdminPublished || publishedIdSet.has(scenario.id)
-                            ? 'Gỡ'
-                            : 'Đăng'}
+                          {publishingRoleplayId === scenario.id
+                            ? '...'
+                            : scenario.isAdminPublished || publishedIdSet.has(scenario.id)
+                              ? 'Gỡ'
+                              : 'Đăng'}
                         </button>
                       )}
 
-                      {(scenario.isCustom || (isAdmin && scenario.isAdminPublished)) && (
+                      {(scenario.isCustom ||
+                        (isAdmin && (scenario.isAdminPublished || publishedIdSet.has(scenario.id)))) && (
                         <button
                           type="button"
                           onClick={(event) => handleDeleteCustomScenario(event, scenario)}

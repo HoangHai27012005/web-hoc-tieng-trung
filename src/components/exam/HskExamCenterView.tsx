@@ -318,6 +318,7 @@ export const HskExamCenterView: React.FC = () => {
   } = useApp();
 
   const [publishAsAdmin, setPublishAsAdmin] = useState(true);
+  const [publishingExamId, setPublishingExamId] = useState<string | null>(null);
   const publishedIdSet = useMemo(() => new Set(publishedContentIds), [publishedContentIds]);
 
   const [centerTab, setCenterTab] = useState<CenterTab>('written');
@@ -459,12 +460,7 @@ export const HskExamCenterView: React.FC = () => {
       setElapsedSeconds(Math.max(0, totalSec - timeLeft));
 
       const isSpeakingTrack = exam.track === 'speaking';
-      if (isSpeakingTrack) {
-        const answeredCount = exam.questions.filter(
-          (q) => (finalAnswers[q.id] ?? '').trim().length > 0
-        ).length;
-        recordQuizResult('mixed', answeredCount, exam.questions.length);
-      } else {
+      if (!isSpeakingTrack) {
         let correctCount = 0;
         for (const q of exam.questions) {
           const userVal = (finalAnswers[q.id] ?? '').trim();
@@ -549,6 +545,31 @@ export const HskExamCenterView: React.FC = () => {
     }
   };
 
+  const handleTogglePublishExam = async (exam: MockExam) => {
+    if (publishingExamId) {
+      return;
+    }
+    const isPub = exam.isAdminPublished || publishedIdSet.has(exam.id);
+    setPublishingExamId(exam.id);
+    try {
+      if (isPub) {
+        await unpublishContentFromServer('exam', exam.id);
+      } else {
+        await publishExamsToServer([exam]);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : isPub
+            ? 'Gỡ đề thi khỏi máy chủ thất bại.'
+            : 'Phát hành đề thi lên máy chủ thất bại.';
+      showNotice(message);
+    } finally {
+      setPublishingExamId(null);
+    }
+  };
+
   const handleDeleteExam = async (exam: MockExam) => {
     const ok = window.confirm(`Bạn có chắc muốn xóa đề thi "${exam.title}"?`);
     if (!ok) {
@@ -599,15 +620,33 @@ export const HskExamCenterView: React.FC = () => {
             };
 
       const createdList = await addExamsBatch([normalizedCreated]);
+      let publishedOk = true;
+      let publishErrorMessage: string | null = null;
       if (isAdmin && publishAsAdmin && createdList.length > 0) {
-        await publishExamsToServer(createdList).catch(() => undefined);
+        try {
+          await publishExamsToServer(createdList);
+        } catch (pubError) {
+          publishedOk = false;
+          publishErrorMessage =
+            pubError instanceof Error
+              ? pubError.message
+              : 'Không thể phát hành đề thi lên máy chủ.';
+        }
       }
-      setCenterTab(createTrack);
-      showNotice(
-        isAdmin && publishAsAdmin
-          ? 'Đã tạo và phát hành đề thi cho mọi người!'
-          : 'Đã tạo và lưu đề thi mới thành công!',
-      );
+      if (isAdmin && publishAsAdmin && createdList.length > 0) {
+        if (publishedOk) {
+          setCenterTab(createTrack);
+          showNotice('Đã tạo và phát hành đề thi cho mọi người!');
+        } else {
+          setCreateError(
+            `Đã lưu đề thi vào máy nhưng phát hành lên máy chủ thất bại: ${publishErrorMessage}`,
+          );
+          showNotice('Đã lưu đề thi vào máy, nhưng phát hành lên máy chủ thất bại.');
+        }
+      } else {
+        setCenterTab(createTrack);
+        showNotice('Đã tạo và lưu đề thi mới thành công!');
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Không thể tạo đề tự động. Vui lòng thử lại.';
@@ -649,16 +688,34 @@ export const HskExamCenterView: React.FC = () => {
         track: item.track ?? createTrack,
       }));
       const createdList = await addExamsBatch(tagged);
+      let publishedOk = true;
+      let publishErrorMessage: string | null = null;
       if (isAdmin && publishAsAdmin && createdList.length > 0) {
-        await publishExamsToServer(createdList).catch(() => undefined);
+        try {
+          await publishExamsToServer(createdList);
+        } catch (pubError) {
+          publishedOk = false;
+          publishErrorMessage =
+            pubError instanceof Error
+              ? pubError.message
+              : 'Không thể phát hành đề thi lên máy chủ.';
+        }
       }
       setPasteInput('');
-      setCenterTab(tagged[0]?.track === 'speaking' ? 'speaking' : 'written');
-      showNotice(
-        isAdmin && publishAsAdmin
-          ? `Đã lưu và phát hành ${tagged.length} đề thi cho mọi người!`
-          : `Đã lưu ${tagged.length} đề thi mới vào Phòng thi!`,
-      );
+      if (isAdmin && publishAsAdmin && createdList.length > 0) {
+        if (publishedOk) {
+          setCenterTab(tagged[0]?.track === 'speaking' ? 'speaking' : 'written');
+          showNotice(`Đã lưu và phát hành ${tagged.length} đề thi cho mọi người!`);
+        } else {
+          setPasteError(
+            `Đã lưu ${tagged.length} đề thi vào máy nhưng phát hành lên máy chủ thất bại: ${publishErrorMessage}`,
+          );
+          showNotice('Đã lưu đề thi vào máy, nhưng phát hành lên máy chủ thất bại.');
+        }
+      } else {
+        setCenterTab(tagged[0]?.track === 'speaking' ? 'speaking' : 'written');
+        showNotice(`Đã lưu ${tagged.length} đề thi mới vào Phòng thi!`);
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -1589,20 +1646,19 @@ export const HskExamCenterView: React.FC = () => {
                           {isAdmin && (
                             <button
                               type="button"
-                              onClick={() => {
-                                const isPub = exam.isAdminPublished || publishedIdSet.has(exam.id);
-                                if (isPub) {
-                                  void unpublishContentFromServer('exam', exam.id);
-                                } else {
-                                  void publishExamsToServer([exam]);
-                                }
-                              }}
-                              className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer"
+                              disabled={publishingExamId === exam.id}
+                              onClick={() => void handleTogglePublishExam(exam)}
+                              className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer disabled:opacity-60"
                             >
-                              {exam.isAdminPublished || publishedIdSet.has(exam.id) ? 'Gỡ' : 'Đăng'}
+                              {publishingExamId === exam.id
+                                ? '...'
+                                : exam.isAdminPublished || publishedIdSet.has(exam.id)
+                                  ? 'Gỡ'
+                                  : 'Đăng'}
                             </button>
                           )}
-                          {(exam.isCustom || (isAdmin && exam.isAdminPublished)) && (
+                          {(exam.isCustom ||
+                            (isAdmin && (exam.isAdminPublished || publishedIdSet.has(exam.id)))) && (
                             <button
                               type="button"
                               onClick={() => handleDeleteExam(exam)}
@@ -1800,20 +1856,19 @@ export const HskExamCenterView: React.FC = () => {
                         {isAdmin && (
                           <button
                             type="button"
-                            onClick={() => {
-                              const isPub = exam.isAdminPublished || publishedIdSet.has(exam.id);
-                              if (isPub) {
-                                void unpublishContentFromServer('exam', exam.id);
-                              } else {
-                                void publishExamsToServer([exam]);
-                              }
-                            }}
-                            className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer"
+                            disabled={publishingExamId === exam.id}
+                            onClick={() => void handleTogglePublishExam(exam)}
+                            className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer disabled:opacity-60"
                           >
-                            {exam.isAdminPublished || publishedIdSet.has(exam.id) ? 'Gỡ' : 'Đăng'}
+                            {publishingExamId === exam.id
+                              ? '...'
+                              : exam.isAdminPublished || publishedIdSet.has(exam.id)
+                                ? 'Gỡ'
+                                : 'Đăng'}
                           </button>
                         )}
-                        {(exam.isCustom || (isAdmin && exam.isAdminPublished)) && (
+                        {(exam.isCustom ||
+                          (isAdmin && (exam.isAdminPublished || publishedIdSet.has(exam.id)))) && (
                           <button
                             type="button"
                             onClick={() => handleDeleteExam(exam)}

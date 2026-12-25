@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Pencil,
   FolderKanban,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -71,6 +72,14 @@ export const CloudAuthModal: React.FC = () => {
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedAdminSql, setCopiedAdminSql] = useState(false);
   const [copiedMyTag, setCopiedMyTag] = useState(false);
+
+  const hasEnvSupabaseConfig = Boolean(
+    typeof import.meta.env.VITE_SUPABASE_URL === 'string' &&
+      import.meta.env.VITE_SUPABASE_URL.trim() &&
+      typeof import.meta.env.VITE_SUPABASE_ANON_KEY === 'string' &&
+      import.meta.env.VITE_SUPABASE_ANON_KEY.trim(),
+  );
+  const canEditSupabaseConfig = !hasEnvSupabaseConfig || isAdmin;
 
   if (!authModalOpen) {
     return null;
@@ -165,8 +174,16 @@ export const CloudAuthModal: React.FC = () => {
     setSubmitting(true);
     try {
       if (authTab === 'login') {
-        await signInCloud(email.trim(), password);
-        setLocalInfo('Đăng nhập và đồng bộ thành công!');
+        const result = await signInCloud(email.trim(), password);
+        if (result?.adminCheckFailed) {
+          setLocalInfo(
+            'Đã đăng nhập, nhưng chưa xác minh được quyền quản trị viên — vui lòng thử tải lại.',
+          );
+        } else if (result?.isAdmin) {
+          setLocalInfo('Đăng nhập bảng điều khiển Admin thành công!');
+        } else {
+          setLocalInfo('Đăng nhập và đồng bộ thành công!');
+        }
       } else {
         const res = await signUpCloud(
           email.trim(),
@@ -248,7 +265,7 @@ export const CloudAuthModal: React.FC = () => {
           </div>
         )}
 
-        {!isCloudConfigured || showConfigForm ? (
+        {!isCloudConfigured || (showConfigForm && canEditSupabaseConfig) ? (
           <div className="space-y-4">
             {!showConfigForm && (
               <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 p-4 space-y-3">
@@ -402,8 +419,8 @@ export const CloudAuthModal: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  {displayTag && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {displayTag && (
                       <button
                         type="button"
                         onClick={() => void handleCopyTag(`${cloudUser.displayName}${displayTag}`)}
@@ -417,20 +434,25 @@ export const CloudAuthModal: React.FC = () => {
                           <Copy className="w-3 h-3" />
                         )}
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleOpenEditIdentity}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-extrabold cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        Đổi tên &amp; Tag
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenEditIdentity}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-extrabold cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Đổi tên &amp; Tag
+                    </button>
+                  </div>
                   <p className="text-xs font-semibold text-emerald-700 truncate">{cloudUser.email}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white border border-emerald-200 text-emerald-700 shrink-0">
-                  {cloudSyncStatus === 'syncing' ? (
+                  {isAdmin ? (
+                    <>
+                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Quản trị viên</span>
+                    </>
+                  ) : cloudSyncStatus === 'syncing' ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       <span>Đang đồng bộ...</span>
@@ -506,7 +528,7 @@ export const CloudAuthModal: React.FC = () => {
                 </form>
               )}
 
-              {formattedSyncTime && (
+              {!isAdmin && formattedSyncTime && (
                 <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5" />
                   <span>Lần đồng bộ gần nhất: {formattedSyncTime}</span>
@@ -514,53 +536,77 @@ export const CloudAuthModal: React.FC = () => {
               )}
             </div>
 
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  closeAuthModal();
-                  setActiveTab('manager');
-                }}
-                className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm border-b-4 border-indigo-800 cursor-pointer"
-              >
-                <FolderKanban className="w-4 h-4" />
-                <span>Mở Kho quản lý nội dung Admin</span>
-              </button>
+            {isAdmin ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAuthModal();
+                      setActiveTab('manager');
+                    }}
+                    className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm border-b-4 border-indigo-800 cursor-pointer"
+                  >
+                    <FolderKanban className="w-4 h-4" />
+                    <span>Kho tài liệu mặc định</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAuthModal();
+                      setActiveTab('accounts');
+                    }}
+                    className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Quản lý tài khoản</span>
+                  </button>
+                </div>
+                <p className="text-xs font-semibold text-slate-500 text-center">
+                  Tài khoản Admin chuyên quản lý nội dung mặc định và thành viên, không đồng bộ tiến độ cá nhân.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    disabled={cloudSyncStatus === 'syncing'}
+                    onClick={() => void syncToCloudNow()}
+                    className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
+                  >
+                    <CloudUpload className="w-4 h-4" />
+                    <span>Lưu lên mây ngay</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cloudSyncStatus === 'syncing'}
+                    onClick={() => void pullFromCloudNow()}
+                    className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+                  >
+                    <CloudDownload className="w-4 h-4" />
+                    <span>Tải từ mây về máy này</span>
+                  </button>
+                </div>
+
+                <p className="text-xs font-semibold text-slate-500 text-center">
+                  Mọi thay đổi về chuỗi ngày, từ vựng SRS, hội thoại và nhập vai sẽ tự động đồng bộ sau vài giây.
+                </p>
+              </>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={cloudSyncStatus === 'syncing'}
-                onClick={() => void syncToCloudNow()}
-                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
-              >
-                <CloudUpload className="w-4 h-4" />
-                <span>Lưu lên mây ngay</span>
-              </button>
-              <button
-                type="button"
-                disabled={cloudSyncStatus === 'syncing'}
-                onClick={() => void pullFromCloudNow()}
-                className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
-              >
-                <CloudDownload className="w-4 h-4" />
-                <span>Tải từ mây về máy này</span>
-              </button>
-            </div>
-
-            <p className="text-xs font-semibold text-slate-500 text-center">
-              Mọi thay đổi về chuỗi ngày, từ vựng SRS, hội thoại và nhập vai sẽ tự động đồng bộ sau vài giây.
-            </p>
-
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowConfigForm(true)}
-                className="text-xs font-extrabold text-slate-500 hover:text-slate-800 cursor-pointer"
-              >
-                Đổi cấu hình Supabase
-              </button>
+              {canEditSupabaseConfig ? (
+                <button
+                  type="button"
+                  onClick={() => setShowConfigForm(true)}
+                  className="text-xs font-extrabold text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Đổi cấu hình Supabase
+                </button>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
                 onClick={() => void signOutCloud()}
@@ -684,15 +730,17 @@ export const CloudAuthModal: React.FC = () => {
               </button>
             </form>
 
-            <div className="pt-2 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowConfigForm(true)}
-                className="text-xs font-extrabold text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                Sửa cấu hình Supabase
-              </button>
-            </div>
+            {canEditSupabaseConfig && (
+              <div className="pt-2 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowConfigForm(true)}
+                  className="text-xs font-extrabold text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  Sửa cấu hình Supabase
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

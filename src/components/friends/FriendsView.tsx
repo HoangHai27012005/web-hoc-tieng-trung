@@ -90,6 +90,18 @@ export const FriendsView: React.FC = () => {
     [settings.supabaseUrl, settings.supabaseAnonKey]
   );
 
+  const hasEnvSupabaseConfig = useMemo(
+    () =>
+      Boolean(
+        typeof import.meta.env.VITE_SUPABASE_URL === 'string' &&
+          import.meta.env.VITE_SUPABASE_URL.trim() &&
+          typeof import.meta.env.VITE_SUPABASE_ANON_KEY === 'string' &&
+          import.meta.env.VITE_SUPABASE_ANON_KEY.trim()
+      ),
+    []
+  );
+  const canEditSupabaseConfig = isAdmin || !hasEnvSupabaseConfig;
+
   const [isEditingConfig, setIsEditingConfig] = useState(false);
   const [showAdminConfig, setShowAdminConfig] = useState(false);
   const [urlInput, setUrlInput] = useState(settings.supabaseUrl || supabaseConfig.url);
@@ -127,6 +139,7 @@ export const FriendsView: React.FC = () => {
   const [addingFriend, setAddingFriend] = useState(false);
   const [nudgingFriendId, setNudgingFriendId] = useState<string | null>(null);
   const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
+  const [confirmRemoveFriendId, setConfirmRemoveFriendId] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const [newSquadName, setNewSquadName] = useState('');
@@ -134,6 +147,7 @@ export const FriendsView: React.FC = () => {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joiningSquad, setJoiningSquad] = useState(false);
   const [leavingSquadId, setLeavingSquadId] = useState<string | null>(null);
+  const [confirmLeaveSquadId, setConfirmLeaveSquadId] = useState<string | null>(null);
 
   const myProfile = mySocialProfile ?? localProfile;
 
@@ -163,23 +177,30 @@ export const FriendsView: React.FC = () => {
   }, [settings.supabaseUrl, settings.supabaseAnonKey, supabaseConfig.url, supabaseConfig.anonKey]);
 
   const loadSocialData = useCallback(
-    async (userId: string, preferredName?: string) => {
+    async (userId: string, preferredName?: string, pushStats = false): Promise<boolean> => {
       if (!client) {
-        return;
+        return false;
       }
       setIsSyncing(true);
       setSyncError(null);
       try {
-        const syncedProfile = await syncMyProfile(client, {
-          userId,
-          displayName: preferredName || cloudUser?.displayName || 'Học viên HanziQuest',
-          streakDays: progress.streakDays,
-          longestStreak: progress.longestStreak,
-          lastCheckInDate: progress.lastCheckInDate,
-          masteredCount: progress.masteredWordIds.length,
-          roleplayCount: progress.completedRoleplayIds.length,
-        });
-        setLocalProfile(syncedProfile);
+        if (!isAdmin && (!mySocialProfile || pushStats)) {
+          const syncedProfile = await syncMyProfile(client, {
+            userId,
+            displayName:
+              preferredName ||
+              mySocialProfile?.display_name ||
+              cloudUser?.displayName ||
+              'Học viên HanziQuest',
+            streakDays: progress.streakDays,
+            longestStreak: progress.longestStreak,
+            lastCheckInDate: progress.lastCheckInDate,
+            masteredCount: progress.masteredWordIds.length,
+            roleplayCount: progress.completedRoleplayIds.length,
+            skipStatsUpdate: !pushStats,
+          });
+          setLocalProfile(syncedProfile);
+        }
 
         const [loadedFriends, loadedSquads, loadedNudges] = await Promise.all([
           fetchFriends(client, userId),
@@ -189,10 +210,12 @@ export const FriendsView: React.FC = () => {
         setFriends(loadedFriends);
         setSquads(loadedSquads);
         setNudges(loadedNudges);
+        return true;
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu từ Supabase.';
         setSyncError(message);
+        return false;
       } finally {
         setIsSyncing(false);
       }
@@ -200,6 +223,8 @@ export const FriendsView: React.FC = () => {
     [
       client,
       cloudUser?.displayName,
+      isAdmin,
+      mySocialProfile,
       progress.streakDays,
       progress.longestStreak,
       progress.lastCheckInDate,
@@ -216,8 +241,8 @@ export const FriendsView: React.FC = () => {
       setNudges([]);
       return;
     }
-    void loadSocialData(cloudUser.id, cloudUser.displayName);
-  }, [client, cloudUser?.id, loadSocialData]);
+    void loadSocialData(cloudUser.id, cloudUser.displayName, false);
+  }, [client, cloudUser?.id]);
 
   const todayNudges = useMemo(
     () => nudges.filter((item) => isSameLocalDay(item.created_at, todayKey)),
@@ -347,8 +372,10 @@ export const FriendsView: React.FC = () => {
     if (!cloudUser) {
       return;
     }
-    await loadSocialData(cloudUser.id, myProfile?.display_name);
-    showNotice('Đã đồng bộ tiến độ học tập lên Supabase!');
+    const ok = await loadSocialData(cloudUser.id, myProfile?.display_name, true);
+    if (ok) {
+      showNotice('Đã đồng bộ tiến độ học tập lên Supabase!');
+    }
   };
 
   const handleAddFriend = async (event: React.FormEvent) => {
@@ -364,7 +391,11 @@ export const FriendsView: React.FC = () => {
       setPendingInviteCode(null);
       const updated = await fetchFriends(client, cloudUser.id);
       setFriends(updated);
-      showNotice(`Đã kết bạn với ${added.display_name} (${formatProfileTag(added)})!`);
+      if (added.alreadyExists) {
+        showNotice('Hai bạn đã là bạn bè rồi.');
+      } else {
+        showNotice(`Đã kết bạn với ${added.display_name} (${formatProfileTag(added)})!`);
+      }
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : 'Không thể kết bạn.');
     } finally {
@@ -401,6 +432,7 @@ export const FriendsView: React.FC = () => {
     try {
       await removeFriend(client, cloudUser.id, friend.id);
       setFriends((prev) => prev.filter((item) => item.id !== friend.id));
+      setConfirmRemoveFriendId((prev) => (prev === friend.id ? null : prev));
       showNotice(`Đã hủy kết bạn với ${friend.display_name}.`);
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Không thể xóa bạn bè.');
@@ -439,7 +471,11 @@ export const FriendsView: React.FC = () => {
       const joined = await joinStudySquad(client, cloudUser.id, joinCodeInput);
       setJoinCodeInput('');
       setSquads((prev) => [joined, ...prev.filter((item) => item.id !== joined.id)]);
-      showNotice(`Đã tham gia nhóm "${joined.name}"!`);
+      if (joined.alreadyExists) {
+        showNotice('Bạn đã ở trong nhóm này rồi.');
+      } else {
+        showNotice(`Đã tham gia nhóm "${joined.name}"!`);
+      }
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : 'Không thể tham gia nhóm học.');
     } finally {
@@ -455,6 +491,7 @@ export const FriendsView: React.FC = () => {
     try {
       await leaveStudySquad(client, cloudUser.id, squad.id);
       setSquads((prev) => prev.filter((item) => item.id !== squad.id));
+      setConfirmLeaveSquadId((prev) => (prev === squad.id ? null : prev));
       showNotice(`Đã rời nhóm "${squad.name}".`);
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Không thể rời nhóm.');
@@ -713,14 +750,18 @@ export const FriendsView: React.FC = () => {
               Đăng nhập để tạo <strong>#tagname</strong> riêng (VD: <strong>#cua1cang</strong>), kết bạn dễ dàng và đồng bộ tiến độ.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsEditingConfig(true)}
-            className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
-          >
-            <Settings2 className="w-4 h-4" />
-            Sửa Supabase
-          </button>
+          {canEditSupabaseConfig && (
+            <button
+              type="button"
+              onClick={() => setIsEditingConfig(true)}
+              aria-label="Cấu hình Supabase"
+              title="Cấu hình Supabase"
+              className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
+            >
+              <Settings2 className="w-4 h-4" />
+              Sửa Supabase
+            </button>
+          )}
         </div>
 
         {pendingInviteCode && (
@@ -887,52 +928,56 @@ export const FriendsView: React.FC = () => {
                   </span>
                 )}
               </div>
-              {myTag && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        myTag,
-                        `Đã sao chép tag name ${myTag}`,
-                        'my-tag'
-                      )
-                    }
-                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50 cursor-pointer"
-                  >
-                    <span>{myTag}</span>
-                    {copiedCode === 'my-tag' ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText(
-                        myFullIdentity,
-                        `Đã sao chép ${myFullIdentity}`,
-                        'my-full'
-                      )
-                    }
-                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-teal-200 bg-teal-50 text-teal-800 font-bold text-xs hover:bg-teal-100 cursor-pointer"
-                  >
-                    <span>{myFullIdentity}</span>
-                    {copiedCode === 'my-full' ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenEditIdentity}
-                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Đổi tên &amp; Tag
-                  </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {myTag && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          myTag,
+                          `Đã sao chép tag name ${myTag}`,
+                          'my-tag'
+                        )
+                      }
+                      className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <span>{myTag}</span>
+                      {copiedCode === 'my-tag' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          myFullIdentity,
+                          `Đã sao chép ${myFullIdentity}`,
+                          'my-full'
+                        )
+                      }
+                      className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-teal-200 bg-teal-50 text-teal-800 font-bold text-xs hover:bg-teal-100 cursor-pointer"
+                    >
+                      <span>{myFullIdentity}</span>
+                      {copiedCode === 'my-full' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleOpenEditIdentity}
+                  className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Đổi tên &amp; Tag
+                </button>
+                {myTag && (
                   <button
                     type="button"
                     onClick={() => {
@@ -953,8 +998,8 @@ export const FriendsView: React.FC = () => {
                     )}
                     <span>Sao chép link mời qua Zalo / Messenger</span>
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
             <p className="text-xs font-bold text-slate-500">
               {cloudUser.email} • Chia sẻ <strong>{myFullIdentity}</strong> hoặc link mời để bạn bè thêm bạn thật nhanh.
@@ -971,13 +1016,17 @@ export const FriendsView: React.FC = () => {
               <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
               Đồng bộ tiến độ ngay
             </button>
-            <button
-              type="button"
-              onClick={() => setIsEditingConfig(true)}
-              className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
-            >
-              <Settings2 className="w-4 h-4" />
-            </button>
+            {canEditSupabaseConfig && (
+              <button
+                type="button"
+                onClick={() => setIsEditingConfig(true)}
+                aria-label="Cấu hình Supabase"
+                title="Cấu hình Supabase"
+                className="btn-gamified inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs hover:bg-slate-50"
+              >
+                <Settings2 className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleSignOut}
@@ -1026,7 +1075,7 @@ export const FriendsView: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-500">
-                3–24 ký tự (chữ thường a-z, số 0-9, dấu _). Hiển thị: <strong>{editDisplayName || 'Tên'} #{editTagName || 'tag'}</strong>
+                3–24 ký tự (chữ thường a-z, số 0-9, dấu _). Hiển thị: <strong>{editDisplayName || 'Tên'}#{editTagName || 'tag'}</strong>
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1177,7 +1226,12 @@ export const FriendsView: React.FC = () => {
             <input
               type="text"
               value={friendCodeInput}
-              onChange={(e) => setFriendCodeInput(e.target.value)}
+              onChange={(e) => {
+                setFriendCodeInput(e.target.value);
+                if (pendingInviteCode) {
+                  setPendingInviteCode(null);
+                }
+              }}
               placeholder="Nhập Tên#tagname hoặc #tagname (VD: Hải#cua1cang hoặc #cua1cang)"
               className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:outline-none"
             />
@@ -1237,10 +1291,11 @@ export const FriendsView: React.FC = () => {
 
                       <button
                         type="button"
-                        onClick={() => handleRemoveFriend(friend)}
+                        onClick={() => setConfirmRemoveFriendId(friend.id)}
                         disabled={removingFriendId === friend.id}
                         title="Hủy kết bạn"
-                        className="p-2 rounded-xl border-2 border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                        aria-label={`Hủy kết bạn với ${friend.display_name}`}
+                        className="p-2 rounded-xl border-2 border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
                       >
                         {removingFriendId === friend.id ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -1249,6 +1304,32 @@ export const FriendsView: React.FC = () => {
                         )}
                       </button>
                     </div>
+
+                    {confirmRemoveFriendId === friend.id && (
+                      <div className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-rose-800">
+                          Hủy kết bạn với {friend.display_name}?
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveFriendId(null)}
+                            disabled={removingFriendId === friend.id}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveFriend(friend)}
+                            disabled={removingFriendId === friend.id}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500 text-white text-xs font-extrabold hover:bg-rose-600 disabled:opacity-60 cursor-pointer"
+                          >
+                            {removingFriendId === friend.id ? 'Đang xóa...' : 'Xác nhận'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-3 gap-2">
                       <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
@@ -1352,7 +1433,7 @@ export const FriendsView: React.FC = () => {
               <Users className="w-10 h-10 text-slate-300 mx-auto" />
               <p className="font-extrabold text-slate-700">Bạn chưa tham gia Nhóm học nào</p>
               <p className="text-sm font-semibold text-slate-500">
-                Tạo một Study Squad 2–5 người hoặc nhập mã mời để giữ chuỗi học chung mỗi ngày.
+                Tạo một Nhóm học 2–5 người hoặc nhập mã mời để giữ chuỗi học chung mỗi ngày.
               </p>
             </div>
           ) : (
@@ -1412,14 +1493,40 @@ export const FriendsView: React.FC = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleLeaveSquad(squad)}
+                          onClick={() => setConfirmLeaveSquadId(squad.id)}
                           disabled={leavingSquadId === squad.id}
-                          className="btn-gamified px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 font-bold text-xs"
+                          className="btn-gamified px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 font-bold text-xs cursor-pointer"
                         >
                           {leavingSquadId === squad.id ? 'Đang rời...' : 'Rời nhóm'}
                         </button>
                       </div>
                     </div>
+
+                    {confirmLeaveSquadId === squad.id && (
+                      <div className="rounded-xl border-2 border-rose-200 bg-rose-50 p-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-rose-800">
+                          Bạn chắc chắn muốn rời nhóm &quot;{squad.name}&quot;?
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmLeaveSquadId(null)}
+                            disabled={leavingSquadId === squad.id}
+                            className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleLeaveSquad(squad)}
+                            disabled={leavingSquadId === squad.id}
+                            className="px-3 py-1 rounded-lg bg-rose-500 text-white text-xs font-extrabold hover:bg-rose-600 disabled:opacity-60 cursor-pointer"
+                          >
+                            {leavingSquadId === squad.id ? 'Đang rời...' : 'Xác nhận rời'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="space-y-1.5">
                       <div className="h-3 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
