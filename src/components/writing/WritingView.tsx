@@ -40,6 +40,8 @@ const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK2' },
   { value: 'HSK3', label: 'HSK3' },
   { value: 'HSK4', label: 'HSK4' },
+  { value: 'HSK5', label: 'HSK5' },
+  { value: 'HSK6', label: 'HSK6' },
   { value: 'Custom', label: 'Custom' },
 ];
 

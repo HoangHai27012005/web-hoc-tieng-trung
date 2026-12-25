@@ -30,7 +30,7 @@ import {
 
 type ImportMode = 'text' | 'document' | 'image';
 
-const HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
+const HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
 
 export const ImportStudioView: React.FC = () => {
   const { settings, addVocabulariesBatch, isAdmin, publishVocabulariesToServer } = useApp();
@@ -44,6 +44,7 @@ export const ImportStudioView: React.FC = () => {
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [useAiMode, setUseAiMode] = useState<boolean>(Boolean(settings.geminiApiKey));
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
   const [docProgress, setDocProgress] = useState(0);
   const [candidates, setCandidates] = useState<ExtractedVocabCandidate[]>([]);
@@ -300,6 +301,9 @@ export const ImportStudioView: React.FC = () => {
   };
 
   const handleSaveSelected = async () => {
+    if (isSaving) {
+      return;
+    }
     const selected = candidates.filter(
       (item) => item.selected && item.hanzi.trim().length > 0
     );
@@ -318,21 +322,47 @@ export const ImportStudioView: React.FC = () => {
       contextNotes: item.contextNotes,
     }));
 
-    const { added, skippedCount } = await addVocabulariesBatch(inputs);
-    let publishedNote = '';
-    if (isAdmin && publishAsAdmin && added.length > 0) {
-      try {
-        await publishVocabulariesToServer(added);
-        publishedNote = ' và phát hành cho mọi người';
-      } catch {
-        publishedNote = ' (chưa phát hành lên máy chủ — hãy thử lại trong Quản lý nội dung)';
+    setIsSaving(true);
+    try {
+      const { added, skippedCount } = await addVocabulariesBatch(inputs);
+      let publishedNote = '';
+      let publishError: string | null = null;
+      if (isAdmin && publishAsAdmin && added.length > 0) {
+        try {
+          await publishVocabulariesToServer(added);
+          publishedNote = ' và phát hành cho mọi người';
+        } catch (err) {
+          publishError =
+            err instanceof Error ? err.message : 'Lỗi kết nối máy chủ.';
+        }
       }
+      const dedupeNote =
+        skippedCount > 0 ? ` (đã tự động gộp ${skippedCount} từ trùng chữ Hán)` : '';
+      if (publishError) {
+        setSuccessMsg(null);
+        setErrorMsg(
+          `Đã lưu ${added.length} từ mới trên máy${dedupeNote}, nhưng chưa phát hành lên máy chủ (${publishError}). Hãy thử lại trong Quản lý nội dung.`
+        );
+      } else if (added.length === 0 && skippedCount > 0) {
+        setErrorMsg(null);
+        setSuccessMsg(
+          `Không có từ mới được thêm (đã tự động gộp ${skippedCount} từ trùng chữ Hán).`
+        );
+      } else {
+        setErrorMsg(null);
+        setSuccessMsg(`Đã lưu ${added.length} từ mới${publishedNote}${dedupeNote}!`);
+      }
+      setCandidates((prev) =>
+        prev.filter((item) => !(item.selected && item.hanzi.trim().length > 0))
+      );
+    } catch (err) {
+      setSuccessMsg(null);
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Không thể lưu từ vựng vào bộ nhớ.'
+      );
+    } finally {
+      setIsSaving(false);
     }
-    const dedupeNote =
-      skippedCount > 0 ? ` (đã tự động gộp ${skippedCount} từ trùng chữ Hán)` : '';
-    setSuccessMsg(`Đã lưu ${added.length} từ mới${publishedNote}${dedupeNote}!`);
-    setErrorMsg(null);
-    setCandidates((prev) => prev.filter((item) => !item.selected));
   };
 
   const selectedCount = candidates.filter((c) => c.selected && c.hanzi.trim().length > 0).length;
@@ -653,12 +683,16 @@ export const ImportStudioView: React.FC = () => {
 
             <button
               type="button"
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || isSaving}
               onClick={handleSaveSelected}
               className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-xs border-b-4 border-emerald-700 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              Lưu từ vựng đã chọn ({selectedCount})
+              {isSaving ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
+              {isSaving ? 'Đang lưu...' : `Lưu từ vựng đã chọn (${selectedCount})`}
             </button>
           </div>
         </div>

@@ -25,6 +25,8 @@ const LISTENING_LEVELS: { value: ListeningLevelFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK 2' },
   { value: 'HSK3', label: 'HSK 3' },
   { value: 'HSK4', label: 'HSK 4' },
+  { value: 'HSK5', label: 'HSK 5' },
+  { value: 'HSK6', label: 'HSK 6' },
   { value: 'Custom', label: 'Tự tạo' },
 ];
 

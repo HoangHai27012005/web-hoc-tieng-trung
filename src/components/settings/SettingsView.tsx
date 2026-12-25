@@ -27,7 +27,8 @@ const GEMINI_MODELS = [
 ];
 
 export const SettingsView: React.FC = () => {
-  const { settings, updateSettings, exportAllData, importAllData, resetAllData } = useApp();
+  const { settings, updateSettings, exportAllData, importAllData, resetAllData, isAdmin } =
+    useApp();
 
   const [showApiKey, setShowApiKey] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
@@ -415,24 +416,33 @@ export const SettingsView: React.FC = () => {
               Đặt lại dữ liệu mặc định
             </button>
           ) : (
-            <div className="flex items-center gap-2 p-2 rounded-xl bg-rose-50 border-2 border-rose-300">
-              <span className="text-xs font-extrabold text-rose-700 px-1">
-                Xác nhận xóa tiến độ & đặt lại?
-              </span>
-              <button
-                type="button"
-                onClick={handleConfirmReset}
-                className="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold cursor-pointer"
-              >
-                Đồng ý
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="px-3 py-1.5 rounded-lg bg-white text-slate-600 text-xs font-extrabold border border-slate-200 cursor-pointer"
-              >
-                Hủy
-              </button>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl bg-rose-50 border-2 border-rose-300">
+              <div className="px-1 space-y-0.5">
+                <span className="block text-xs font-extrabold text-rose-700">
+                  Xác nhận xóa tiến độ & đặt lại?
+                </span>
+                {isAdmin && (
+                  <span className="block text-[11px] font-semibold text-rose-600">
+                    Chỉ đặt lại bộ nhớ đệm trên trình duyệt này, không xóa tài liệu đã phát hành trên máy chủ hay tài khoản học viên.
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleConfirmReset}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Đồng ý
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-3 py-1.5 rounded-lg bg-white text-slate-600 text-xs font-extrabold border border-slate-200 cursor-pointer"
+                >
+                  Hủy
+                </button>
+              </div>
             </div>
           )}
         </div>

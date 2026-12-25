@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -176,21 +176,43 @@ export const FriendsView: React.FC = () => {
     setAnonKeyInput(settings.supabaseAnonKey || supabaseConfig.anonKey);
   }, [settings.supabaseUrl, settings.supabaseAnonKey, supabaseConfig.url, supabaseConfig.anonKey]);
 
+  const loadRequestIdRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(cloudUser?.id ?? null);
+  const isAdminRef = useRef(isAdmin);
+  const displayNameRef = useRef(cloudUser?.displayName);
+  const mySocialProfileRef = useRef(mySocialProfile);
+
+  useEffect(() => {
+    activeUserIdRef.current = cloudUser?.id ?? null;
+    isAdminRef.current = isAdmin;
+    displayNameRef.current = cloudUser?.displayName;
+    mySocialProfileRef.current = mySocialProfile;
+  }, [cloudUser?.id, cloudUser?.displayName, isAdmin, mySocialProfile]);
+
   const loadSocialData = useCallback(
-    async (userId: string, preferredName?: string, pushStats = false): Promise<boolean> => {
+    async (
+      userId: string,
+      preferredName?: string,
+      pushStats = false,
+      activeIsAdmin = isAdminRef.current,
+      activeDisplayName = displayNameRef.current
+    ): Promise<boolean> => {
       if (!client) {
         return false;
       }
+      const requestId = ++loadRequestIdRef.current;
       setIsSyncing(true);
       setSyncError(null);
       try {
-        if (!isAdmin && (!mySocialProfile || pushStats)) {
+        const currentProfile =
+          mySocialProfileRef.current?.id === userId ? mySocialProfileRef.current : null;
+        if (!activeIsAdmin && (!currentProfile || pushStats)) {
           const syncedProfile = await syncMyProfile(client, {
             userId,
             displayName:
               preferredName ||
-              mySocialProfile?.display_name ||
-              cloudUser?.displayName ||
+              currentProfile?.display_name ||
+              activeDisplayName ||
               'Học viên HanziQuest',
             streakDays: progress.streakDays,
             longestStreak: progress.longestStreak,
@@ -199,6 +221,9 @@ export const FriendsView: React.FC = () => {
             roleplayCount: progress.completedRoleplayIds.length,
             skipStatsUpdate: !pushStats,
           });
+          if (requestId !== loadRequestIdRef.current || activeUserIdRef.current !== userId) {
+            return false;
+          }
           setLocalProfile(syncedProfile);
         }
 
@@ -207,24 +232,29 @@ export const FriendsView: React.FC = () => {
           fetchMySquads(client, userId),
           fetchIncomingNudges(client, userId),
         ]);
+        if (requestId !== loadRequestIdRef.current || activeUserIdRef.current !== userId) {
+          return false;
+        }
         setFriends(loadedFriends);
         setSquads(loadedSquads);
         setNudges(loadedNudges);
         return true;
       } catch (err) {
+        if (requestId !== loadRequestIdRef.current || activeUserIdRef.current !== userId) {
+          return false;
+        }
         const message =
           err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu từ Supabase.';
         setSyncError(message);
         return false;
       } finally {
-        setIsSyncing(false);
+        if (requestId === loadRequestIdRef.current) {
+          setIsSyncing(false);
+        }
       }
     },
     [
       client,
-      cloudUser?.displayName,
-      isAdmin,
-      mySocialProfile,
       progress.streakDays,
       progress.longestStreak,
       progress.lastCheckInDate,
@@ -234,14 +264,35 @@ export const FriendsView: React.FC = () => {
   );
 
   useEffect(() => {
+    loadRequestIdRef.current += 1;
+    activeUserIdRef.current = cloudUser?.id ?? null;
+    setLocalProfile(null);
+    setFriends([]);
+    setSquads([]);
+    setNudges([]);
+    setSyncError(null);
+    setEditingIdentity(false);
+    setEditDisplayName('');
+    setEditTagName('');
+    setSavingIdentity(false);
+    setConfirmRemoveFriendId(null);
+    setConfirmLeaveSquadId(null);
+    setAuthError(null);
+    setAuthInfo(null);
     if (!client || !cloudUser) {
-      setLocalProfile(null);
-      setFriends([]);
-      setSquads([]);
-      setNudges([]);
+      setIsSyncing(false);
       return;
     }
-    void loadSocialData(cloudUser.id, cloudUser.displayName, false);
+    void loadSocialData(
+      cloudUser.id,
+      cloudUser.displayName,
+      false,
+      isAdminRef.current,
+      cloudUser.displayName
+    );
+    return () => {
+      loadRequestIdRef.current += 1;
+    };
   }, [client, cloudUser?.id]);
 
   const todayNudges = useMemo(
@@ -372,7 +423,13 @@ export const FriendsView: React.FC = () => {
     if (!cloudUser) {
       return;
     }
-    const ok = await loadSocialData(cloudUser.id, myProfile?.display_name, true);
+    const ok = await loadSocialData(
+      cloudUser.id,
+      myProfile?.display_name,
+      true,
+      isAdmin,
+      cloudUser.displayName
+    );
     if (ok) {
       showNotice('Đã đồng bộ tiến độ học tập lên Supabase!');
     }

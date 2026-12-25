@@ -15,6 +15,7 @@ import {
   UploadCloud,
   Gamepad2,
   GraduationCap,
+  AlertCircle,
 } from 'lucide-react';
 import type { DialogueLine, DialogueScenario, HskLevel, VocabWord } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -115,17 +116,22 @@ export const ContentManagerView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
   const [busyPublishId, setBusyPublishId] = useState<string | null>(null);
+  const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [isBulkPublishing, setIsBulkPublishing] = useState(false);
 
   const [isVocabModalOpen, setIsVocabModalOpen] = useState(false);
   const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
   const [vocabForm, setVocabForm] = useState<VocabFormState>(EMPTY_VOCAB_FORM);
+  const [vocabFormError, setVocabFormError] = useState<string | null>(null);
+  const [isSavingVocab, setIsSavingVocab] = useState(false);
   const [publishVocabOnSave, setPublishVocabOnSave] = useState(true);
 
   const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
   const [editingDialogue, setEditingDialogue] = useState<DialogueScenario | null>(null);
   const [publishDialogueOnSave, setPublishDialogueOnSave] = useState(true);
-  const [focusWordQuery, setFocusWordQuery] = useState('');
+  const [dialogueFormError, setDialogueFormError] = useState<string | null>(null);
+  const [isSavingDialogue, setIsSavingDialogue] = useState(false);
+  const [focusWordQueries, setFocusWordQueries] = useState<Record<string, string>>({});
   const [dialogueForm, setDialogueForm] = useState<DialogueFormState>({
     title: '',
     subtitle: '',
@@ -194,12 +200,14 @@ export const ContentManagerView: React.FC = () => {
   const openAddVocabModal = () => {
     setEditingWord(null);
     setVocabForm(EMPTY_VOCAB_FORM);
+    setVocabFormError(null);
     setPublishVocabOnSave(true);
     setIsVocabModalOpen(true);
   };
 
   const openEditVocabModal = (word: VocabWord) => {
     setEditingWord(word);
+    setVocabFormError(null);
     setPublishVocabOnSave(
       Boolean(word.isAdminPublished || publishedIdSet.has(word.adminContentId ?? word.id)),
     );
@@ -219,30 +227,53 @@ export const ContentManagerView: React.FC = () => {
     setIsVocabModalOpen(true);
   };
 
-  const matchingFocusWords = useMemo(() => {
-    const query = focusWordQuery.trim().toLowerCase();
-    if (!query) {
-      return vocabularies;
+  const closeVocabModal = () => {
+    if (isSavingVocab) {
+      return;
     }
-    return vocabularies.filter(
-      (word) =>
-        word.hanzi.toLowerCase().includes(query) ||
-        word.pinyin.toLowerCase().includes(query) ||
-        word.meaning.toLowerCase().includes(query) ||
-        word.category.toLowerCase().includes(query),
-    );
-  }, [vocabularies, focusWordQuery]);
+    setVocabFormError(null);
+    setIsVocabModalOpen(false);
+  };
 
   const handleSaveVocab = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!vocabForm.hanzi.trim() || !vocabForm.meaning.trim()) {
+    if (isSavingVocab) {
+      return;
+    }
+
+    const trimmedHanzi = vocabForm.hanzi.trim();
+    const trimmedPinyin = vocabForm.pinyin.trim();
+    const trimmedMeaning = vocabForm.meaning.trim();
+
+    if (!trimmedHanzi) {
+      setVocabFormError('Vui lòng nhập chữ Hán trước khi lưu.');
+      return;
+    }
+    if (!trimmedPinyin) {
+      setVocabFormError('Vui lòng nhập phiên âm Pinyin trước khi lưu.');
+      return;
+    }
+    if (!trimmedMeaning) {
+      setVocabFormError('Vui lòng nhập nghĩa tiếng Việt trước khi lưu.');
+      return;
+    }
+
+    const duplicateWord = vocabularies.find(
+      (item) =>
+        item.hanzi.trim() === trimmedHanzi &&
+        (!editingWord || item.id !== editingWord.id),
+    );
+    if (duplicateWord) {
+      setVocabFormError(
+        `Từ "${trimmedHanzi}" đã tồn tại trong kho. Hãy tìm và chỉnh sửa từ hiện có.`,
+      );
       return;
     }
 
     const payload = {
-      hanzi: vocabForm.hanzi.trim(),
-      pinyin: vocabForm.pinyin.trim(),
-      meaning: vocabForm.meaning.trim(),
+      hanzi: trimmedHanzi,
+      pinyin: trimmedPinyin,
+      meaning: trimmedMeaning,
       partOfSpeech: vocabForm.partOfSpeech.trim() || undefined,
       hskLevel: vocabForm.hskLevel,
       category: vocabForm.category.trim() || 'Chung',
@@ -253,6 +284,8 @@ export const ContentManagerView: React.FC = () => {
       contextNotes: vocabForm.contextNotes.trim() || undefined,
     };
 
+    setVocabFormError(null);
+    setIsSavingVocab(true);
     try {
       if (editingWord) {
         const contentId = editingWord.adminContentId ?? editingWord.id;
@@ -263,48 +296,74 @@ export const ContentManagerView: React.FC = () => {
           ...editingWord,
           ...payload,
         };
-        await updateVocabulary(updatedWord, { syncToServer: false });
-        if (isAdmin) {
-          if (publishVocabOnSave) {
-            await publishVocabulariesToServer([updatedWord]);
-          } else if (wasPublished) {
-            await unpublishContentFromServer('vocab', contentId);
-          }
+        if (isAdmin && publishVocabOnSave) {
+          await publishVocabulariesToServer([updatedWord]);
+        } else if (isAdmin && wasPublished && !publishVocabOnSave) {
+          await unpublishContentFromServer('vocab', contentId);
+          await updateVocabulary(
+            {
+              ...updatedWord,
+              isAdminPublished: false,
+              adminContentId: undefined,
+            },
+            { syncToServer: false },
+          );
+        } else {
+          await updateVocabulary(updatedWord, { syncToServer: false });
         }
       } else {
         const createdWord = await addVocabulary(payload);
         if (isAdmin && publishVocabOnSave) {
-          await publishVocabulariesToServer([createdWord]);
+          try {
+            await publishVocabulariesToServer([createdWord]);
+          } catch (publishErr) {
+            setEditingWord(createdWord);
+            setVocabFormError(
+              publishErr instanceof Error
+                ? `Đã lưu vào máy nhưng chưa phát hành lên máy chủ: ${publishErr.message}`
+                : 'Đã lưu vào máy nhưng chưa phát hành lên máy chủ. Vui lòng thử lưu lại.',
+            );
+            return;
+          }
         }
       }
       setIsVocabModalOpen(false);
     } catch (err) {
-      showNotice(
+      setVocabFormError(
         err instanceof Error
           ? err.message
           : 'Không thể lưu hoặc đồng bộ từ vựng lên máy chủ.',
       );
+    } finally {
+      setIsSavingVocab(false);
     }
   };
 
   const handleDeleteVocab = async (word: VocabWord) => {
+    if (busyDeleteId) {
+      return;
+    }
     const confirmed = window.confirm(`Bạn có chắc muốn xóa từ "${word.hanzi}" không?`);
     if (!confirmed) {
       return;
     }
+    setBusyDeleteId(word.id);
     try {
       await deleteVocabulary(word.id);
     } catch (err) {
       showNotice(
         err instanceof Error ? err.message : 'Không thể xóa từ vựng này.',
       );
+    } finally {
+      setBusyDeleteId(null);
     }
   };
 
   const openAddDialogueModal = () => {
     setEditingDialogue(null);
     setPublishDialogueOnSave(true);
-    setFocusWordQuery('');
+    setDialogueFormError(null);
+    setFocusWordQueries({});
     setDialogueForm({
       title: '',
       subtitle: '',
@@ -323,7 +382,8 @@ export const ContentManagerView: React.FC = () => {
     setPublishDialogueOnSave(
       Boolean(scenario.isAdminPublished || publishedIdSet.has(scenario.id)),
     );
-    setFocusWordQuery('');
+    setDialogueFormError(null);
+    setFocusWordQueries({});
     setDialogueForm({
       title: scenario.title,
       subtitle: scenario.subtitle,
@@ -340,6 +400,14 @@ export const ContentManagerView: React.FC = () => {
     setIsDialogueModalOpen(true);
   };
 
+  const closeDialogueModal = () => {
+    if (isSavingDialogue) {
+      return;
+    }
+    setDialogueFormError(null);
+    setIsDialogueModalOpen(false);
+  };
+
   const handleAddDialogueLine = () => {
     setDialogueForm((prev) => ({
       ...prev,
@@ -352,6 +420,14 @@ export const ContentManagerView: React.FC = () => {
       ...prev,
       lines: prev.lines.filter((line) => line.id !== lineId),
     }));
+    setFocusWordQueries((prev) => {
+      if (!(lineId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[lineId];
+      return next;
+    });
   };
 
   const handleUpdateDialogueLine = <K extends keyof DialogueLine>(
@@ -387,8 +463,19 @@ export const ContentManagerView: React.FC = () => {
 
   const handleSaveDialogue = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSavingDialogue) {
+      return;
+    }
+
+    const trimmedTitle = dialogueForm.title.trim();
+    if (!trimmedTitle) {
+      setDialogueFormError('Vui lòng nhập tiêu đề hội thoại trước khi lưu.');
+      return;
+    }
+
     const validLines = dialogueForm.lines.filter((l) => l.hanzi.trim().length > 0);
-    if (!dialogueForm.title.trim() || validLines.length === 0) {
+    if (validLines.length === 0) {
+      setDialogueFormError('Vui lòng nhập ít nhất 1 câu thoại có chữ Hán.');
       return;
     }
 
@@ -397,7 +484,7 @@ export const ContentManagerView: React.FC = () => {
     );
 
     const payload = {
-      title: dialogueForm.title.trim(),
+      title: trimmedTitle,
       subtitle: dialogueForm.subtitle.trim() || 'Hội thoại tùy chỉnh',
       category: dialogueForm.category.trim() || 'Tùy chỉnh',
       difficulty: dialogueForm.difficulty,
@@ -418,6 +505,8 @@ export const ContentManagerView: React.FC = () => {
       isCustom: editingDialogue ? editingDialogue.isCustom : true,
     };
 
+    setDialogueFormError(null);
+    setIsSavingDialogue(true);
     try {
       if (editingDialogue) {
         const wasPublished = Boolean(
@@ -427,43 +516,67 @@ export const ContentManagerView: React.FC = () => {
           ...editingDialogue,
           ...payload,
         };
-        await updateDialogue(updatedScenario, { syncToServer: false });
-        if (isAdmin) {
-          if (publishDialogueOnSave) {
-            await publishDialogueToServer(updatedScenario);
-          } else if (wasPublished) {
-            await unpublishContentFromServer('dialogue', editingDialogue.id);
-          }
+        if (isAdmin && publishDialogueOnSave) {
+          await publishDialogueToServer(updatedScenario);
+        } else if (isAdmin && wasPublished && !publishDialogueOnSave) {
+          await unpublishContentFromServer('dialogue', editingDialogue.id);
+          await updateDialogue(
+            {
+              ...updatedScenario,
+              isAdminPublished: false,
+            },
+            { syncToServer: false },
+          );
+        } else {
+          await updateDialogue(updatedScenario, { syncToServer: false });
         }
       } else {
         const createdScenario = await addDialogue(payload);
         if (isAdmin && publishDialogueOnSave) {
-          await publishDialogueToServer(createdScenario);
+          try {
+            await publishDialogueToServer(createdScenario);
+          } catch (publishErr) {
+            setEditingDialogue(createdScenario);
+            setDialogueFormError(
+              publishErr instanceof Error
+                ? `Đã lưu vào máy nhưng chưa phát hành lên máy chủ: ${publishErr.message}`
+                : 'Đã lưu vào máy nhưng chưa phát hành lên máy chủ. Vui lòng thử lưu lại.',
+            );
+            return;
+          }
         }
       }
       setIsDialogueModalOpen(false);
     } catch (err) {
-      showNotice(
+      setDialogueFormError(
         err instanceof Error
           ? err.message
           : 'Không thể lưu hoặc đồng bộ hội thoại lên máy chủ.',
       );
+    } finally {
+      setIsSavingDialogue(false);
     }
   };
 
   const handleDeleteDialogue = async (scenario: DialogueScenario) => {
+    if (busyDeleteId) {
+      return;
+    }
     const confirmed = window.confirm(
       `Bạn có chắc muốn xóa hội thoại "${scenario.title}" không?`
     );
     if (!confirmed) {
       return;
     }
+    setBusyDeleteId(scenario.id);
     try {
       await deleteDialogue(scenario.id);
     } catch (err) {
       showNotice(
         err instanceof Error ? err.message : 'Không thể xóa hội thoại này.',
       );
+    } finally {
+      setBusyDeleteId(null);
     }
   };
 
@@ -634,6 +747,10 @@ export const ContentManagerView: React.FC = () => {
             {filteredVocabularies.map((word) => {
               const contentId = word.adminContentId ?? word.id;
               const isPublished = Boolean(word.isAdminPublished || publishedIdSet.has(contentId));
+              const canDeleteVocab =
+                isAdmin ||
+                (!isPublished &&
+                  (word.id.startsWith('w-custom-') || word.id.startsWith('w-import-')));
               return (
                 <div
                   key={word.id}
@@ -683,14 +800,17 @@ export const ContentManagerView: React.FC = () => {
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteVocab(word)}
-                        className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 cursor-pointer"
-                        title="Xóa từ"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {canDeleteVocab && (
+                        <button
+                          type="button"
+                          disabled={busyDeleteId === word.id}
+                          onClick={() => handleDeleteVocab(word)}
+                          className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 cursor-pointer disabled:opacity-50"
+                          title="Xóa từ"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -845,8 +965,9 @@ export const ContentManagerView: React.FC = () => {
                       {(scenario.isCustom || (isAdmin && isPublished)) && (
                         <button
                           type="button"
+                          disabled={busyDeleteId === scenario.id}
                           onClick={() => handleDeleteDialogue(scenario)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           Xóa
@@ -866,7 +987,12 @@ export const ContentManagerView: React.FC = () => {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => openConversation('roleplay')}
+              onClick={() => {
+                if (isAdmin) {
+                  showNotice('Đang chuyển sang chế độ xem thử học viên để chỉnh sửa...');
+                }
+                openConversation('roleplay');
+              }}
               className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-extrabold text-sm border-b-4 border-fuchsia-700 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -950,18 +1076,25 @@ export const ContentManagerView: React.FC = () => {
                       {(scenario.isCustom || (isAdmin && isPublished)) && (
                         <button
                           type="button"
+                          disabled={busyDeleteId === scenario.id}
                           onClick={() => {
+                            if (busyDeleteId) {
+                              return;
+                            }
                             if (window.confirm(`Bạn có chắc muốn xóa kịch bản "${scenario.title}"?`)) {
-                              void deleteRoleplay(scenario.id).catch((err) => {
-                                showNotice(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Không thể xóa kịch bản nhập vai.',
-                                );
-                              });
+                              setBusyDeleteId(scenario.id);
+                              void deleteRoleplay(scenario.id)
+                                .catch((err) => {
+                                  showNotice(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Không thể xóa kịch bản nhập vai.',
+                                  );
+                                })
+                                .finally(() => setBusyDeleteId(null));
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           Xóa
@@ -981,7 +1114,12 @@ export const ContentManagerView: React.FC = () => {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setActiveTab('exam')}
+              onClick={() => {
+                if (isAdmin) {
+                  showNotice('Đang chuyển sang chế độ xem thử học viên để chỉnh sửa...');
+                }
+                setActiveTab('exam');
+              }}
               className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm border-b-4 border-rose-700 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1060,21 +1198,28 @@ export const ContentManagerView: React.FC = () => {
                             Đăng cho mọi người
                           </button>
                         ))}
-                      {(exam.isCustom || (isAdmin && isPublished)) && (
+                      {exam.isCustom && (
                         <button
                           type="button"
+                          disabled={busyDeleteId === exam.id}
                           onClick={() => {
+                            if (busyDeleteId) {
+                              return;
+                            }
                             if (window.confirm(`Bạn có chắc muốn xóa đề thi "${exam.title}"?`)) {
-                              void deleteExam(exam.id).catch((err) => {
-                                showNotice(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Không thể xóa đề thi này.',
-                                );
-                              });
+                              setBusyDeleteId(exam.id);
+                              void deleteExam(exam.id)
+                                .catch((err) => {
+                                  showNotice(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Không thể xóa đề thi này.',
+                                  );
+                                })
+                                .finally(() => setBusyDeleteId(null));
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           Xóa
@@ -1098,14 +1243,21 @@ export const ContentManagerView: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setIsVocabModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                disabled={isSavingVocab}
+                onClick={closeVocabModal}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveVocab} className="p-6 space-y-4">
+            <form onSubmit={handleSaveVocab} noValidate className="p-6 space-y-4">
+              {vocabFormError && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border-2 border-rose-200 text-rose-700 text-xs font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{vocabFormError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-extrabold text-slate-600 mb-1">
@@ -1124,7 +1276,7 @@ export const ContentManagerView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-extrabold text-slate-600 mb-1">
-                    Pinyin
+                    Pinyin *
                   </label>
                   <input
                     type="text"
@@ -1294,17 +1446,19 @@ export const ContentManagerView: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsVocabModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
+                  disabled={isSavingVocab}
+                  onClick={closeVocabModal}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
+                  disabled={isSavingVocab}
+                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  Lưu từ vựng
+                  {isSavingVocab ? 'Đang lưu...' : 'Lưu từ vựng'}
                 </button>
               </div>
             </form>
@@ -1321,14 +1475,21 @@ export const ContentManagerView: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setIsDialogueModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+                disabled={isSavingDialogue}
+                onClick={closeDialogueModal}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveDialogue} className="p-6 space-y-5">
+            <form onSubmit={handleSaveDialogue} noValidate className="p-6 space-y-5">
+              {dialogueFormError && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border-2 border-rose-200 text-rose-700 text-xs font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{dialogueFormError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-extrabold text-slate-600 mb-1">
@@ -1523,8 +1684,13 @@ export const ContentManagerView: React.FC = () => {
                           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
-                            value={focusWordQuery}
-                            onChange={(e) => setFocusWordQuery(e.target.value)}
+                            value={focusWordQueries[line.id] ?? ''}
+                            onChange={(e) =>
+                              setFocusWordQueries((prev) => ({
+                                ...prev,
+                                [line.id]: e.target.value,
+                              }))
+                            }
                             placeholder="Tìm chữ Hán, Pinyin, nghĩa..."
                             className="w-full pl-8 pr-2.5 py-1 rounded-lg border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none text-[11px] font-semibold"
                           />
@@ -1532,14 +1698,24 @@ export const ContentManagerView: React.FC = () => {
                       </div>
                       <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl bg-white border border-slate-200">
                         {(() => {
+                          const lineQuery = (focusWordQueries[line.id] ?? '').trim().toLowerCase();
+                          const lineMatchingWords = lineQuery
+                            ? vocabularies.filter(
+                                (word) =>
+                                  word.hanzi.toLowerCase().includes(lineQuery) ||
+                                  word.pinyin.toLowerCase().includes(lineQuery) ||
+                                  word.meaning.toLowerCase().includes(lineQuery) ||
+                                  word.category.toLowerCase().includes(lineQuery),
+                              )
+                            : vocabularies;
                           const selectedIds = new Set(line.focusWordIds);
                           const selectedWords = vocabularies.filter((w) => selectedIds.has(w.id));
-                          const matchingUnselected = matchingFocusWords
+                          const matchingUnselected = lineMatchingWords
                             .filter((w) => !selectedIds.has(w.id))
                             .slice(0, 100);
                           const visibleWords = [...selectedWords, ...matchingUnselected];
                           const hiddenCount =
-                            matchingFocusWords.filter((w) => !selectedIds.has(w.id)).length -
+                            lineMatchingWords.filter((w) => !selectedIds.has(w.id)).length -
                             matchingUnselected.length;
                           if (visibleWords.length === 0) {
                             return (
@@ -1598,17 +1774,19 @@ export const ContentManagerView: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsDialogueModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
+                  disabled={isSavingDialogue}
+                  onClick={closeDialogueModal}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
+                  disabled={isSavingDialogue}
+                  className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  Lưu hội thoại
+                  {isSavingDialogue ? 'Đang lưu...' : 'Lưu hội thoại'}
                 </button>
               </div>
             </form>

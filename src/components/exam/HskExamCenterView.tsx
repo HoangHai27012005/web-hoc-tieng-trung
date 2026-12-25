@@ -575,8 +575,16 @@ export const HskExamCenterView: React.FC = () => {
     if (!ok) {
       return;
     }
-    await deleteExam(exam.id);
-    showNotice('Đã xóa đề thi khỏi danh sách');
+    try {
+      await deleteExam(exam.id);
+      showNotice('Đã xóa đề thi khỏi danh sách');
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Không thể xóa đề thi. Vui lòng thử lại.';
+      showNotice(message);
+    }
   };
 
   const handleGenerateWithAi = async () => {

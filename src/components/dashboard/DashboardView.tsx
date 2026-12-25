@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Target,
   Pencil,
+  Zap,
   Map as MapIcon,
 } from 'lucide-react';
 import type { HskLevel } from '../../types';
@@ -96,6 +97,8 @@ function renderBadgeIcon(iconName: string, color: string): React.ReactNode {
       return <Layers className="w-5 h-5" style={iconStyle} />;
     case 'Sparkles':
       return <Sparkles className="w-5 h-5" style={iconStyle} />;
+    case 'Zap':
+      return <Zap className="w-5 h-5" style={iconStyle} />;
     default:
       return <Trophy className="w-5 h-5" style={iconStyle} />;
   }

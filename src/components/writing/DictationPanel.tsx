@@ -57,6 +57,8 @@ const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK2' },
   { value: 'HSK3', label: 'HSK3' },
   { value: 'HSK4', label: 'HSK4' },
+  { value: 'HSK5', label: 'HSK5' },
+  { value: 'HSK6', label: 'HSK6' },
   { value: 'Custom', label: 'Custom' },
 ];
 
@@ -147,6 +149,7 @@ export const DictationPanel: React.FC = () => {
   const writerRef = useRef<HanziWriter | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
   const wordMistakesRef = useRef(0);
+  const completedCharIndicesRef = useRef<number[]>([]);
   const recordMissedWordRef = useRef(recordMissedWord);
   const showNoticeRef = useRef(showNotice);
 
@@ -161,6 +164,10 @@ export const DictationPanel: React.FC = () => {
   useEffect(() => {
     wordMistakesRef.current = wordMistakes;
   }, [wordMistakes]);
+
+  useEffect(() => {
+    completedCharIndicesRef.current = completedCharIndices;
+  }, [completedCharIndices]);
 
   const rawItems = useMemo<DictationItem[]>(() => {
     if (source === 'vocab') {
@@ -247,6 +254,7 @@ export const DictationPanel: React.FC = () => {
     setShowPinyinHint(false);
     setActiveCharIdx(0);
     setCompletedCharIndices([]);
+    completedCharIndicesRef.current = [];
     setWordMistakes(0);
     wordMistakesRef.current = 0;
     setCurrentCharMistakes(0);
@@ -349,16 +357,34 @@ export const DictationPanel: React.FC = () => {
             wordMistakesRef.current = nextTotalMistakes;
             setWordMistakes(nextTotalMistakes);
             setCurrentCharMistakes(summary.totalMistakes);
-            setCompletedCharIndices((prev) =>
-              prev.includes(safeCharIdx) ? prev : [...prev, safeCharIdx]
-            );
+            const updatedCompleted = new Set(completedCharIndicesRef.current);
+            updatedCompleted.add(safeCharIdx);
+            const nextCompletedList = Array.from(updatedCompleted);
+            completedCharIndicesRef.current = nextCompletedList;
+            setCompletedCharIndices(nextCompletedList);
 
-            if (safeCharIdx + 1 < charTotalCount) {
+            let nextIncompleteIdx = -1;
+            for (let i = safeCharIdx + 1; i < charTotalCount; i += 1) {
+              if (!updatedCompleted.has(i)) {
+                nextIncompleteIdx = i;
+                break;
+              }
+            }
+            if (nextIncompleteIdx === -1) {
+              for (let i = 0; i < charTotalCount; i += 1) {
+                if (!updatedCompleted.has(i)) {
+                  nextIncompleteIdx = i;
+                  break;
+                }
+              }
+            }
+
+            if (nextIncompleteIdx !== -1) {
               setBoardFeedback(
-                `Hoàn thành chữ "${summary.character}"! Đang chuyển sang chữ ${safeCharIdx + 2}/${charTotalCount}...`
+                `Hoàn thành chữ "${summary.character}"! Đang chuyển sang chữ ${nextIncompleteIdx + 1}/${charTotalCount}...`
               );
               advanceTimerRef.current = window.setTimeout(() => {
-                setActiveCharIdx((prev) => prev + 1);
+                setActiveCharIdx(nextIncompleteIdx);
               }, 600);
             } else {
               setWordCompleted(true);

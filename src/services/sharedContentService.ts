@@ -26,7 +26,10 @@ export async function checkIsAdmin(
     .select('user_id')
     .eq('user_id', userId)
     .maybeSingle();
-  return Boolean(!error && data);
+  if (error) {
+    throw new Error(error.message);
+  }
+  return Boolean(data);
 }
 
 function isValidVocabPayload(payload: Record<string, unknown>): payload is Record<string, unknown> & {

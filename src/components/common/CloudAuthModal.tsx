@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Cloud,
   CloudUpload,
@@ -36,6 +36,7 @@ export const CloudAuthModal: React.FC = () => {
     authModalOpen,
     closeAuthModal,
     setActiveTab,
+    setAdminPreviewLearnerMode,
     isCloudConfigured,
     settings,
     updateSettings,
@@ -72,6 +73,21 @@ export const CloudAuthModal: React.FC = () => {
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedAdminSql, setCopiedAdminSql] = useState(false);
   const [copiedMyTag, setCopiedMyTag] = useState(false);
+
+  useEffect(() => {
+    setLocalError(null);
+    setLocalInfo(null);
+    setEditingIdentity(false);
+    setPassword('');
+    setShowConfigForm(false);
+  }, [authModalOpen, cloudUser?.id]);
+
+  useEffect(() => {
+    if (showConfigForm) {
+      setSupabaseUrlInput(settings.supabaseUrl);
+      setSupabaseKeyInput(settings.supabaseAnonKey);
+    }
+  }, [showConfigForm, settings.supabaseUrl, settings.supabaseAnonKey]);
 
   const hasEnvSupabaseConfig = Boolean(
     typeof import.meta.env.VITE_SUPABASE_URL === 'string' &&
@@ -542,8 +558,9 @@ export const CloudAuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      closeAuthModal();
+                      setAdminPreviewLearnerMode(false);
                       setActiveTab('manager');
+                      closeAuthModal();
                     }}
                     className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm border-b-4 border-indigo-800 cursor-pointer"
                   >
@@ -553,8 +570,9 @@ export const CloudAuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      closeAuthModal();
+                      setAdminPreviewLearnerMode(false);
                       setActiveTab('accounts');
+                      closeAuthModal();
                     }}
                     className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm border-b-4 border-sky-700 cursor-pointer"
                   >
@@ -625,6 +643,7 @@ export const CloudAuthModal: React.FC = () => {
                 onClick={() => {
                   setAuthTab('login');
                   setLocalError(null);
+                  setLocalInfo(null);
                 }}
                 className={`py-2 rounded-xl text-sm font-extrabold cursor-pointer ${
                   authTab === 'login' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-600'
@@ -637,6 +656,7 @@ export const CloudAuthModal: React.FC = () => {
                 onClick={() => {
                   setAuthTab('signup');
                   setLocalError(null);
+                  setLocalInfo(null);
                 }}
                 className={`py-2 rounded-xl text-sm font-extrabold cursor-pointer ${
                   authTab === 'signup' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'

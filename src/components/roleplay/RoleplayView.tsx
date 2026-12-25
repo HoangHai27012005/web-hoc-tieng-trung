@@ -133,6 +133,8 @@ const DIFFICULTY_FILTERS: { value: DifficultyFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK2' },
   { value: 'HSK3', label: 'HSK3' },
   { value: 'HSK4', label: 'HSK4' },
+  { value: 'HSK5', label: 'HSK5' },
+  { value: 'HSK6', label: 'HSK6' },
   { value: 'Custom', label: 'Custom' },
 ];
 
@@ -442,7 +444,6 @@ export const RoleplayView: React.FC = () => {
     }
 
     setSpeechError(null);
-    setIsListeningSpeech(true);
     const handle = startChineseSpeechRecognition({
       onTranscript: (text) => {
         setFreeInput(text);
@@ -456,7 +457,10 @@ export const RoleplayView: React.FC = () => {
         speechHandleRef.current = null;
       },
     });
-    speechHandleRef.current = handle;
+    if (handle) {
+      speechHandleRef.current = handle;
+      setIsListeningSpeech(true);
+    }
   };
 
   const todayKey = useMemo(() => getTodayDateKey(), []);
@@ -616,7 +620,10 @@ export const RoleplayView: React.FC = () => {
     let feedback =
       'Câu của bạn còn khác khá nhiều so với cách nói tự nhiên. Hãy so sánh với đáp án mẫu bên dưới nhé!';
 
-    if (bestSimilarity >= 75 || (highestSimilarity >= 80 && matchedChoice.quality === 'best')) {
+    if (matchedChoice.quality === 'trap' && highestSimilarity >= 70) {
+      quality = 'trap';
+      feedback = matchedChoice.feedback;
+    } else if (bestSimilarity >= 75 || (highestSimilarity >= 80 && matchedChoice.quality === 'best')) {
       quality = 'best';
       feedback = 'Rất ấn tượng! Câu trả lời của bạn rất sát với cách diễn đạt tự nhiên của người bản xứ.';
     } else if (bestSimilarity >= 40 || highestSimilarity >= 55) {
@@ -758,8 +765,16 @@ export const RoleplayView: React.FC = () => {
     scenario: RoleplayScenario,
   ) => {
     event.stopPropagation();
-    await deleteRoleplay(scenario.id);
-    showNotice(`Đã xóa kịch bản "${scenario.title}".`);
+    try {
+      await deleteRoleplay(scenario.id);
+      showNotice(`Đã xóa kịch bản "${scenario.title}".`);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : `Không thể xóa kịch bản "${scenario.title}". Vui lòng thử lại.`;
+      showNotice(message);
+    }
   };
 
   const renderPartnerTextWithVocab = (turnId: string, hanzi: string) => {

@@ -410,7 +410,7 @@ Deno.serve(async (req: Request) => {
     const { data: existingProfile, error: existingProfileError } =
       await adminClient
         .from("profiles")
-        .select("id, friend_code")
+        .select("id, friend_code, display_name, tag_name, updated_at")
         .eq("id", targetUserId)
         .maybeSingle();
 
@@ -420,10 +420,16 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const previousProfile = existingProfile as {
+      id: string;
+      friend_code: string | null;
+      display_name: string;
+      tag_name: string | null;
+      updated_at: string | null;
+    } | null;
     const nowIso = new Date().toISOString();
-    let resultFriendCode: string | null =
-      (existingProfile as { id: string; friend_code: string | null } | null)
-        ?.friend_code ?? null;
+    let resultFriendCode: string | null = previousProfile?.friend_code ?? null;
+    let insertedNewProfile = false;
 
     if (existingProfile) {
       const { error: profileError } = await adminClient
@@ -459,6 +465,7 @@ Deno.serve(async (req: Request) => {
           });
         if (!insertError) {
           inserted = true;
+          insertedNewProfile = true;
           resultFriendCode = friendCode;
           break;
         }
@@ -506,8 +513,28 @@ Deno.serve(async (req: Request) => {
     );
 
     if (metaError) {
+      let rollbackFailed = false;
+      if (previousProfile) {
+        const { error: rollbackError } = await adminClient
+          .from("profiles")
+          .update({
+            display_name: previousProfile.display_name,
+            tag_name: previousProfile.tag_name,
+            updated_at: previousProfile.updated_at,
+          })
+          .eq("id", targetUserId);
+        rollbackFailed = Boolean(rollbackError);
+      } else if (insertedNewProfile) {
+        const { error: rollbackError } = await adminClient
+          .from("profiles")
+          .delete()
+          .eq("id", targetUserId);
+        rollbackFailed = Boolean(rollbackError);
+      }
       return jsonResponse(req, 500, {
-        error: "Không thể đồng bộ thông tin tài khoản.",
+        error: rollbackFailed
+          ? "Không thể đồng bộ thông tin tài khoản và chưa hoàn tác được hồ sơ."
+          : "Không thể đồng bộ thông tin tài khoản.",
       });
     }
 

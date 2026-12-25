@@ -215,7 +215,7 @@ export async function extractVocabFromTextWithGemini(params: {
   const prompt = [
     'Trích xuất tối đa 20 từ vựng tiếng Trung hữu ích nhất từ văn bản sau.',
     'Trả về JSON array với mỗi phần tử có đúng các trường:',
-    'hanzi (string), pinyin (string có dấu thanh), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"Custom"), category (string).',
+    'hanzi (string), pinyin (string có dấu thanh), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"HSK5"|"HSK6"|"Custom"), category (string).',
     'Văn bản:',
     params.text.slice(0, 6000),
   ].join('\n');
@@ -243,7 +243,7 @@ export async function extractVocabFromImageWithGemini(params: {
   const prompt = [
     'Đọc toàn bộ văn bản tiếng Trung trong ảnh và trích xuất tối đa 20 từ vựng hữu ích.',
     'Trả về JSON object với định dạng:',
-    '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "", "pinyin": "", "meaning": "nghĩa tiếng Việt", "exampleSentence": "", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|Custom", "category": "Imported"}]}',
+    '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "", "pinyin": "", "meaning": "nghĩa tiếng Việt", "exampleSentence": "", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|HSK5|HSK6|Custom", "category": "Imported"}]}',
   ].join('\n');
 
   const raw = await callGemini({

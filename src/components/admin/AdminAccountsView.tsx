@@ -670,8 +670,9 @@ export const AdminAccountsView: React.FC = () => {
               </div>
               <button
                 type="button"
+                disabled={savingEdit}
                 onClick={() => setEditingUser(null)}
-                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Đóng"
               >
                 <X className="w-5 h-5" />
@@ -724,8 +725,9 @@ export const AdminAccountsView: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={savingEdit}
                   onClick={() => setEditingUser(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Hủy
                 </button>
@@ -760,8 +762,9 @@ export const AdminAccountsView: React.FC = () => {
               </h3>
               <button
                 type="button"
+                disabled={actionBusy}
                 onClick={() => setPendingAction(null)}
-                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Đóng"
               >
                 <X className="w-5 h-5" />
@@ -821,8 +824,9 @@ export const AdminAccountsView: React.FC = () => {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={actionBusy}
                 onClick={() => setPendingAction(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Hủy
               </button>

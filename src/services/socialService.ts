@@ -121,6 +121,43 @@ create trigger enforce_squad_member_limit_trigger
   for each row
   execute function public.enforce_squad_member_limit();
 
+create or replace function public.cleanup_empty_squad_after_leave()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  next_owner uuid;
+begin
+  perform 1 from public.squads where id = old.squad_id for update;
+  if not found then
+    return old;
+  end if;
+  select user_id
+    into next_owner
+    from public.squad_members
+   where squad_id = old.squad_id
+   order by joined_at asc
+   limit 1;
+  if next_owner is null then
+    delete from public.squads where id = old.squad_id;
+  else
+    update public.squads
+       set owner_id = next_owner
+     where id = old.squad_id
+       and owner_id = old.user_id;
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists cleanup_empty_squad_after_leave_trigger on public.squad_members;
+create trigger cleanup_empty_squad_after_leave_trigger
+  after delete on public.squad_members
+  for each row
+  execute function public.cleanup_empty_squad_after_leave();
+
 create index if not exists friendships_user_id_idx on public.friendships (user_id);
 create index if not exists friendships_friend_id_idx on public.friendships (friend_id);
 create index if not exists nudges_from_user_id_idx on public.nudges (from_user_id);
@@ -343,8 +380,9 @@ revoke all on table public.user_cloud_backups from anon, authenticated;
 revoke all on table public.admin_users from anon, authenticated;
 revoke all on table public.shared_content from anon, authenticated;
 revoke all on function public.enforce_squad_member_limit() from public, anon, authenticated;
+revoke all on function public.cleanup_empty_squad_after_leave() from public, anon, authenticated;
 
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
 grant select on public.shared_content to anon, authenticated;
 grant insert, update, delete on public.shared_content to authenticated;
 grant select on public.admin_users to authenticated;
@@ -353,7 +391,16 @@ grant select, insert, delete on public.friendships to authenticated;
 grant select, insert, delete on public.nudges to authenticated;
 grant select, insert, delete on public.squads to authenticated;
 grant select, insert, delete on public.squad_members to authenticated;
-grant select, insert, update, delete on public.user_cloud_backups to authenticated;`;
+grant select, insert, update, delete on public.user_cloud_backups to authenticated;
+grant select, insert, update, delete on table public.profiles to service_role;
+grant select, insert, update, delete on table public.friendships to service_role;
+grant select, insert, update, delete on table public.nudges to service_role;
+grant select, insert, update, delete on table public.squads to service_role;
+grant select, insert, update, delete on table public.squad_members to service_role;
+grant select, insert, update, delete on table public.user_cloud_backups to service_role;
+grant select, insert, update, delete on table public.admin_users to service_role;
+grant select, insert, update, delete on table public.shared_content to service_role;
+`;
 
 export const ADMIN_GRANT_SQL_TEMPLATE = `insert into public.admin_users (user_id)
 select id from auth.users where email = 'your-email@example.com'
@@ -371,6 +418,10 @@ export interface SocialProfile {
   roleplay_count: number;
   updated_at: string;
 }
+
+export type SyncProfileResult = SocialProfile & {
+  tagFallbackFrom?: string;
+};
 
 export interface FriendNudge {
   id: string;
@@ -670,7 +721,7 @@ export async function syncMyProfile(
     roleplayCount: number;
     skipStatsUpdate?: boolean;
   }
-): Promise<SocialProfile> {
+): Promise<SyncProfileResult> {
   const { data: existingData, error: fetchError } = await client
     .from('profiles')
     .select('*')
@@ -732,6 +783,12 @@ export async function syncMyProfile(
       if (retryError || !retryData) {
         throw new Error(retryError?.message || 'Không thể cập nhật hồ sơ học tập.');
       }
+      if (preferredCheck?.valid && updatePayload.tag_name === preferredCheck.normalized) {
+        return {
+          ...(retryData as SocialProfile),
+          tagFallbackFrom: preferredCheck.normalized,
+        };
+      }
       return retryData as SocialProfile;
     }
 
@@ -772,7 +829,21 @@ export async function syncMyProfile(
       .single();
 
     if (!insertError && inserted) {
-      return inserted as SocialProfile;
+      const saved = inserted as SocialProfile;
+      if (preferredCheck?.valid && saved.tag_name !== preferredCheck.normalized) {
+        await client.auth
+          .updateUser({
+            data: {
+              tag_name: saved.tag_name,
+            },
+          })
+          .catch(() => undefined);
+        return {
+          ...saved,
+          tagFallbackFrom: preferredCheck.normalized,
+        };
+      }
+      return saved;
     }
     lastErrorMessage = insertError?.message || lastErrorMessage;
   }
@@ -1302,27 +1373,6 @@ export async function leaveStudySquad(
 
   if (error) {
     throw new Error(error.message);
-  }
-
-  try {
-    const { data: squadRow } = await client
-      .from('squads')
-      .select('owner_id')
-      .eq('id', squadId)
-      .maybeSingle();
-
-    if (squadRow && (squadRow as { owner_id: string }).owner_id === myUserId) {
-      const { count } = await client
-        .from('squad_members')
-        .select('user_id', { count: 'exact', head: true })
-        .eq('squad_id', squadId);
-
-      if (count === 0) {
-        await client.from('squads').delete().eq('id', squadId).eq('owner_id', myUserId);
-      }
-    }
-  } catch {
-    return;
   }
 }
 

@@ -114,9 +114,15 @@ export const QuizView: React.FC = () => {
 
   const hasApiKey = settings.geminiApiKey.trim().length > 0;
 
+  const weakWords = useMemo(
+    () => getWeakWords(vocabularies, progress.missedWordIds),
+    [vocabularies, progress.missedWordIds],
+  );
+
   const levelWordCounts = useMemo(() => {
+    const source = onlyWeakWords ? weakWords : vocabularies;
     const counts: Record<QuizLevelFilter, number> = {
-      ALL: vocabularies.length,
+      ALL: source.length,
       HSK1: 0,
       HSK2: 0,
       HSK3: 0,
@@ -125,16 +131,11 @@ export const QuizView: React.FC = () => {
       HSK6: 0,
       Custom: 0,
     };
-    for (const word of vocabularies) {
+    for (const word of source) {
       counts[word.hskLevel] = (counts[word.hskLevel] ?? 0) + 1;
     }
     return counts;
-  }, [vocabularies]);
-
-  const weakWords = useMemo(
-    () => getWeakWords(vocabularies, progress.missedWordIds),
-    [vocabularies, progress.missedWordIds],
-  );
+  }, [vocabularies, weakWords, onlyWeakWords]);
 
   const filteredVocabularies = useMemo(() => {
     const base = onlyWeakWords ? weakWords : vocabularies;

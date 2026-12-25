@@ -24,6 +24,8 @@ const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK 2' },
   { value: 'HSK3', label: 'HSK 3' },
   { value: 'HSK4', label: 'HSK 4' },
+  { value: 'HSK5', label: 'HSK 5' },
+  { value: 'HSK6', label: 'HSK 6' },
   { value: 'Custom', label: 'Tự tạo' },
 ];
 
@@ -124,13 +126,54 @@ export const FlashcardView: React.FC = () => {
   }, [queueMode, levelFilter, categoryFilter, sessionKey]);
 
   useEffect(() => {
-    if (sessionQueue.length === 0 && !sessionComplete && filteredPool.length > 0) {
+    if (sessionQueue.length === 0) {
+      if (!sessionComplete && filteredPool.length > 0) {
+        setSessionQueue(filteredPool);
+        setCurrentIndex(0);
+        setIsFlipped(false);
+        setShowHint(false);
+      }
+      return;
+    }
+
+    const vocabMap = new Map<string, VocabWord>();
+    for (const word of vocabularies) {
+      vocabMap.set(word.id, word);
+    }
+
+    const kept: VocabWord[] = [];
+    let changed = false;
+    for (const item of sessionQueue) {
+      const latest = vocabMap.get(item.id);
+      if (!latest) {
+        changed = true;
+        continue;
+      }
+      if (latest !== item) {
+        changed = true;
+      }
+      kept.push(latest);
+    }
+
+    if (kept.length === 0 || kept.length < sessionQueue.length / 2) {
       setSessionQueue(filteredPool);
       setCurrentIndex(0);
       setIsFlipped(false);
       setShowHint(false);
+      setReviewedCount(0);
+      setSessionComplete(false);
+      return;
     }
-  }, [filteredPool, sessionQueue.length, sessionComplete]);
+
+    if (!changed) {
+      return;
+    }
+
+    setSessionQueue(kept);
+    if (kept.length !== sessionQueue.length) {
+      setCurrentIndex((prevIdx) => Math.min(prevIdx, kept.length - 1));
+    }
+  }, [vocabularies, filteredPool]);
 
   const currentCard = sessionQueue[currentIndex] ?? null;
 

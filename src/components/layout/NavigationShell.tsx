@@ -426,7 +426,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                     <span className="hidden sm:inline max-w-[110px] truncate">
                       {cloudUser.displayName}
                     </span>
-                    {isAdmin && (
+                    {isAdmin && cloudUser.displayName.trim().toLowerCase() !== 'admin' && (
                       <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black leading-none">
                         Admin
                       </span>
