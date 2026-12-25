@@ -44,6 +44,7 @@ import {
   type SocialProfile,
 } from '../services/socialService';
 import {
+  applyDocumentTheme,
   clearAllStorage,
   deduplicateById,
   deduplicateVocabularies,
@@ -287,6 +288,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(() => ({ ...DEFAULT_SETTINGS }));
   const [checkInModal, setCheckInModal] = useState<CheckInResult | null>(null);
   const [noticeToast, setNoticeToast] = useState<NoticeToastState | null>(null);
+
+  useEffect(() => {
+    applyDocumentTheme(settings.theme);
+  }, [settings.theme]);
 
   const toastTimerRef = useRef<number | null>(null);
   const vocabCountRef = useRef<number>(0);
@@ -1247,6 +1252,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         preferredVoiceName: currentSettings.preferredVoiceName,
         autoPlayAudio: currentSettings.autoPlayAudio,
         showPinyinByDefault: currentSettings.showPinyinByDefault,
+        theme: currentSettings.theme,
         examGoal: currentSettings.examGoal ?? null,
       },
     };
@@ -1330,6 +1336,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
             typeof bundle.settings.showPinyinByDefault === 'boolean'
               ? bundle.settings.showPinyinByDefault
               : prev.showPinyinByDefault,
+          theme:
+            bundle.settings.theme === 'light' ||
+            bundle.settings.theme === 'dark' ||
+            bundle.settings.theme === 'reading'
+              ? bundle.settings.theme
+              : prev.theme,
           examGoal:
             bundle.settings.examGoal !== undefined
               ? bundle.settings.examGoal
@@ -1394,6 +1406,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     const preservedSupabaseUrl = settingsRef.current.supabaseUrl;
     const preservedSupabaseAnonKey = settingsRef.current.supabaseAnonKey;
+    const preservedTheme = settingsRef.current.theme;
     await clearAllStorage();
     latestSharedBundleRef.current = null;
     setPublishedContentIds([]);
@@ -1417,6 +1430,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ...DEFAULT_SETTINGS,
       supabaseUrl: preservedSupabaseUrl,
       supabaseAnonKey: preservedSupabaseAnonKey,
+      theme: preservedTheme,
     };
     saveSettings(freshSettings);
 

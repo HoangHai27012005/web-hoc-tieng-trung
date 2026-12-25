@@ -72,7 +72,7 @@ function toPracticeWord(word: VocabWord): ActivePracticeWord {
 }
 
 export const WritingView: React.FC = () => {
-  const { vocabularies, showNotice } = useApp();
+  const { vocabularies, settings, showNotice } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<WritingSubTab>('stroke');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
@@ -236,6 +236,34 @@ export const WritingView: React.FC = () => {
     setStudioMode('idle');
     setLastFeedback(`Đang tải dữ liệu nét chữ "${activeChar}"...`);
 
+    const strokePalette =
+      settings.theme === 'dark'
+        ? {
+            strokeColor: '#f1f5f9',
+            radicalColor: '#34d399',
+            outlineColor: '#334155',
+            drawingColor: '#38bdf8',
+            highlightColor: '#34d399',
+            highlightCompleteColor: '#10b981',
+          }
+        : settings.theme === 'reading'
+          ? {
+              strokeColor: '#2b2016',
+              radicalColor: '#0f766e',
+              outlineColor: '#cbbba0',
+              drawingColor: '#b45309',
+              highlightColor: '#0f766e',
+              highlightCompleteColor: '#0d9488',
+            }
+          : {
+              strokeColor: '#0f172a',
+              radicalColor: '#059669',
+              outlineColor: '#cbd5e1',
+              drawingColor: '#0284c7',
+              highlightColor: '#10b981',
+              highlightCompleteColor: '#059669',
+            };
+
     const writer = HanziWriter.create(container, activeChar, {
       width: 280,
       height: 280,
@@ -244,12 +272,12 @@ export const WritingView: React.FC = () => {
       showCharacter: false,
       strokeAnimationSpeed: 1.1,
       delayBetweenStrokes: 240,
-      strokeColor: '#0f172a',
-      radicalColor: '#059669',
-      outlineColor: '#cbd5e1',
-      drawingColor: '#0284c7',
-      highlightColor: '#10b981',
-      highlightCompleteColor: '#059669',
+      strokeColor: strokePalette.strokeColor,
+      radicalColor: strokePalette.radicalColor,
+      outlineColor: strokePalette.outlineColor,
+      drawingColor: strokePalette.drawingColor,
+      highlightColor: strokePalette.highlightColor,
+      highlightCompleteColor: strokePalette.highlightCompleteColor,
       drawingWidth: 18,
       showHintAfterMisses: 2,
       highlightOnComplete: true,
@@ -285,7 +313,7 @@ export const WritingView: React.FC = () => {
       writerRef.current = null;
       container.innerHTML = '';
     };
-  }, [activeSubTab, activeChar, retryToken, startQuizOnWriter]);
+  }, [activeSubTab, activeChar, retryToken, startQuizOnWriter, settings.theme]);
 
   const handleSelectVocab = (word: VocabWord) => {
     setSelectedWord(toPracticeWord(word));

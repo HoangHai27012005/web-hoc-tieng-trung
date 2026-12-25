@@ -23,8 +23,10 @@ import {
   ShieldCheck,
   Eye,
   ArrowLeft,
+  Sun,
+  Moon,
 } from 'lucide-react';
-import type { ActiveTab } from '../../types';
+import type { ActiveTab, AppTheme } from '../../types';
 import { useApp } from '../../context/AppContext';
 
 interface NavigationShellProps {
@@ -164,6 +166,17 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const THEME_OPTIONS: Array<{
+  id: AppTheme;
+  label: string;
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'light', label: 'Sáng', title: 'Giao diện Sáng', icon: Sun },
+  { id: 'reading', label: 'Đọc sách', title: 'Giao diện Đọc sách (nền giấy ấm)', icon: BookOpen },
+  { id: 'dark', label: 'Tối', title: 'Giao diện Màu tối', icon: Moon },
+];
+
 export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) => {
   const {
     activeTab,
@@ -181,7 +194,20 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
     publishedContentIds,
     cloudSyncStatus,
     openAuthModal,
+    settings,
+    updateSettings,
   } = useApp();
+
+  const currentThemeIndex = Math.max(
+    0,
+    THEME_OPTIONS.findIndex((item) => item.id === settings.theme)
+  );
+  const activeThemeOption = THEME_OPTIONS[currentThemeIndex];
+  const ActiveThemeIcon = activeThemeOption.icon;
+  const handleCycleTheme = () => {
+    const nextTheme = THEME_OPTIONS[(currentThemeIndex + 1) % THEME_OPTIONS.length];
+    updateSettings({ theme: nextTheme.id });
+  };
 
   const isAdminWorkspace = isAdmin && !adminPreviewLearnerMode;
   const visibleNavItems = isAdminWorkspace ? ADMIN_NAV_ITEMS : NAV_ITEMS;
@@ -399,6 +425,49 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                   )}
                 </>
               )}
+
+              <div
+                className="hidden sm:inline-flex items-center p-0.5 rounded-xl bg-slate-100 border-2 border-slate-200 shrink-0"
+                role="group"
+                aria-label="Chọn giao diện hiển thị"
+              >
+                {THEME_OPTIONS.map((option) => {
+                  const OptionIcon = option.icon;
+                  const isActive = settings.theme === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => updateSettings({ theme: option.id })}
+                      aria-label={option.title}
+                      aria-pressed={isActive}
+                      title={option.title}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? option.id === 'reading'
+                            ? 'bg-amber-100 text-amber-800 shadow-xs'
+                            : option.id === 'dark'
+                              ? 'bg-indigo-100 text-indigo-700 shadow-xs'
+                              : 'bg-white text-emerald-700 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <OptionIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden xl:inline">{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCycleTheme}
+                aria-label={`${activeThemeOption.title} (bấm để đổi)`}
+                title={`${activeThemeOption.title} (bấm để đổi)`}
+                className="sm:hidden btn-gamified flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 border-2 border-slate-200 text-slate-700 hover:bg-slate-200 cursor-pointer shrink-0"
+              >
+                <ActiveThemeIcon className="w-4 h-4 shrink-0" />
+              </button>
 
               <button
                 type="button"

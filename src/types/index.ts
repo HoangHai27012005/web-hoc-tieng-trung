@@ -153,6 +153,8 @@ export interface ExamGoalSetting {
 
 export type VoiceGenderPreference = 'auto' | 'female' | 'male';
 
+export type AppTheme = 'light' | 'dark' | 'reading';
+
 export interface AppSettings {
   geminiApiKey: string;
   geminiModel: string;
@@ -164,6 +166,7 @@ export interface AppSettings {
   preferredVoiceName: string;
   autoPlayAudio: boolean;
   showPinyinByDefault: boolean;
+  theme: AppTheme;
   examGoal?: ExamGoalSetting | null;
 }
 

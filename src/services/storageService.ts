@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AppTheme,
   DialogueScenario,
   ExamGoalSetting,
   HskLevel,
@@ -37,6 +38,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   preferredVoiceName: '',
   autoPlayAudio: false,
   showPinyinByDefault: true,
+  theme: 'light',
   examGoal: null,
 };
 
@@ -435,6 +437,28 @@ function normalizeVoiceGender(raw: unknown): VoiceGenderPreference {
   return 'auto';
 }
 
+function normalizeTheme(raw: unknown): AppTheme {
+  if (raw === 'dark' || raw === 'reading' || raw === 'light') {
+    return raw;
+  }
+  return 'light';
+}
+
+export function applyDocumentTheme(theme: AppTheme): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const safeTheme = normalizeTheme(theme);
+  document.documentElement.dataset.theme = safeTheme;
+  document.documentElement.style.colorScheme = safeTheme === 'dark' ? 'dark' : 'light';
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeColorMeta) {
+    const color =
+      safeTheme === 'dark' ? '#0f172a' : safeTheme === 'reading' ? '#f3ece0' : '#10b981';
+    themeColorMeta.setAttribute('content', color);
+  }
+}
+
 export function loadSettings(): AppSettings {
   try {
     const raw = window.localStorage.getItem(LS_SETTINGS_KEY);
@@ -466,6 +490,7 @@ export function loadSettings(): AppSettings {
         typeof parsed.showPinyinByDefault === 'boolean'
           ? parsed.showPinyinByDefault
           : DEFAULT_SETTINGS.showPinyinByDefault,
+      theme: normalizeTheme(parsed.theme),
       examGoal: normalizeExamGoal(parsed.examGoal),
     };
   } catch {

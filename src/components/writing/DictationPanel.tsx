@@ -117,7 +117,7 @@ function gradeTypingInput(expectedHanzi: string, userInput: string): TypingGrade
 }
 
 export const DictationPanel: React.FC = () => {
-  const { vocabularies, dialogues, recordMissedWord, showNotice } = useApp();
+  const { vocabularies, dialogues, settings, recordMissedWord, showNotice } = useApp();
 
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [source, setSource] = useState<DictationSource>('vocab');
@@ -294,6 +294,34 @@ export const DictationPanel: React.FC = () => {
     const charTotalCount = activeChars.length;
     const currentItemWordId = activeItem?.wordId;
 
+    const strokePalette =
+      settings.theme === 'dark'
+        ? {
+            strokeColor: '#f1f5f9',
+            radicalColor: '#34d399',
+            outlineColor: '#334155',
+            drawingColor: '#38bdf8',
+            highlightColor: '#34d399',
+            highlightCompleteColor: '#10b981',
+          }
+        : settings.theme === 'reading'
+          ? {
+              strokeColor: '#2b2016',
+              radicalColor: '#0f766e',
+              outlineColor: '#cbbba0',
+              drawingColor: '#b45309',
+              highlightColor: '#0f766e',
+              highlightCompleteColor: '#0d9488',
+            }
+          : {
+              strokeColor: '#0f172a',
+              radicalColor: '#059669',
+              outlineColor: '#cbd5e1',
+              drawingColor: '#0284c7',
+              highlightColor: '#10b981',
+              highlightCompleteColor: '#059669',
+            };
+
     const writer = HanziWriter.create(container, activeChar, {
       width: 280,
       height: 280,
@@ -302,12 +330,12 @@ export const DictationPanel: React.FC = () => {
       showOutline: false,
       strokeAnimationSpeed: 1.1,
       delayBetweenStrokes: 240,
-      strokeColor: '#0f172a',
-      radicalColor: '#059669',
-      outlineColor: '#cbd5e1',
-      drawingColor: '#0284c7',
-      highlightColor: '#10b981',
-      highlightCompleteColor: '#059669',
+      strokeColor: strokePalette.strokeColor,
+      radicalColor: strokePalette.radicalColor,
+      outlineColor: strokePalette.outlineColor,
+      drawingColor: strokePalette.drawingColor,
+      highlightColor: strokePalette.highlightColor,
+      highlightCompleteColor: strokePalette.highlightCompleteColor,
       drawingWidth: 18,
       showHintAfterMisses: 2,
       highlightOnComplete: true,
@@ -430,7 +458,7 @@ export const DictationPanel: React.FC = () => {
       writerRef.current = null;
       container.innerHTML = '';
     };
-  }, [mode, activeChar, safeCharIdx, activeChars.length, activeItem?.wordId, wordCompleted, retryToken]);
+  }, [mode, activeChar, safeCharIdx, activeChars.length, activeItem?.wordId, wordCompleted, retryToken, settings.theme]);
 
   const handleGradeTyping = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

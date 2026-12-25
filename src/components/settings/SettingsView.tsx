@@ -14,8 +14,12 @@ import {
   RotateCcw,
   FolderTree,
   ShieldCheck,
+  Palette,
+  Sun,
+  BookOpen,
+  Moon,
 } from 'lucide-react';
-import type { ExportBundle, VoiceGenderPreference } from '../../types';
+import type { AppTheme, ExportBundle, VoiceGenderPreference } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
   subscribeChineseVoices,
@@ -23,6 +27,44 @@ import {
 } from '../../services/audioService';
 import { testGeminiConnection } from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
+
+const THEME_CARDS: Array<{
+  id: AppTheme;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  bgSwatch: string;
+  cardSwatch: string;
+  accentSwatch: string;
+}> = [
+  {
+    id: 'light',
+    title: 'Sáng',
+    description: 'Tươi sáng, rõ nét cho ban ngày',
+    icon: Sun,
+    bgSwatch: '#f8fafc',
+    cardSwatch: '#ffffff',
+    accentSwatch: '#10b981',
+  },
+  {
+    id: 'reading',
+    title: 'Đọc sách',
+    description: 'Nền giấy ấm, dịu mắt khi đọc chữ Hán lâu',
+    icon: BookOpen,
+    bgSwatch: '#f3ece0',
+    cardSwatch: '#fbf6ec',
+    accentSwatch: '#3a2e22',
+  },
+  {
+    id: 'dark',
+    title: 'Màu tối',
+    description: 'Tối giản ánh sáng, dễ chịu khi ôn bài ban đêm',
+    icon: Moon,
+    bgSwatch: '#0b1220',
+    cardSwatch: '#111c30',
+    accentSwatch: '#34d399',
+  },
+];
 
 const VOICE_MODE_OPTIONS: Array<{ id: VoiceGenderPreference; label: string }> = [
   { id: 'auto', label: 'Tự động theo nhân vật' },
@@ -139,9 +181,91 @@ export const SettingsView: React.FC = () => {
           Cài đặt ứng dụng
         </h2>
         <p className="text-sm font-semibold text-slate-500 mt-1">
-          Tùy chỉnh Gemini AI, giọng đọc âm thanh .mp3 và sao lưu dữ liệu học tập
+          Tùy chỉnh giao diện, Gemini AI, giọng đọc âm thanh .mp3 và sao lưu dữ liệu học tập
         </p>
       </div>
+
+      <section className="bg-white rounded-2xl border-2 border-slate-200 p-6 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 border-2 border-amber-200 flex items-center justify-center text-amber-600">
+            <Palette className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">
+              Giao diện hiển thị
+            </h3>
+            <p className="text-xs font-semibold text-slate-500">
+              Chọn chế độ Sáng, Đọc sách (nền giấy ấm) hoặc Màu tối phù hợp môi trường học
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {THEME_CARDS.map((option) => {
+            const Icon = option.icon;
+            const isActive = settings.theme === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => updateSettings({ theme: option.id })}
+                aria-pressed={isActive}
+                className={`btn-gamified text-left rounded-2xl border-2 p-3.5 space-y-3 cursor-pointer transition-colors ${
+                  isActive
+                    ? 'border-emerald-500 bg-emerald-50/70 shadow-xs border-b-4'
+                    : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                }`}
+              >
+                <div
+                  className="rounded-xl p-2.5 border border-black/10 space-y-1.5"
+                  style={{ backgroundColor: option.bgSwatch }}
+                >
+                  <div
+                    className="rounded-lg p-2 flex items-center justify-between border border-black/10"
+                    style={{ backgroundColor: option.cardSwatch }}
+                  >
+                    <span
+                      className="font-hanzi text-base font-bold leading-none"
+                      style={{ color: option.accentSwatch }}
+                    >
+                      汉
+                    </span>
+                    <span
+                      className="h-2 w-12 rounded-full opacity-80"
+                      style={{ backgroundColor: option.accentSwatch }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-1.5 w-8 rounded-full opacity-50"
+                      style={{ backgroundColor: option.accentSwatch }}
+                    />
+                    <span
+                      className="h-1.5 w-5 rounded-full opacity-35"
+                      style={{ backgroundColor: option.accentSwatch }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{option.title}</span>
+                    </p>
+                    <p className="text-xs font-semibold text-slate-500 leading-snug">
+                      {option.description}
+                    </p>
+                  </div>
+                  {isActive && (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="bg-white rounded-2xl border-2 border-slate-200 p-6 space-y-4">
         <div className="flex items-center gap-2.5">
