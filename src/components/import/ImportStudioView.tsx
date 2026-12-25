@@ -13,6 +13,7 @@ import {
   AlertCircle,
   ScanText,
   Wand2,
+  ShieldCheck,
 } from 'lucide-react';
 import type { ExtractedVocabCandidate, HskLevel } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -32,7 +33,8 @@ type ImportMode = 'text' | 'document' | 'image';
 const HSK_LEVELS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
 
 export const ImportStudioView: React.FC = () => {
-  const { settings, addVocabulariesBatch } = useApp();
+  const { settings, addVocabulariesBatch, isAdmin, publishVocabulariesToServer } = useApp();
+  const [publishAsAdmin, setPublishAsAdmin] = useState(true);
 
   const [mode, setMode] = useState<ImportMode>('text');
   const [pastedText, setPastedText] = useState('');
@@ -317,9 +319,18 @@ export const ImportStudioView: React.FC = () => {
     }));
 
     const { added, skippedCount } = await addVocabulariesBatch(inputs);
+    let publishedNote = '';
+    if (isAdmin && publishAsAdmin && added.length > 0) {
+      try {
+        await publishVocabulariesToServer(added);
+        publishedNote = ' và phát hành cho mọi người';
+      } catch {
+        publishedNote = ' (chưa phát hành lên máy chủ — hãy thử lại trong Quản lý nội dung)';
+      }
+    }
     const dedupeNote =
       skippedCount > 0 ? ` (đã tự động gộp ${skippedCount} từ trùng chữ Hán)` : '';
-    setSuccessMsg(`Đã lưu ${added.length} từ mới vào kho cá nhân${dedupeNote}!`);
+    setSuccessMsg(`Đã lưu ${added.length} từ mới${publishedNote}${dedupeNote}!`);
     setErrorMsg(null);
     setCandidates((prev) => prev.filter((item) => !item.selected));
   };
@@ -609,6 +620,18 @@ export const ImportStudioView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={publishAsAdmin}
+                  onChange={(e) => setPublishAsAdmin(e.target.checked)}
+                  className="accent-indigo-600 w-3.5 h-3.5"
+                />
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Phát hành cho mọi người</span>
+              </label>
+            )}
             <button
               type="button"
               onClick={handleAddManualRow}

@@ -10,6 +10,11 @@ import {
   X,
   Save,
   Volume2,
+  ShieldCheck,
+  RefreshCw,
+  UploadCloud,
+  Gamepad2,
+  GraduationCap,
 } from 'lucide-react';
 import type { DialogueLine, DialogueScenario, HskLevel, VocabWord } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -19,9 +24,9 @@ import {
   getDefaultDialogueAudioPath,
 } from '../../services/audioService';
 
-type ManagerTab = 'vocab' | 'dialogues';
+type ManagerTab = 'vocab' | 'dialogues' | 'roleplays' | 'exams';
 
-const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
+const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
 
 interface VocabFormState {
   hanzi: string;
@@ -80,24 +85,46 @@ export const ContentManagerView: React.FC = () => {
   const {
     vocabularies,
     dialogues,
+    roleplays,
+    exams,
+    isAdmin,
+    publishedContentIds,
+    sharedSyncStatus,
+    lastSharedSyncAt,
+    refreshSharedContent,
+    publishVocabulariesToServer,
+    publishDialogueToServer,
+    publishRoleplaysToServer,
+    publishExamsToServer,
+    unpublishContentFromServer,
+    publishAllCustomToServer,
+    openConversation,
+    setActiveTab,
     addVocabulary,
     updateVocabulary,
     deleteVocabulary,
     addDialogue,
     updateDialogue,
     deleteDialogue,
+    deleteRoleplay,
+    deleteExam,
+    showNotice,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<ManagerTab>('vocab');
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
+  const [busyPublishId, setBusyPublishId] = useState<string | null>(null);
+  const [isBulkPublishing, setIsBulkPublishing] = useState(false);
 
   const [isVocabModalOpen, setIsVocabModalOpen] = useState(false);
   const [editingWord, setEditingWord] = useState<VocabWord | null>(null);
   const [vocabForm, setVocabForm] = useState<VocabFormState>(EMPTY_VOCAB_FORM);
+  const [publishVocabOnSave, setPublishVocabOnSave] = useState(true);
 
   const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
   const [editingDialogue, setEditingDialogue] = useState<DialogueScenario | null>(null);
+  const [publishDialogueOnSave, setPublishDialogueOnSave] = useState(true);
   const [dialogueForm, setDialogueForm] = useState<DialogueFormState>({
     title: '',
     subtitle: '',
@@ -108,6 +135,41 @@ export const ContentManagerView: React.FC = () => {
     description: '',
     lines: [createEmptyLine(0), createEmptyLine(1)],
   });
+
+  const publishedIdSet = useMemo(() => new Set(publishedContentIds), [publishedContentIds]);
+
+  const publishedCounts = useMemo(() => {
+    return {
+      vocab: vocabularies.filter(
+        (w) => w.isAdminPublished || publishedIdSet.has(w.adminContentId ?? w.id),
+      ).length,
+      dialogues: dialogues.filter((d) => d.isAdminPublished || publishedIdSet.has(d.id)).length,
+      roleplays: roleplays.filter((r) => r.isAdminPublished || publishedIdSet.has(r.id)).length,
+      exams: exams.filter((e) => e.isAdminPublished || publishedIdSet.has(e.id)).length,
+    };
+  }, [vocabularies, dialogues, roleplays, exams, publishedIdSet]);
+
+  const handleBulkPublish = async () => {
+    setIsBulkPublishing(true);
+    try {
+      await publishAllCustomToServer();
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Không thể phát hành hàng loạt.');
+    } finally {
+      setIsBulkPublishing(false);
+    }
+  };
+
+  const runPublishAction = async (id: string, action: () => Promise<void>) => {
+    setBusyPublishId(id);
+    try {
+      await action();
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Thao tác máy chủ thất bại.');
+    } finally {
+      setBusyPublishId(null);
+    }
+  };
 
   const filteredVocabularies = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -131,11 +193,15 @@ export const ContentManagerView: React.FC = () => {
   const openAddVocabModal = () => {
     setEditingWord(null);
     setVocabForm(EMPTY_VOCAB_FORM);
+    setPublishVocabOnSave(true);
     setIsVocabModalOpen(true);
   };
 
   const openEditVocabModal = (word: VocabWord) => {
     setEditingWord(word);
+    setPublishVocabOnSave(
+      Boolean(word.isAdminPublished || publishedIdSet.has(word.adminContentId ?? word.id)),
+    );
     setVocabForm({
       hanzi: word.hanzi,
       pinyin: word.pinyin,
@@ -173,12 +239,19 @@ export const ContentManagerView: React.FC = () => {
     };
 
     if (editingWord) {
-      await updateVocabulary({
+      const updatedWord: VocabWord = {
         ...editingWord,
         ...payload,
-      });
+      };
+      await updateVocabulary(updatedWord);
+      if (isAdmin && publishVocabOnSave) {
+        await publishVocabulariesToServer([updatedWord]).catch(() => undefined);
+      }
     } else {
-      await addVocabulary(payload);
+      const createdWord = await addVocabulary(payload);
+      if (isAdmin && publishVocabOnSave) {
+        await publishVocabulariesToServer([createdWord]).catch(() => undefined);
+      }
     }
     setIsVocabModalOpen(false);
   };
@@ -192,6 +265,7 @@ export const ContentManagerView: React.FC = () => {
 
   const openAddDialogueModal = () => {
     setEditingDialogue(null);
+    setPublishDialogueOnSave(true);
     setDialogueForm({
       title: '',
       subtitle: '',
@@ -207,6 +281,9 @@ export const ContentManagerView: React.FC = () => {
 
   const openEditDialogueModal = (scenario: DialogueScenario) => {
     setEditingDialogue(scenario);
+    setPublishDialogueOnSave(
+      Boolean(scenario.isAdminPublished || publishedIdSet.has(scenario.id)),
+    );
     setDialogueForm({
       title: scenario.title,
       subtitle: scenario.subtitle,
@@ -302,12 +379,19 @@ export const ContentManagerView: React.FC = () => {
     };
 
     if (editingDialogue) {
-      await updateDialogue({
+      const updatedScenario: DialogueScenario = {
         ...editingDialogue,
         ...payload,
-      });
+      };
+      await updateDialogue(updatedScenario);
+      if (isAdmin && publishDialogueOnSave) {
+        await publishDialogueToServer(updatedScenario).catch(() => undefined);
+      }
     } else {
-      await addDialogue(payload);
+      const createdScenario = await addDialogue(payload);
+      if (isAdmin && publishDialogueOnSave) {
+        await publishDialogueToServer(createdScenario).catch(() => undefined);
+      }
     }
     setIsDialogueModalOpen(false);
   };
@@ -323,18 +407,78 @@ export const ContentManagerView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4">
         <div>
           <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
             <FolderKanban className="w-7 h-7 text-indigo-600" />
             Quản lý nội dung học tập
           </h2>
           <p className="text-sm font-semibold text-slate-500 mt-1">
-            Thêm, chỉnh sửa từ vựng, đường dẫn âm thanh .mp3 và soạn kịch bản hội thoại riêng
+            Thêm, chỉnh sửa từ vựng, hội thoại, kịch bản nhập vai và đề thi HSK
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border-2 border-slate-200">
+        {isAdmin && (
+          <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-indigo-950">
+                    Kho nội dung chung (Admin)
+                  </h3>
+                  <p className="text-xs font-semibold text-indigo-700">
+                    Mọi mục bạn phát hành sẽ tự động hiển thị cho tất cả người dùng (kể cả chưa đăng nhập).
+                    {lastSharedSyncAt
+                      ? ` Cập nhật lúc ${new Date(lastSharedSyncAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sharedSyncStatus === 'syncing'}
+                  onClick={() => void refreshSharedContent(false)}
+                  className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold text-xs border-2 border-indigo-200 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${sharedSyncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                  />
+                  Tải lại từ máy chủ
+                </button>
+                <button
+                  type="button"
+                  disabled={isBulkPublishing}
+                  onClick={() => void handleBulkPublish()}
+                  className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs border-b-4 border-indigo-800 cursor-pointer disabled:opacity-60"
+                >
+                  <UploadCloud className="w-4 h-4" />
+                  {isBulkPublishing ? 'Đang phát hành...' : 'Đăng tất cả mục tự tạo'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-extrabold">
+              <div className="rounded-xl bg-white border border-indigo-100 px-3 py-2 text-indigo-900">
+                Từ vựng phát hành: <span className="text-emerald-600">{publishedCounts.vocab}</span>
+              </div>
+              <div className="rounded-xl bg-white border border-indigo-100 px-3 py-2 text-indigo-900">
+                Hội thoại phát hành: <span className="text-sky-600">{publishedCounts.dialogues}</span>
+              </div>
+              <div className="rounded-xl bg-white border border-indigo-100 px-3 py-2 text-indigo-900">
+                Nhập vai phát hành: <span className="text-fuchsia-600">{publishedCounts.roleplays}</span>
+              </div>
+              <div className="rounded-xl bg-white border border-indigo-100 px-3 py-2 text-indigo-900">
+                Đề thi phát hành: <span className="text-rose-600">{publishedCounts.exams}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border-2 border-slate-200">
           <button
             type="button"
             onClick={() => setActiveSubTab('vocab')}
@@ -345,7 +489,7 @@ export const ContentManagerView: React.FC = () => {
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            Quản lý từ vựng ({vocabularies.length})
+            Từ vựng ({vocabularies.length})
           </button>
           <button
             type="button"
@@ -357,7 +501,31 @@ export const ContentManagerView: React.FC = () => {
             }`}
           >
             <MessageSquareText className="w-4 h-4" />
-            Quản lý hội thoại ({dialogues.length})
+            Hội thoại ({dialogues.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('roleplays')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
+              activeSubTab === 'roleplays'
+                ? 'bg-fuchsia-500 text-white border-b-2 border-fuchsia-700'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Gamepad2 className="w-4 h-4" />
+            Nhập vai ({roleplays.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('exams')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
+              activeSubTab === 'exams'
+                ? 'bg-rose-500 text-white border-b-2 border-rose-700'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <GraduationCap className="w-4 h-4" />
+            Đề thi HSK ({exams.length})
           </button>
         </div>
       </div>
@@ -401,59 +569,104 @@ export const ContentManagerView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredVocabularies.map((word) => (
-              <div
-                key={word.id}
-                className="bg-white rounded-2xl border-2 border-slate-200 p-4 flex items-start justify-between gap-3 hover:border-emerald-300 transition-colors"
-              >
-                <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-hanzi text-2xl font-bold text-slate-900">
-                      {word.hanzi}
-                    </span>
-                    <span className="text-sm font-bold text-emerald-600">
-                      {word.pinyin}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-extrabold">
-                      {word.hskLevel}
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-slate-700">{word.meaning}</p>
-                  <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-400">
-                    <span>Chủ đề: {word.category}</span>
-                    <span>•</span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                      <Volume2 className="w-3 h-3" />
-                      {word.audioPath || getDefaultWordAudioPath(word.id)}
-                    </span>
-                  </div>
-                </div>
+            {filteredVocabularies.map((word) => {
+              const contentId = word.adminContentId ?? word.id;
+              const isPublished = Boolean(word.isAdminPublished || publishedIdSet.has(contentId));
+              return (
+                <div
+                  key={word.id}
+                  className="bg-white rounded-2xl border-2 border-slate-200 p-4 flex flex-col justify-between gap-3 hover:border-emerald-300 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-hanzi text-2xl font-bold text-slate-900">
+                          {word.hanzi}
+                        </span>
+                        <span className="text-sm font-bold text-emerald-600">
+                          {word.pinyin}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-extrabold">
+                          {word.hskLevel}
+                        </span>
+                        {isPublished && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-extrabold">
+                            <ShieldCheck className="w-3 h-3" />
+                            {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-bold text-slate-700">{word.meaning}</p>
+                      <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-slate-400">
+                        <span>Chủ đề: {word.category}</span>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                          <Volume2 className="w-3 h-3" />
+                          {word.audioPath || getDefaultWordAudioPath(word.id)}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <AudioButton
-                    text={word.hanzi}
-                    audioPath={word.audioPath || getDefaultWordAudioPath(word.id)}
-                    size="sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => openEditVocabModal(word)}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 cursor-pointer"
-                    title="Chỉnh sửa"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteVocab(word)}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 cursor-pointer"
-                    title="Xóa từ"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <AudioButton
+                        text={word.hanzi}
+                        audioPath={word.audioPath || getDefaultWordAudioPath(word.id)}
+                        size="sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openEditVocabModal(word)}
+                        className="p-2 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 cursor-pointer"
+                        title="Chỉnh sửa"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVocab(word)}
+                        className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 cursor-pointer"
+                        title="Xóa từ"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <div className="pt-2 border-t border-slate-100 flex justify-end">
+                      {isPublished ? (
+                        <button
+                          type="button"
+                          disabled={busyPublishId === contentId}
+                          onClick={() =>
+                            void runPublishAction(contentId, () =>
+                              unpublishContentFromServer('vocab', contentId),
+                            )
+                          }
+                          className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                        >
+                          Gỡ khỏi máy chủ
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyPublishId === contentId}
+                          onClick={() =>
+                            void runPublishAction(contentId, () =>
+                              publishVocabulariesToServer([word]),
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                        >
+                          <UploadCloud className="w-3.5 h-3.5" />
+                          Đăng cho mọi người
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {filteredVocabularies.length === 0 && (
@@ -480,67 +693,324 @@ export const ContentManagerView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {dialogues.map((scenario) => (
-              <div
-                key={scenario.id}
-                className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-3xl leading-none">{scenario.icon}</span>
-                      <div>
-                        <h3 className="font-extrabold text-slate-900">
-                          {scenario.title}
-                        </h3>
-                        <p className="text-xs font-bold text-slate-500">
-                          {scenario.subtitle}
-                        </p>
+            {dialogues.map((scenario) => {
+              const isPublished = Boolean(
+                scenario.isAdminPublished || publishedIdSet.has(scenario.id),
+              );
+              return (
+                <div
+                  key={scenario.id}
+                  className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <span className="text-3xl leading-none">{scenario.icon}</span>
+                        <div>
+                          <h3 className="font-extrabold text-slate-900">
+                            {scenario.title}
+                          </h3>
+                          <p className="text-xs font-bold text-slate-500">
+                            {scenario.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-extrabold">
+                          {scenario.difficulty}
+                        </span>
+                        {isPublished ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold">
+                            <ShieldCheck className="w-3 h-3" />
+                            {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
+                          </span>
+                        ) : (
+                          scenario.isCustom && (
+                            <span className="px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-xs font-extrabold">
+                              Tùy chỉnh
+                            </span>
+                          )
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 text-xs font-extrabold">
-                        {scenario.difficulty}
-                      </span>
-                      {scenario.isCustom && (
-                        <span className="px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-xs font-extrabold">
-                          Tùy chỉnh
-                        </span>
+                    <p className="text-xs font-semibold text-slate-600">
+                      {scenario.description}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <span className="text-xs font-bold text-slate-500">
+                      {scenario.lines.length} câu thoại • {scenario.vocabularyIds.length} từ trọng tâm
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAdmin &&
+                        (isPublished ? (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === scenario.id}
+                            onClick={() =>
+                              void runPublishAction(scenario.id, () =>
+                                unpublishContentFromServer('dialogue', scenario.id),
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            Gỡ
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === scenario.id}
+                            onClick={() =>
+                              void runPublishAction(scenario.id, () =>
+                                publishDialogueToServer(scenario),
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            Đăng
+                          </button>
+                        ))}
+                      <button
+                        type="button"
+                        onClick={() => openEditDialogueModal(scenario)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 text-xs font-extrabold cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Sửa
+                      </button>
+                      {(scenario.isCustom || (isAdmin && isPublished)) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDialogue(scenario)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </button>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs font-semibold text-slate-600">
-                    {scenario.description}
-                  </p>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                  <span className="text-xs font-bold text-slate-500">
-                    {scenario.lines.length} câu thoại • {scenario.vocabularyIds.length} từ trọng tâm
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditDialogueModal(scenario)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-700 text-xs font-extrabold cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      Sửa
-                    </button>
-                    {scenario.isCustom && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteDialogue(scenario)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Xóa
-                      </button>
-                    )}
+      {activeSubTab === 'roleplays' && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => openConversation('roleplay')}
+              className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-white font-extrabold text-sm border-b-4 border-fuchsia-700 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Mở / Tạo kịch bản nhập vai
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {roleplays.map((scenario) => {
+              const isPublished = Boolean(
+                scenario.isAdminPublished || publishedIdSet.has(scenario.id),
+              );
+              return (
+                <div
+                  key={scenario.id}
+                  className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">{scenario.title}</h3>
+                        <p className="text-xs font-bold text-slate-500">{scenario.subtitle}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <span className="px-2 py-0.5 rounded-lg bg-fuchsia-50 border border-fuchsia-200 text-fuchsia-700 text-xs font-extrabold">
+                          {scenario.difficulty}
+                        </span>
+                        {isPublished ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold">
+                            <ShieldCheck className="w-3 h-3" />
+                            {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
+                          </span>
+                        ) : (
+                          scenario.isCustom && (
+                            <span className="px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 text-xs font-extrabold">
+                              Tự tạo
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600">
+                      {scenario.userRole} ↔ {scenario.partnerRole} ({scenario.partnerName})
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <span className="text-xs font-bold text-slate-500">
+                      {scenario.turns.length} lượt thoại
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAdmin &&
+                        (isPublished ? (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === scenario.id}
+                            onClick={() =>
+                              void runPublishAction(scenario.id, () =>
+                                unpublishContentFromServer('roleplay', scenario.id),
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            Gỡ khỏi máy chủ
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === scenario.id}
+                            onClick={() =>
+                              void runPublishAction(scenario.id, () =>
+                                publishRoleplaysToServer([scenario]),
+                              )
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            Đăng cho mọi người
+                          </button>
+                        ))}
+                      {(scenario.isCustom || (isAdmin && isPublished)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Bạn có chắc muốn xóa kịch bản "${scenario.title}"?`)) {
+                              void deleteRoleplay(scenario.id);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeSubTab === 'exams' && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setActiveTab('exam')}
+              className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm border-b-4 border-rose-700 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Mở / Tạo đề thi HSK
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {exams.map((exam) => {
+              const isPublished = Boolean(
+                exam.isAdminPublished || publishedIdSet.has(exam.id),
+              );
+              return (
+                <div
+                  key={exam.id}
+                  className="bg-white rounded-2xl border-2 border-slate-200 p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">{exam.title}</h3>
+                        <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                          {exam.description}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                        <span className="px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold">
+                          {exam.difficulty}
+                        </span>
+                        {isPublished ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold">
+                            <ShieldCheck className="w-3 h-3" />
+                            {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
+                          </span>
+                        ) : (
+                          exam.isCustom && (
+                            <span className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+                              Tự thêm
+                            </span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <span className="text-xs font-bold text-slate-500">
+                      {exam.questions.length} câu • {exam.durationMinutes} phút •{' '}
+                      {exam.track === 'speaking' ? 'Thi Nói HSKK' : 'Thi Viết'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAdmin &&
+                        (isPublished ? (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === exam.id}
+                            onClick={() =>
+                              void runPublishAction(exam.id, () =>
+                                unpublishContentFromServer('exam', exam.id),
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            Gỡ khỏi máy chủ
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyPublishId === exam.id}
+                            onClick={() =>
+                              void runPublishAction(exam.id, () => publishExamsToServer([exam]))
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            Đăng cho mọi người
+                          </button>
+                        ))}
+                      {(exam.isCustom || (isAdmin && isPublished)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Bạn có chắc muốn xóa đề thi "${exam.title}"?`)) {
+                              void deleteExam(exam.id);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -733,6 +1203,19 @@ export const ContentManagerView: React.FC = () => {
                   className="w-full px-3.5 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm"
                 />
               </div>
+
+              {isAdmin && (
+                <label className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishVocabOnSave}
+                    onChange={(e) => setPublishVocabOnSave(e.target.checked)}
+                    className="accent-indigo-600 w-4 h-4"
+                  />
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <span>Phát hành từ này cho tất cả mọi người (Admin)</span>
+                </label>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
@@ -984,6 +1467,19 @@ export const ContentManagerView: React.FC = () => {
                   </div>
                 ))}
               </div>
+
+              {isAdmin && (
+                <label className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishDialogueOnSave}
+                    onChange={(e) => setPublishDialogueOnSave(e.target.checked)}
+                    className="accent-indigo-600 w-4 h-4"
+                  />
+                  <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                  <span>Phát hành hội thoại này cho tất cả mọi người (Admin)</span>
+                </label>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button

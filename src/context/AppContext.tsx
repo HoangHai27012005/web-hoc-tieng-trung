@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSeedDialogues } from '../data/seedDialogues';
 import { createSeedExams } from '../data/examBankTemplates';
 import { createSeedRoleplays } from '../data/seedRoleplays';
@@ -19,6 +20,15 @@ import {
   getTodayDateKey,
   processDailyCheckIn,
 } from '../services/gamificationService';
+import {
+  checkIsAdmin,
+  fetchSharedContent,
+  mergeSharedCollection,
+  mergeSharedVocabularies,
+  publishSharedContentBatch,
+  publishSharedContentItem,
+  unpublishSharedContentItem,
+} from '../services/sharedContentService';
 import { calculateNextReview, createInitialSrsState } from '../services/srsService';
 import {
   createSocialClient,
@@ -30,6 +40,8 @@ import {
   signOutSocial,
   signUpSocial,
   syncMyProfile,
+  updateProfileIdentity,
+  type SocialProfile,
 } from '../services/socialService';
 import {
   clearAllStorage,
@@ -66,6 +78,8 @@ import type {
   MockExam,
   QuizMode,
   RoleplayScenario,
+  SharedContentBundle,
+  SharedContentType,
   SrsRating,
   UserProgress,
   VocabWord,
@@ -93,6 +107,8 @@ export interface CloudUserInfo {
   id: string;
   email: string;
   displayName: string;
+  tagName: string | null;
+  friendCode: string | null;
 }
 
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
@@ -117,7 +133,21 @@ export interface AppContextValue {
   dismissCheckInModal: () => void;
   noticeToast: NoticeToastState | null;
   showNotice: (label: string) => void;
+  socialClient: SupabaseClient | null;
   cloudUser: CloudUserInfo | null;
+  mySocialProfile: SocialProfile | null;
+  isAdmin: boolean;
+  sharedSyncStatus: CloudSyncStatus;
+  lastSharedSyncAt: string | null;
+  publishedContentIds: string[];
+  refreshSharedContent: (silent?: boolean) => Promise<void>;
+  updateMyProfileIdentity: (displayName: string, tagName: string) => Promise<SocialProfile>;
+  publishVocabulariesToServer: (words: VocabWord[]) => Promise<void>;
+  publishDialogueToServer: (dialogue: DialogueScenario) => Promise<void>;
+  publishRoleplaysToServer: (items: RoleplayScenario[]) => Promise<void>;
+  publishExamsToServer: (items: MockExam[]) => Promise<void>;
+  unpublishContentFromServer: (contentType: SharedContentType, id: string) => Promise<void>;
+  publishAllCustomToServer: () => Promise<void>;
   cloudSyncStatus: CloudSyncStatus;
   lastCloudSyncAt: string | null;
   cloudError: string | null;
@@ -126,7 +156,12 @@ export interface AppContextValue {
   openAuthModal: () => void;
   closeAuthModal: () => void;
   signInCloud: (email: string, password: string) => Promise<void>;
-  signUpCloud: (email: string, password: string, displayName: string) => Promise<{ needsEmailConfirm: boolean }>;
+  signUpCloud: (
+    email: string,
+    password: string,
+    displayName: string,
+    tagName?: string,
+  ) => Promise<{ needsEmailConfirm: boolean }>;
   signOutCloud: () => Promise<void>;
   syncToCloudNow: () => Promise<void>;
   pullFromCloudNow: () => Promise<void>;
@@ -197,13 +232,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toastTimerRef = useRef<number | null>(null);
   const vocabCountRef = useRef<number>(0);
+  const vocabulariesRef = useRef<VocabWord[]>([]);
+  const dialoguesRef = useRef<DialogueScenario[]>([]);
+  const roleplaysRef = useRef<RoleplayScenario[]>([]);
+  const examsRef = useRef<MockExam[]>([]);
+  const progressRef = useRef<UserProgress>(progress);
+  const latestSharedBundleRef = useRef<SharedContentBundle | null>(null);
   const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
+  const [mySocialProfile, setMySocialProfile] = useState<SocialProfile | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [sharedSyncStatus, setSharedSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [lastSharedSyncAt, setLastSharedSyncAt] = useState<string | null>(null);
+  const [publishedContentIds, setPublishedContentIds] = useState<string[]>([]);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
   const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const skipNextAutoSyncRef = useRef<boolean>(false);
   const autoSyncTimerRef = useRef<number | null>(null);
+
+  const seedVocabIds = useMemo(
+    () => new Set(createSeedVocabulary().map((item) => item.id)),
+    [],
+  );
+  const seedDialoguesById = useMemo(
+    () => new Map(createSeedDialogues().map((item) => [item.id, item])),
+    [],
+  );
+  const seedRoleplaysById = useMemo(
+    () => new Map(createSeedRoleplays().map((item) => [item.id, item])),
+    [],
+  );
+  const seedExamsById = useMemo(
+    () => new Map(createSeedExams().map((item) => [item.id, item])),
+    [],
+  );
 
   const supabaseConfig = useMemo(
     () => resolveSupabaseConfig(settings),
@@ -220,7 +283,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     vocabCountRef.current = vocabularies.length;
-  }, [vocabularies.length]);
+    vocabulariesRef.current = vocabularies;
+  }, [vocabularies]);
+
+  useEffect(() => {
+    dialoguesRef.current = dialogues;
+  }, [dialogues]);
+
+  useEffect(() => {
+    roleplaysRef.current = roleplays;
+  }, [roleplays]);
+
+  useEffect(() => {
+    examsRef.current = exams;
+  }, [exams]);
+
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
 
   const showNotice = useCallback((label: string) => {
     const trimmed = label.trim();
@@ -298,8 +378,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else {
         const cleanedExams = deduplicateById(loadedExams);
         const seedById = new Map(seedExams.map((seed) => [seed.id, seed]));
-        const customExams = cleanedExams.filter((exam) => exam.isCustom || !seedById.has(exam.id));
-        loadedExams = [...seedExams, ...customExams];
+        const publishedOverrides = new Map(
+          cleanedExams
+            .filter((exam) => exam.isAdminPublished && seedById.has(exam.id))
+            .map((exam) => [exam.id, exam]),
+        );
+        const mergedSeeds = seedExams.map((seed) => publishedOverrides.get(seed.id) ?? seed);
+        const customExams = cleanedExams.filter(
+          (exam) => (exam.isCustom || exam.isAdminPublished || !seedById.has(exam.id)) && !seedById.has(exam.id),
+        );
+        loadedExams = [...customExams, ...mergedSeeds];
         await saveAllExams(loadedExams);
       }
 
@@ -468,16 +556,127 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [vocabularies, commitProgress, showNotice]
   );
 
-  const updateVocabulary = useCallback(async (word: VocabWord): Promise<void> => {
-    const normalized: VocabWord = { ...word, hanzi: word.hanzi.trim() };
-    await upsertVocabulary(normalized);
-    setVocabularies((prev) => prev.map((item) => (item.id === normalized.id ? normalized : item)));
-  }, []);
+  const applySharedBundle = useCallback(
+    async (bundle: SharedContentBundle) => {
+      const mergedVocab = mergeSharedVocabularies(
+        vocabulariesRef.current,
+        bundle.vocabularies,
+        seedVocabIds,
+      );
+      const mergedDialogues = mergeSharedCollection(
+        dialoguesRef.current,
+        bundle.dialogues,
+        seedDialoguesById,
+      );
+      const mergedRoleplays = mergeSharedCollection(
+        roleplaysRef.current,
+        bundle.roleplays,
+        seedRoleplaysById,
+      );
+      const mergedExams = mergeSharedCollection(
+        examsRef.current,
+        bundle.exams,
+        seedExamsById,
+      );
 
-  const deleteVocabulary = useCallback(async (id: string): Promise<void> => {
-    await removeVocabulary(id);
-    setVocabularies((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+      skipNextAutoSyncRef.current = true;
+      await Promise.all([
+        saveAllVocabularies(mergedVocab),
+        saveAllDialogues(mergedDialogues),
+        saveAllRoleplays(mergedRoleplays),
+        saveAllExams(mergedExams),
+      ]);
+
+      vocabCountRef.current = mergedVocab.length;
+      vocabulariesRef.current = mergedVocab;
+      dialoguesRef.current = mergedDialogues;
+      roleplaysRef.current = mergedRoleplays;
+      examsRef.current = mergedExams;
+
+      setVocabularies(mergedVocab);
+      setDialogues(mergedDialogues);
+      setRoleplays(mergedRoleplays);
+      setExams(mergedExams);
+      setPublishedContentIds(bundle.publishedIds);
+      setLastSharedSyncAt(bundle.latestUpdatedAt ?? new Date().toISOString());
+      commitProgress((prev) => prev);
+    },
+    [seedVocabIds, seedDialoguesById, seedRoleplaysById, seedExamsById, commitProgress],
+  );
+
+  const refreshSharedContent = useCallback(
+    async (silent = true) => {
+      if (!socialClient) {
+        return;
+      }
+      setSharedSyncStatus('syncing');
+      try {
+        const bundle = await fetchSharedContent(socialClient);
+        latestSharedBundleRef.current = bundle;
+        await applySharedBundle(bundle);
+        setSharedSyncStatus('synced');
+        if (!silent) {
+          showNotice(
+            `Đã tải nội dung Admin mới nhất (${bundle.publishedIds.length} mục đang phát hành)!`,
+          );
+        }
+      } catch {
+        setSharedSyncStatus('error');
+        if (!silent) {
+          showNotice('Chưa tải được kho nội dung chung. Hãy kiểm tra SQL Schema trên Supabase.');
+        }
+      }
+    },
+    [socialClient, applySharedBundle, showNotice],
+  );
+
+  useEffect(() => {
+    if (isLoading || !socialClient) {
+      return;
+    }
+    void refreshSharedContent(true);
+  }, [isLoading, socialClient, refreshSharedContent]);
+
+  const updateVocabulary = useCallback(
+    async (word: VocabWord): Promise<void> => {
+      const normalized: VocabWord = { ...word, hanzi: word.hanzi.trim() };
+      await upsertVocabulary(normalized);
+      setVocabularies((prev) =>
+        prev.map((item) => (item.id === normalized.id ? normalized : item)),
+      );
+      if (
+        isAdmin &&
+        socialClient &&
+        cloudUser &&
+        (normalized.isAdminPublished ||
+          publishedContentIds.includes(normalized.adminContentId ?? normalized.id))
+      ) {
+        const contentId = normalized.adminContentId ?? normalized.id;
+        await publishSharedContentItem(socialClient, cloudUser.id, 'vocab', contentId, normalized)
+          .then(() => {
+            setLastSharedSyncAt(new Date().toISOString());
+          })
+          .catch(() => undefined);
+      }
+    },
+    [isAdmin, socialClient, cloudUser, publishedContentIds],
+  );
+
+  const deleteVocabulary = useCallback(
+    async (id: string): Promise<void> => {
+      const target = vocabulariesRef.current.find((item) => item.id === id);
+      await removeVocabulary(id);
+      setVocabularies((prev) => prev.filter((item) => item.id !== id));
+      if (isAdmin && socialClient && target) {
+        const contentId = target.adminContentId ?? target.id;
+        if (target.isAdminPublished || publishedContentIds.includes(contentId)) {
+          await unpublishSharedContentItem(socialClient, contentId).catch(() => undefined);
+          setPublishedContentIds((prev) => prev.filter((item) => item !== contentId));
+        }
+      }
+    },
+    [isAdmin, socialClient, publishedContentIds],
+  );
 
   const reviewVocabulary = useCallback(
     async (wordId: string, rating: SrsRating): Promise<void> => {
@@ -530,15 +729,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const updateDialogue = useCallback(async (scenario: DialogueScenario): Promise<void> => {
-    await upsertDialogue(scenario);
-    setDialogues((prev) => prev.map((item) => (item.id === scenario.id ? scenario : item)));
-  }, []);
+  const updateDialogue = useCallback(
+    async (scenario: DialogueScenario): Promise<void> => {
+      await upsertDialogue(scenario);
+      setDialogues((prev) => prev.map((item) => (item.id === scenario.id ? scenario : item)));
+      if (
+        isAdmin &&
+        socialClient &&
+        cloudUser &&
+        (scenario.isAdminPublished || publishedContentIds.includes(scenario.id))
+      ) {
+        await publishSharedContentItem(
+          socialClient,
+          cloudUser.id,
+          'dialogue',
+          scenario.id,
+          scenario,
+        )
+          .then(() => {
+            setLastSharedSyncAt(new Date().toISOString());
+          })
+          .catch(() => undefined);
+      }
+    },
+    [isAdmin, socialClient, cloudUser, publishedContentIds],
+  );
 
-  const deleteDialogue = useCallback(async (id: string): Promise<void> => {
-    await removeDialogue(id);
-    setDialogues((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteDialogue = useCallback(
+    async (id: string): Promise<void> => {
+      const target = dialoguesRef.current.find((item) => item.id === id);
+      await removeDialogue(id);
+      setDialogues((prev) => prev.filter((item) => item.id !== id));
+      if (
+        isAdmin &&
+        socialClient &&
+        target &&
+        (target.isAdminPublished || publishedContentIds.includes(id))
+      ) {
+        await unpublishSharedContentItem(socialClient, id).catch(() => undefined);
+        setPublishedContentIds((prev) => prev.filter((item) => item !== id));
+      }
+    },
+    [isAdmin, socialClient, publishedContentIds],
+  );
 
   const completeDialogue = useCallback(
     (scenarioId: string) => {
@@ -577,10 +810,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [roleplays, showNotice]
   );
 
-  const deleteRoleplay = useCallback(async (id: string): Promise<void> => {
-    await removeRoleplay(id);
-    setRoleplays((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteRoleplay = useCallback(
+    async (id: string): Promise<void> => {
+      const target = roleplaysRef.current.find((item) => item.id === id);
+      await removeRoleplay(id);
+      setRoleplays((prev) => prev.filter((item) => item.id !== id));
+      if (
+        isAdmin &&
+        socialClient &&
+        target &&
+        (target.isAdminPublished || publishedContentIds.includes(id))
+      ) {
+        await unpublishSharedContentItem(socialClient, id).catch(() => undefined);
+        setPublishedContentIds((prev) => prev.filter((item) => item !== id));
+      }
+    },
+    [isAdmin, socialClient, publishedContentIds],
+  );
 
   const addExamsBatch = useCallback(
     async (inputs: Array<Omit<MockExam, 'id' | 'createdAt'>>): Promise<MockExam[]> => {
@@ -603,10 +849,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [exams, showNotice]
   );
 
-  const deleteExam = useCallback(async (id: string): Promise<void> => {
-    await removeExam(id);
-    setExams((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteExam = useCallback(
+    async (id: string): Promise<void> => {
+      const target = examsRef.current.find((item) => item.id === id);
+      await removeExam(id);
+      setExams((prev) => prev.filter((item) => item.id !== id));
+      if (
+        isAdmin &&
+        socialClient &&
+        target &&
+        (target.isAdminPublished || publishedContentIds.includes(id))
+      ) {
+        await unpublishSharedContentItem(socialClient, id).catch(() => undefined);
+        setPublishedContentIds((prev) => prev.filter((item) => item !== id));
+      }
+    },
+    [isAdmin, socialClient, publishedContentIds],
+  );
 
   const openConversation = useCallback(
     (mode: ConversationMode, scenarioId: string | null = null) => {
@@ -847,6 +1106,334 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commitProgress],
   );
 
+  const hydrateUserIdentity = useCallback(
+    async (
+      userId: string,
+      email: string,
+      fallbackDisplayName: string,
+      preferredTagName?: string,
+    ): Promise<CloudUserInfo> => {
+      if (!socialClient) {
+        return {
+          id: userId,
+          email,
+          displayName: fallbackDisplayName,
+          tagName: null,
+          friendCode: null,
+        };
+      }
+
+      const [adminFlag, profile] = await Promise.all([
+        checkIsAdmin(socialClient, userId).catch(() => false),
+        syncMyProfile(socialClient, {
+          userId,
+          displayName: fallbackDisplayName,
+          preferredTagName,
+          streakDays: progressRef.current.streakDays,
+          longestStreak: progressRef.current.longestStreak,
+          lastCheckInDate: progressRef.current.lastCheckInDate,
+          masteredCount: progressRef.current.masteredWordIds.length,
+          roleplayCount: progressRef.current.completedRoleplayIds.length,
+        }).catch(() => null),
+      ]);
+
+      setIsAdmin(adminFlag);
+      setMySocialProfile(profile);
+
+      const info: CloudUserInfo = {
+        id: userId,
+        email,
+        displayName: profile?.display_name || fallbackDisplayName,
+        tagName: profile?.tag_name ?? null,
+        friendCode: profile?.friend_code ?? null,
+      };
+      setCloudUser(info);
+      return info;
+    },
+    [socialClient],
+  );
+
+  const updateMyProfileIdentity = useCallback(
+    async (displayName: string, tagName: string): Promise<SocialProfile> => {
+      if (!socialClient || !cloudUser) {
+        throw new Error('Bạn cần đăng nhập để đổi tên và tag name.');
+      }
+      const updated = await updateProfileIdentity(socialClient, cloudUser.id, {
+        displayName,
+        tagName,
+      });
+      setMySocialProfile(updated);
+      setCloudUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              displayName: updated.display_name,
+              tagName: updated.tag_name ?? null,
+              friendCode: updated.friend_code,
+            }
+          : prev,
+      );
+      showNotice(`Đã cập nhật thành ${updated.display_name} #${updated.tag_name ?? updated.friend_code.replace(/^#/, '')}`);
+      return updated;
+    },
+    [socialClient, cloudUser, showNotice],
+  );
+
+  const publishVocabulariesToServer = useCallback(
+    async (words: VocabWord[]) => {
+      if (!socialClient || !cloudUser || !isAdmin || words.length === 0) {
+        return;
+      }
+      const items = words.map((word) => {
+        const contentId = word.adminContentId ?? word.id;
+        return {
+          contentType: 'vocab' as SharedContentType,
+          id: contentId,
+          payload: word,
+        };
+      });
+      const updatedAt = await publishSharedContentBatch(socialClient, cloudUser.id, items);
+      const publishedIdSet = new Set(items.map((item) => item.id));
+      const nextVocab = vocabulariesRef.current.map((word) => {
+        const contentId = word.adminContentId ?? word.id;
+        if (publishedIdSet.has(contentId)) {
+          return { ...word, isAdminPublished: true, adminContentId: contentId };
+        }
+        return word;
+      });
+      skipNextAutoSyncRef.current = true;
+      await saveAllVocabularies(nextVocab);
+      setVocabularies(nextVocab);
+      setPublishedContentIds((prev) => Array.from(new Set([...prev, ...items.map((i) => i.id)])));
+      setLastSharedSyncAt(updatedAt);
+      showNotice(`Đã phát hành ${words.length} từ vựng cho tất cả mọi người!`);
+    },
+    [socialClient, cloudUser, isAdmin, showNotice],
+  );
+
+  const publishDialogueToServer = useCallback(
+    async (dialogue: DialogueScenario) => {
+      if (!socialClient || !cloudUser || !isAdmin) {
+        return;
+      }
+      const updatedAt = await publishSharedContentItem(
+        socialClient,
+        cloudUser.id,
+        'dialogue',
+        dialogue.id,
+        dialogue,
+      );
+      const nextItem: DialogueScenario = { ...dialogue, isAdminPublished: true };
+      await upsertDialogue(nextItem);
+      skipNextAutoSyncRef.current = true;
+      setDialogues((prev) => prev.map((item) => (item.id === dialogue.id ? nextItem : item)));
+      setPublishedContentIds((prev) => Array.from(new Set([...prev, dialogue.id])));
+      setLastSharedSyncAt(updatedAt);
+      showNotice(`Đã phát hành hội thoại "${dialogue.title}" cho mọi người!`);
+    },
+    [socialClient, cloudUser, isAdmin, showNotice],
+  );
+
+  const publishRoleplaysToServer = useCallback(
+    async (items: RoleplayScenario[]) => {
+      if (!socialClient || !cloudUser || !isAdmin || items.length === 0) {
+        return;
+      }
+      const batch = items.map((item) => ({
+        contentType: 'roleplay' as SharedContentType,
+        id: item.id,
+        payload: item,
+      }));
+      const updatedAt = await publishSharedContentBatch(socialClient, cloudUser.id, batch);
+      const idSet = new Set(items.map((item) => item.id));
+      const nextList = roleplaysRef.current.map((item) =>
+        idSet.has(item.id) ? { ...item, isAdminPublished: true } : item,
+      );
+      skipNextAutoSyncRef.current = true;
+      await saveAllRoleplays(nextList);
+      setRoleplays(nextList);
+      setPublishedContentIds((prev) => Array.from(new Set([...prev, ...items.map((i) => i.id)])));
+      setLastSharedSyncAt(updatedAt);
+      showNotice(`Đã phát hành ${items.length} kịch bản nhập vai cho mọi người!`);
+    },
+    [socialClient, cloudUser, isAdmin, showNotice],
+  );
+
+  const publishExamsToServer = useCallback(
+    async (items: MockExam[]) => {
+      if (!socialClient || !cloudUser || !isAdmin || items.length === 0) {
+        return;
+      }
+      const batch = items.map((item) => ({
+        contentType: 'exam' as SharedContentType,
+        id: item.id,
+        payload: item,
+      }));
+      const updatedAt = await publishSharedContentBatch(socialClient, cloudUser.id, batch);
+      const idSet = new Set(items.map((item) => item.id));
+      const nextList = examsRef.current.map((item) =>
+        idSet.has(item.id) ? { ...item, isAdminPublished: true } : item,
+      );
+      skipNextAutoSyncRef.current = true;
+      await saveAllExams(nextList);
+      setExams(nextList);
+      setPublishedContentIds((prev) => Array.from(new Set([...prev, ...items.map((i) => i.id)])));
+      setLastSharedSyncAt(updatedAt);
+      showNotice(`Đã phát hành ${items.length} đề thi cho tất cả mọi người!`);
+    },
+    [socialClient, cloudUser, isAdmin, showNotice],
+  );
+
+  const unpublishContentFromServer = useCallback(
+    async (contentType: SharedContentType, id: string) => {
+      if (!socialClient || !cloudUser || !isAdmin) {
+        return;
+      }
+      await unpublishSharedContentItem(socialClient, id);
+      setPublishedContentIds((prev) => prev.filter((item) => item !== id));
+      skipNextAutoSyncRef.current = true;
+
+      if (contentType === 'vocab') {
+        const nextVocab = vocabulariesRef.current.map((item) =>
+          (item.adminContentId ?? item.id) === id
+            ? { ...item, isAdminPublished: false, adminContentId: undefined }
+            : item,
+        );
+        await saveAllVocabularies(nextVocab);
+        setVocabularies(nextVocab);
+      } else if (contentType === 'dialogue') {
+        const nextDialogues = dialoguesRef.current.map((item) =>
+          item.id === id ? { ...item, isAdminPublished: false } : item,
+        );
+        await saveAllDialogues(nextDialogues);
+        setDialogues(nextDialogues);
+      } else if (contentType === 'roleplay') {
+        const nextRoleplays = roleplaysRef.current.map((item) =>
+          item.id === id ? { ...item, isAdminPublished: false } : item,
+        );
+        await saveAllRoleplays(nextRoleplays);
+        setRoleplays(nextRoleplays);
+      } else if (contentType === 'exam') {
+        const nextExams = examsRef.current.map((item) =>
+          item.id === id ? { ...item, isAdminPublished: false } : item,
+        );
+        await saveAllExams(nextExams);
+        setExams(nextExams);
+      }
+
+      if (latestSharedBundleRef.current) {
+        latestSharedBundleRef.current = {
+          ...latestSharedBundleRef.current,
+          publishedIds: latestSharedBundleRef.current.publishedIds.filter((x) => x !== id),
+          vocabularies: latestSharedBundleRef.current.vocabularies.filter((x) => x.id !== id),
+          dialogues: latestSharedBundleRef.current.dialogues.filter((x) => x.id !== id),
+          roleplays: latestSharedBundleRef.current.roleplays.filter((x) => x.id !== id),
+          exams: latestSharedBundleRef.current.exams.filter((x) => x.id !== id),
+        };
+      }
+
+      setLastSharedSyncAt(new Date().toISOString());
+      showNotice('Đã gỡ mục này khỏi kho chung cho mọi người.');
+    },
+    [socialClient, cloudUser, isAdmin, showNotice],
+  );
+
+  const publishAllCustomToServer = useCallback(async () => {
+    if (!socialClient || !cloudUser || !isAdmin) {
+      return;
+    }
+    const publishedSet = new Set(publishedContentIds);
+    const customVocabs = vocabulariesRef.current.filter(
+      (item) => !seedVocabIds.has(item.id) && !publishedSet.has(item.adminContentId ?? item.id),
+    );
+    const customDialogues = dialoguesRef.current.filter(
+      (item) =>
+        (item.isCustom || !seedDialoguesById.has(item.id)) && !publishedSet.has(item.id),
+    );
+    const customRoleplays = roleplaysRef.current.filter(
+      (item) =>
+        (item.isCustom || !seedRoleplaysById.has(item.id)) && !publishedSet.has(item.id),
+    );
+    const customExams = examsRef.current.filter(
+      (item) => (item.isCustom || !seedExamsById.has(item.id)) && !publishedSet.has(item.id),
+    );
+
+    const batch = [
+      ...customVocabs.map((word) => ({
+        contentType: 'vocab' as SharedContentType,
+        id: word.adminContentId ?? word.id,
+        payload: word,
+      })),
+      ...customDialogues.map((dialogue) => ({
+        contentType: 'dialogue' as SharedContentType,
+        id: dialogue.id,
+        payload: dialogue,
+      })),
+      ...customRoleplays.map((roleplay) => ({
+        contentType: 'roleplay' as SharedContentType,
+        id: roleplay.id,
+        payload: roleplay,
+      })),
+      ...customExams.map((exam) => ({
+        contentType: 'exam' as SharedContentType,
+        id: exam.id,
+        payload: exam,
+      })),
+    ];
+
+    if (batch.length === 0) {
+      showNotice('Tất cả nội dung tự tạo đã được phát hành trên máy chủ rồi!');
+      return;
+    }
+
+    const updatedAt = await publishSharedContentBatch(socialClient, cloudUser.id, batch);
+    const newIdSet = new Set(batch.map((item) => item.id));
+
+    const nextVocab = vocabulariesRef.current.map((word) => {
+      const contentId = word.adminContentId ?? word.id;
+      return newIdSet.has(contentId)
+        ? { ...word, isAdminPublished: true, adminContentId: contentId }
+        : word;
+    });
+    const nextDialogues = dialoguesRef.current.map((item) =>
+      newIdSet.has(item.id) ? { ...item, isAdminPublished: true } : item,
+    );
+    const nextRoleplays = roleplaysRef.current.map((item) =>
+      newIdSet.has(item.id) ? { ...item, isAdminPublished: true } : item,
+    );
+    const nextExams = examsRef.current.map((item) =>
+      newIdSet.has(item.id) ? { ...item, isAdminPublished: true } : item,
+    );
+
+    skipNextAutoSyncRef.current = true;
+    await Promise.all([
+      saveAllVocabularies(nextVocab),
+      saveAllDialogues(nextDialogues),
+      saveAllRoleplays(nextRoleplays),
+      saveAllExams(nextExams),
+    ]);
+
+    setVocabularies(nextVocab);
+    setDialogues(nextDialogues);
+    setRoleplays(nextRoleplays);
+    setExams(nextExams);
+    setPublishedContentIds((prev) => Array.from(new Set([...prev, ...batch.map((i) => i.id)])));
+    setLastSharedSyncAt(updatedAt);
+    showNotice(
+      `Đã phát hành ${batch.length} mục mới (${customVocabs.length} từ, ${customDialogues.length} hội thoại, ${customRoleplays.length} nhập vai, ${customExams.length} đề thi)!`,
+    );
+  }, [
+    socialClient,
+    cloudUser,
+    isAdmin,
+    publishedContentIds,
+    seedVocabIds,
+    seedDialoguesById,
+    seedRoleplaysById,
+    seedExamsById,
+    showNotice,
+  ]);
+
   const pushStateToCloud = useCallback(
     async (user: CloudUserInfo, silent: boolean) => {
       if (!socialClient) {
@@ -857,7 +1444,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const bundle = exportAllData();
         const syncedAt = await saveCloudBackup(socialClient, user.id, bundle);
-        await syncMyProfile(socialClient, {
+        const syncedProfile = await syncMyProfile(socialClient, {
           userId: user.id,
           displayName: user.displayName,
           streakDays: progress.streakDays,
@@ -865,7 +1452,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           lastCheckInDate: progress.lastCheckInDate,
           masteredCount: progress.masteredWordIds.length,
           roleplayCount: progress.completedRoleplayIds.length,
-        }).catch(() => undefined);
+        }).catch(() => null);
+        if (syncedProfile) {
+          setMySocialProfile(syncedProfile);
+        }
         setLastCloudSyncAt(syncedAt);
         setCloudSyncStatus('synced');
         if (!silent) {
@@ -899,6 +1489,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         skipNextAutoSyncRef.current = true;
         await importAllData(remote.bundle);
+        if (latestSharedBundleRef.current) {
+          await applySharedBundle(latestSharedBundleRef.current);
+        }
         setLastCloudSyncAt(remote.updatedAt);
         setCloudSyncStatus('synced');
         if (!silent) {
@@ -913,13 +1506,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [socialClient, importAllData, showNotice],
+    [socialClient, importAllData, applySharedBundle, showNotice],
   );
 
   useEffect(() => {
     if (!socialClient || isLoading) {
       if (!socialClient) {
         setCloudUser(null);
+        setMySocialProfile(null);
+        setIsAdmin(false);
       }
       return;
     }
@@ -933,17 +1528,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled || !user) {
         return;
       }
-      const meta = user.user_metadata as { display_name?: unknown } | undefined;
+      const meta = user.user_metadata as { display_name?: unknown; tag_name?: unknown } | undefined;
       const displayName =
         typeof meta?.display_name === 'string' && meta.display_name.trim()
           ? meta.display_name.trim()
           : (user.email ?? 'Học viên').split('@')[0];
-      const info: CloudUserInfo = {
-        id: user.id,
-        email: user.email ?? '',
-        displayName,
-      };
-      setCloudUser(info);
+      const preferredTag =
+        typeof meta?.tag_name === 'string' && meta.tag_name.trim()
+          ? meta.tag_name.trim()
+          : undefined;
+      const info = await hydrateUserIdentity(user.id, user.email ?? '', displayName, preferredTag);
+      if (cancelled) {
+        return;
+      }
       const pulled = await pullStateFromCloud(info, true);
       if (!pulled && !cancelled) {
         await pushStateToCloud(info, true);
@@ -996,23 +1593,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setCloudError(null);
       const user = await signInSocial(socialClient, email, password);
-      const meta = user.user_metadata as { display_name?: unknown } | undefined;
+      const meta = user.user_metadata as { display_name?: unknown; tag_name?: unknown } | undefined;
       const displayName =
         typeof meta?.display_name === 'string' && meta.display_name.trim()
           ? meta.display_name.trim()
           : (user.email ?? 'Học viên').split('@')[0];
-      const info: CloudUserInfo = {
-        id: user.id,
-        email: user.email ?? email,
+      const preferredTag =
+        typeof meta?.tag_name === 'string' && meta.tag_name.trim()
+          ? meta.tag_name.trim()
+          : undefined;
+      const info = await hydrateUserIdentity(
+        user.id,
+        user.email ?? email,
         displayName,
-      };
-      setCloudUser(info);
+        preferredTag,
+      );
       const pulled = await pullStateFromCloud(info, false);
       if (!pulled) {
         await pushStateToCloud(info, false);
       }
     },
-    [socialClient, pullStateFromCloud, pushStateToCloud],
+    [socialClient, hydrateUserIdentity, pullStateFromCloud, pushStateToCloud],
   );
 
   const signUpCloud = useCallback(
@@ -1020,6 +1621,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       email: string,
       password: string,
       displayName: string,
+      tagName?: string,
     ): Promise<{ needsEmailConfirm: boolean }> => {
       if (!socialClient) {
         throw new Error('Chưa cấu hình Supabase URL và Anon Key.');
@@ -1030,19 +1632,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email,
         password,
         displayName,
+        tagName,
       );
       if (user && !needsEmailConfirmation) {
-        const info: CloudUserInfo = {
-          id: user.id,
-          email: user.email ?? email,
-          displayName: displayName.trim() || (user.email ?? 'Học viên').split('@')[0],
-        };
-        setCloudUser(info);
+        const safeName = displayName.trim() || (user.email ?? 'Học viên').split('@')[0];
+        const info = await hydrateUserIdentity(user.id, user.email ?? email, safeName, tagName);
         await pushStateToCloud(info, false);
       }
       return { needsEmailConfirm: needsEmailConfirmation };
     },
-    [socialClient, pushStateToCloud],
+    [socialClient, hydrateUserIdentity, pushStateToCloud],
   );
 
   const signOutCloud = useCallback(async (): Promise<void> => {
@@ -1050,6 +1649,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await signOutSocial(socialClient);
     }
     setCloudUser(null);
+    setMySocialProfile(null);
+    setIsAdmin(false);
     setCloudSyncStatus('idle');
     setLastCloudSyncAt(null);
     setCloudError(null);
@@ -1095,7 +1696,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dismissCheckInModal,
         noticeToast,
         showNotice,
+        socialClient,
         cloudUser,
+        mySocialProfile,
+        isAdmin,
+        sharedSyncStatus,
+        lastSharedSyncAt,
+        publishedContentIds,
+        refreshSharedContent,
+        updateMyProfileIdentity,
+        publishVocabulariesToServer,
+        publishDialogueToServer,
+        publishRoleplaysToServer,
+        publishExamsToServer,
+        unpublishContentFromServer,
+        publishAllCustomToServer,
         cloudSyncStatus,
         lastCloudSyncAt,
         cloudError,

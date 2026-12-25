@@ -5,6 +5,7 @@ export const SUPABASE_SCHEMA_SQL = `create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   friend_code text unique not null,
+  tag_name text,
   streak_days int default 0,
   longest_streak int default 0,
   last_check_in_date text,
@@ -12,6 +13,16 @@ export const SUPABASE_SCHEMA_SQL = `create table if not exists public.profiles (
   roleplay_count int default 0,
   updated_at timestamptz default now()
 );
+
+alter table public.profiles add column if not exists tag_name text;
+
+update public.profiles
+set tag_name = lower(regexp_replace(friend_code, '^#', ''))
+where tag_name is null or btrim(tag_name) = '';
+
+create unique index if not exists profiles_tag_name_lower_idx
+  on public.profiles (lower(tag_name))
+  where tag_name is not null;
 
 create table if not exists public.friendships (
   id uuid primary key default gen_random_uuid(),
@@ -189,12 +200,84 @@ create policy "user_cloud_backups_delete_own"
   on public.user_cloud_backups
   for delete
   to authenticated
-  using (auth.uid() = user_id);`;
+  using (auth.uid() = user_id);
+
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_users enable row level security;
+
+drop policy if exists "admin_users_select_own" on public.admin_users;
+create policy "admin_users_select_own"
+  on public.admin_users
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+create table if not exists public.shared_content (
+  id text primary key,
+  content_type text not null check (content_type in ('vocab', 'dialogue', 'roleplay', 'exam')),
+  payload jsonb not null,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists shared_content_type_idx on public.shared_content (content_type);
+create index if not exists shared_content_updated_at_idx on public.shared_content (updated_at desc);
+
+alter table public.shared_content enable row level security;
+
+drop policy if exists "shared_content_select_public" on public.shared_content;
+create policy "shared_content_select_public"
+  on public.shared_content
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "shared_content_insert_admin" on public.shared_content;
+create policy "shared_content_insert_admin"
+  on public.shared_content
+  for insert
+  to authenticated
+  with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
+
+drop policy if exists "shared_content_update_admin" on public.shared_content;
+create policy "shared_content_update_admin"
+  on public.shared_content
+  for update
+  to authenticated
+  using (exists (select 1 from public.admin_users where user_id = auth.uid()))
+  with check (exists (select 1 from public.admin_users where user_id = auth.uid()));
+
+drop policy if exists "shared_content_delete_admin" on public.shared_content;
+create policy "shared_content_delete_admin"
+  on public.shared_content
+  for delete
+  to authenticated
+  using (exists (select 1 from public.admin_users where user_id = auth.uid()));
+
+grant usage on schema public to anon, authenticated;
+grant select on public.shared_content to anon, authenticated;
+grant insert, update, delete on public.shared_content to authenticated;
+grant select on public.admin_users to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, delete on public.friendships to authenticated;
+grant select, insert on public.nudges to authenticated;
+grant select, insert, delete on public.squads to authenticated;
+grant select, insert, delete on public.squad_members to authenticated;
+grant select, insert, update, delete on public.user_cloud_backups to authenticated;`;
+
+export const ADMIN_GRANT_SQL_TEMPLATE = `insert into public.admin_users (user_id)
+select id from auth.users where email = 'your-email@example.com'
+on conflict (user_id) do nothing;`;
 
 export interface SocialProfile {
   id: string;
   display_name: string;
   friend_code: string;
+  tag_name?: string | null;
   streak_days: number;
   longest_streak: number;
   last_check_in_date: string | null;
@@ -283,6 +366,58 @@ function normalizeInviteCode(input: string): string {
   return input.trim().toUpperCase().replace(/\s+/g, '');
 }
 
+const TAG_NAME_PATTERN = /^[a-z0-9_]{3,24}$/;
+
+export function normalizeTagName(input: string): string {
+  return input.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '');
+}
+
+export function validateTagName(rawTag: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const normalized = normalizeTagName(rawTag);
+  if (!TAG_NAME_PATTERN.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error:
+        'Tag name cần dài 3–24 ký tự, chỉ gồm chữ thường a-z, số 0-9 hoặc dấu gạch dưới _ (VD: cua1cang).',
+    };
+  }
+  return { valid: true, normalized };
+}
+
+export function formatProfileTag(
+  profile: Pick<SocialProfile, 'tag_name' | 'friend_code'>
+): string {
+  const tag = profile.tag_name?.trim();
+  if (tag) {
+    return tag.startsWith('#') ? tag : `#${tag}`;
+  }
+  return profile.friend_code;
+}
+
+export function buildDefaultTagName(displayName: string, fallbackSuffix: string): string {
+  const base = displayName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 14);
+  const safeSuffix = fallbackSuffix
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 6) || '1234';
+  if (base.length >= 3) {
+    return `${base}_${safeSuffix}`.slice(0, 24);
+  }
+  return `hq_${base}${safeSuffix}`.slice(0, 24);
+}
+
 export function resolveSupabaseConfig(settings: {
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -323,18 +458,28 @@ export async function signUpSocial(
   client: SupabaseClient,
   email: string,
   password: string,
-  displayName: string
+  displayName: string,
+  tagName?: string
 ): Promise<{ user: User | null; needsEmailConfirmation: boolean }> {
   const cleanEmail = email.trim();
   const cleanName = displayName.trim() || cleanEmail.split('@')[0] || 'Học viên';
+  const meta: Record<string, string> = {
+    display_name: cleanName,
+  };
+
+  if (tagName && tagName.trim()) {
+    const check = validateTagName(tagName);
+    if (!check.valid) {
+      throw new Error(check.error);
+    }
+    meta.tag_name = check.normalized;
+  }
 
   const { data, error } = await client.auth.signUp({
     email: cleanEmail,
     password,
     options: {
-      data: {
-        display_name: cleanName,
-      },
+      data: meta,
     },
   });
 
@@ -377,6 +522,7 @@ export async function syncMyProfile(
   params: {
     userId: string;
     displayName: string;
+    preferredTagName?: string;
     streakDays: number;
     longestStreak: number;
     lastCheckInDate: string | null;
@@ -398,22 +544,52 @@ export async function syncMyProfile(
   const nowIso = new Date().toISOString();
   const safeDisplayName =
     params.displayName.trim() || existing?.display_name || 'Học viên HanziQuest';
+  const preferredCheck = params.preferredTagName
+    ? validateTagName(params.preferredTagName)
+    : null;
 
   if (existing) {
+    const updatePayload: Record<string, unknown> = {
+      display_name: safeDisplayName,
+      streak_days: params.streakDays,
+      longest_streak: params.longestStreak,
+      last_check_in_date: params.lastCheckInDate,
+      mastered_count: params.masteredCount,
+      roleplay_count: params.roleplayCount,
+      updated_at: nowIso,
+    };
+
+    if (!existing.tag_name || !existing.tag_name.trim()) {
+      const derivedFromCode = existing.friend_code
+        .replace(/^#/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_');
+      const fallbackTag = preferredCheck?.valid ? preferredCheck.normalized : derivedFromCode;
+      if (TAG_NAME_PATTERN.test(fallbackTag)) {
+        updatePayload.tag_name = fallbackTag;
+      }
+    }
+
     const { data: updated, error: updateError } = await client
       .from('profiles')
-      .update({
-        display_name: safeDisplayName,
-        streak_days: params.streakDays,
-        longest_streak: params.longestStreak,
-        last_check_in_date: params.lastCheckInDate,
-        mastered_count: params.masteredCount,
-        roleplay_count: params.roleplayCount,
-        updated_at: nowIso,
-      })
+      .update(updatePayload)
       .eq('id', params.userId)
       .select('*')
       .single();
+
+    if (updateError && updatePayload.tag_name) {
+      const { tag_name: _ignored, ...withoutTag } = updatePayload;
+      const { data: retryData, error: retryError } = await client
+        .from('profiles')
+        .update(withoutTag)
+        .eq('id', params.userId)
+        .select('*')
+        .single();
+      if (retryError || !retryData) {
+        throw new Error(retryError?.message || 'Không thể cập nhật hồ sơ học tập.');
+      }
+      return retryData as SocialProfile;
+    }
 
     if (updateError || !updated) {
       throw new Error(updateError?.message || 'Không thể cập nhật hồ sơ học tập.');
@@ -425,6 +601,12 @@ export async function syncMyProfile(
   let lastErrorMessage = 'Không thể tạo hồ sơ học tập.';
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const friendCode = generateRandomCode('#HZ-', 4);
+    const randomSuffix = generateRandomCode('', 4);
+    const candidateTag =
+      attempt === 0 && preferredCheck?.valid
+        ? preferredCheck.normalized
+        : buildDefaultTagName(safeDisplayName, randomSuffix);
+
     const { data: inserted, error: insertError } = await client
       .from('profiles')
       .upsert(
@@ -432,6 +614,7 @@ export async function syncMyProfile(
           id: params.userId,
           display_name: safeDisplayName,
           friend_code: friendCode,
+          tag_name: candidateTag,
           streak_days: params.streakDays,
           longest_streak: params.longestStreak,
           last_check_in_date: params.lastCheckInDate,
@@ -453,29 +636,123 @@ export async function syncMyProfile(
   throw new Error(lastErrorMessage);
 }
 
+export async function updateProfileIdentity(
+  client: SupabaseClient,
+  userId: string,
+  params: { displayName: string; tagName: string }
+): Promise<SocialProfile> {
+  const cleanName = params.displayName.trim();
+  if (!cleanName || cleanName.length > 40) {
+    throw new Error('Tên hiển thị cần dài từ 1 đến 40 ký tự.');
+  }
+
+  const tagCheck = validateTagName(params.tagName);
+  if (!tagCheck.valid) {
+    throw new Error(tagCheck.error);
+  }
+
+  const { data: conflictData, error: conflictError } = await client
+    .from('profiles')
+    .select('id')
+    .ilike('tag_name', tagCheck.normalized)
+    .neq('id', userId)
+    .maybeSingle();
+
+  if (conflictError) {
+    throw new Error(conflictError.message);
+  }
+
+  if (conflictData) {
+    throw new Error(`Tag #${tagCheck.normalized} đã có người dùng. Hãy chọn tag khác nhé!`);
+  }
+
+  const { data: updated, error: updateError } = await client
+    .from('profiles')
+    .update({
+      display_name: cleanName,
+      tag_name: tagCheck.normalized,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId)
+    .select('*')
+    .single();
+
+  if (updateError) {
+    const code = (updateError as { code?: string }).code;
+    if (code === '23505') {
+      throw new Error(`Tag #${tagCheck.normalized} đã có người dùng. Hãy chọn tag khác nhé!`);
+    }
+    throw new Error(updateError.message);
+  }
+
+  if (!updated) {
+    throw new Error('Không thể cập nhật thông tin cá nhân.');
+  }
+
+  await client.auth
+    .updateUser({
+      data: {
+        display_name: cleanName,
+        tag_name: tagCheck.normalized,
+      },
+    })
+    .catch(() => undefined);
+
+  return updated as SocialProfile;
+}
+
 export async function addFriendByCode(
   client: SupabaseClient,
   myUserId: string,
-  friendCode: string
+  rawInput: string
 ): Promise<SocialProfile> {
-  const normalized = normalizeFriendCode(friendCode);
-  if (!normalized) {
-    throw new Error('Vui lòng nhập mã kết bạn hợp lệ (ví dụ: #HZ-A1B2).');
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
   }
 
-  const { data: targetData, error: findError } = await client
+  const lastHashIndex = trimmed.lastIndexOf('#');
+  const tagPart = lastHashIndex >= 0 ? trimmed.slice(lastHashIndex + 1).trim() : trimmed;
+  if (!tagPart) {
+    throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
+  }
+
+  let target: SocialProfile | null = null;
+
+  const { data: byTagData, error: byTagError } = await client
     .from('profiles')
     .select('*')
-    .eq('friend_code', normalized)
+    .ilike('tag_name', tagPart.toLowerCase())
     .maybeSingle();
 
-  if (findError) {
-    throw new Error(findError.message);
+  if (byTagError) {
+    throw new Error(byTagError.message);
   }
 
-  const target = targetData as SocialProfile | null;
+  if (byTagData) {
+    target = byTagData as SocialProfile;
+  } else {
+    const normalizedCode = normalizeFriendCode(tagPart);
+    if (normalizedCode) {
+      const { data: byCodeData, error: byCodeError } = await client
+        .from('profiles')
+        .select('*')
+        .eq('friend_code', normalizedCode)
+        .maybeSingle();
+
+      if (byCodeError) {
+        throw new Error(byCodeError.message);
+      }
+      if (byCodeData) {
+        target = byCodeData as SocialProfile;
+      }
+    }
+  }
+
   if (!target) {
-    throw new Error(`Không tìm thấy người dùng với mã ${normalized}.`);
+    throw new Error(
+      `Không tìm thấy người dùng với "${trimmed}". Hãy kiểm tra lại Tên#tagname hoặc mã kết bạn.`
+    );
   }
 
   if (target.id === myUserId) {

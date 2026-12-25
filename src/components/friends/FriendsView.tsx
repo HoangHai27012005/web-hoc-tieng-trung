@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { User } from '@supabase/supabase-js';
 import {
   AlertCircle,
   Bell,
@@ -19,10 +18,12 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Settings2,
   Shield,
+  ShieldCheck,
   Sparkles,
   Trash2,
   UserPlus,
@@ -32,20 +33,18 @@ import { useApp } from '../../context/AppContext';
 import { getTodayDateKey } from '../../services/gamificationService';
 import {
   addFriendByCode,
-  createSocialClient,
+  ADMIN_GRANT_SQL_TEMPLATE,
   createStudySquad,
   fetchFriends,
   fetchIncomingNudges,
   fetchMySquads,
-  getSocialUser,
+  formatProfileTag,
   joinStudySquad,
   leaveStudySquad,
+  normalizeTagName,
   removeFriend,
   resolveSupabaseConfig,
   sendNudge,
-  signInSocial,
-  signOutSocial,
-  signUpSocial,
   SUPABASE_SCHEMA_SQL,
   syncMyProfile,
   type FriendNudge,
@@ -64,20 +63,22 @@ function isSameLocalDay(isoString: string, todayKey: string): boolean {
   return getTodayDateKey(parsed) === todayKey;
 }
 
-function getUserDisplayName(user: User): string {
-  const meta = user.user_metadata as Record<string, unknown> | undefined;
-  const metaName = typeof meta?.display_name === 'string' ? meta.display_name.trim() : '';
-  if (metaName) {
-    return metaName;
-  }
-  if (user.email) {
-    return user.email.split('@')[0];
-  }
-  return 'Học viên HanziQuest';
-}
-
 export const FriendsView: React.FC = () => {
-  const { progress, vocabularies, settings, updateSettings, showNotice } = useApp();
+  const {
+    progress,
+    vocabularies,
+    settings,
+    updateSettings,
+    showNotice,
+    socialClient: client,
+    cloudUser,
+    mySocialProfile,
+    isAdmin,
+    signInCloud,
+    signUpCloud,
+    signOutCloud,
+    updateMyProfileIdentity,
+  } = useApp();
   const todayKey = getTodayDateKey();
 
   const supabaseConfig = useMemo(
@@ -89,13 +90,6 @@ export const FriendsView: React.FC = () => {
     [settings.supabaseUrl, settings.supabaseAnonKey]
   );
 
-  const client = useMemo(() => {
-    if (!supabaseConfig.isConfigured) {
-      return null;
-    }
-    return createSocialClient(supabaseConfig.url, supabaseConfig.anonKey);
-  }, [supabaseConfig.isConfigured, supabaseConfig.url, supabaseConfig.anonKey]);
-
   const [isEditingConfig, setIsEditingConfig] = useState(false);
   const [showAdminConfig, setShowAdminConfig] = useState(false);
   const [urlInput, setUrlInput] = useState(settings.supabaseUrl || supabaseConfig.url);
@@ -103,19 +97,23 @@ export const FriendsView: React.FC = () => {
     settings.supabaseAnonKey || supabaseConfig.anonKey
   );
   const [copiedSchema, setCopiedSchema] = useState(false);
+  const [copiedAdminSql, setCopiedAdminSql] = useState(false);
   const [showSchemaPreview, setShowSchemaPreview] = useState(false);
 
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [displayNameInput, setDisplayNameInput] = useState('');
+  const [tagNameInput, setTagNameInput] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authInfo, setAuthInfo] = useState<string | null>(null);
 
-  const [checkingSession, setCheckingSession] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [myProfile, setMyProfile] = useState<SocialProfile | null>(null);
+  const [localProfile, setLocalProfile] = useState<SocialProfile | null>(null);
+  const [editingIdentity, setEditingIdentity] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editTagName, setEditTagName] = useState('');
+  const [savingIdentity, setSavingIdentity] = useState(false);
   const [friends, setFriends] = useState<SocialProfile[]>([]);
   const [squads, setSquads] = useState<StudySquadWithMembers[]>([]);
   const [nudges, setNudges] = useState<FriendNudge[]>([]);
@@ -137,13 +135,15 @@ export const FriendsView: React.FC = () => {
   const [joiningSquad, setJoiningSquad] = useState(false);
   const [leavingSquadId, setLeavingSquadId] = useState<string | null>(null);
 
+  const myProfile = mySocialProfile ?? localProfile;
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawFriend = params.get('friend');
     if (!rawFriend) {
       return;
     }
-    const trimmed = rawFriend.trim().toUpperCase();
+    const trimmed = rawFriend.trim();
     if (!trimmed) {
       return;
     }
@@ -163,7 +163,7 @@ export const FriendsView: React.FC = () => {
   }, [settings.supabaseUrl, settings.supabaseAnonKey, supabaseConfig.url, supabaseConfig.anonKey]);
 
   const loadSocialData = useCallback(
-    async (user: User, preferredName?: string) => {
+    async (userId: string, preferredName?: string) => {
       if (!client) {
         return;
       }
@@ -171,20 +171,20 @@ export const FriendsView: React.FC = () => {
       setSyncError(null);
       try {
         const syncedProfile = await syncMyProfile(client, {
-          userId: user.id,
-          displayName: preferredName || getUserDisplayName(user),
+          userId,
+          displayName: preferredName || cloudUser?.displayName || 'Học viên HanziQuest',
           streakDays: progress.streakDays,
           longestStreak: progress.longestStreak,
           lastCheckInDate: progress.lastCheckInDate,
           masteredCount: progress.masteredWordIds.length,
           roleplayCount: progress.completedRoleplayIds.length,
         });
-        setMyProfile(syncedProfile);
+        setLocalProfile(syncedProfile);
 
         const [loadedFriends, loadedSquads, loadedNudges] = await Promise.all([
-          fetchFriends(client, user.id),
-          fetchMySquads(client, user.id),
-          fetchIncomingNudges(client, user.id),
+          fetchFriends(client, userId),
+          fetchMySquads(client, userId),
+          fetchIncomingNudges(client, userId),
         ]);
         setFriends(loadedFriends);
         setSquads(loadedSquads);
@@ -199,6 +199,7 @@ export const FriendsView: React.FC = () => {
     },
     [
       client,
+      cloudUser?.displayName,
       progress.streakDays,
       progress.longestStreak,
       progress.lastCheckInDate,
@@ -208,38 +209,15 @@ export const FriendsView: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!client) {
-      setCurrentUser(null);
-      setMyProfile(null);
+    if (!client || !cloudUser) {
+      setLocalProfile(null);
       setFriends([]);
       setSquads([]);
       setNudges([]);
       return;
     }
-
-    let active = true;
-    setCheckingSession(true);
-
-    getSocialUser(client)
-      .then((user) => {
-        if (!active) {
-          return;
-        }
-        setCurrentUser(user);
-        if (user) {
-          void loadSocialData(user);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setCheckingSession(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [client, loadSocialData]);
+    void loadSocialData(cloudUser.id, cloudUser.displayName);
+  }, [client, cloudUser?.id, loadSocialData]);
 
   const todayNudges = useMemo(
     () => nudges.filter((item) => isSameLocalDay(item.created_at, todayKey)),
@@ -265,6 +243,37 @@ export const FriendsView: React.FC = () => {
     await handleCopyText(SUPABASE_SCHEMA_SQL, 'Đã sao chép SQL Schema!');
     setCopiedSchema(true);
     window.setTimeout(() => setCopiedSchema(false), 2200);
+  };
+
+  const handleCopyAdminSql = async () => {
+    await handleCopyText(ADMIN_GRANT_SQL_TEMPLATE, 'Đã sao chép lệnh cấp quyền Admin!');
+    setCopiedAdminSql(true);
+    window.setTimeout(() => setCopiedAdminSql(false), 2200);
+  };
+
+  const handleOpenEditIdentity = () => {
+    setEditDisplayName(myProfile?.display_name || cloudUser?.displayName || '');
+    const currentTag = myProfile
+      ? formatProfileTag(myProfile).replace(/^#/, '')
+      : (cloudUser?.tagName ?? cloudUser?.friendCode ?? '').replace(/^#/, '');
+    setEditTagName(currentTag.toLowerCase());
+    setSyncError(null);
+    setEditingIdentity(true);
+  };
+
+  const handleSaveIdentity = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSyncError(null);
+    setSavingIdentity(true);
+    try {
+      const updated = await updateMyProfileIdentity(editDisplayName, editTagName);
+      setLocalProfile(updated);
+      setEditingIdentity(false);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Không thể cập nhật tên và tag name.');
+    } finally {
+      setSavingIdentity(false);
+    }
   };
 
   const handleSaveConfig = (event: React.FormEvent) => {
@@ -295,23 +304,26 @@ export const FriendsView: React.FC = () => {
     setAuthLoading(true);
     try {
       if (authMode === 'signup') {
-        const result = await signUpSocial(client, emailInput, passwordInput, displayNameInput);
-        if (result.needsEmailConfirmation) {
+        const result = await signUpCloud(
+          emailInput,
+          passwordInput,
+          displayNameInput,
+          tagNameInput.trim() || undefined,
+        );
+        if (result.needsEmailConfirm) {
           setAuthInfo(
             'Đăng ký thành công! Vui lòng kiểm tra hộp thư email để xác nhận tài khoản rồi đăng nhập.'
           );
           setAuthMode('signin');
-        } else if (result.user) {
-          setCurrentUser(result.user);
-          await loadSocialData(result.user, displayNameInput.trim() || undefined);
+        } else {
           showNotice('Tạo tài khoản & đồng bộ thành công!');
         }
+        setTagNameInput('');
       } else {
-        const user = await signInSocial(client, emailInput, passwordInput);
-        setCurrentUser(user);
-        await loadSocialData(user);
+        await signInCloud(emailInput, passwordInput);
         showNotice('Đăng nhập thành công!');
       }
+      setPasswordInput('');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Xác thực thất bại.');
     } finally {
@@ -320,44 +332,39 @@ export const FriendsView: React.FC = () => {
   };
 
   const handleSignOut = async () => {
-    if (!client) {
-      return;
-    }
     try {
-      await signOutSocial(client);
-      setCurrentUser(null);
-      setMyProfile(null);
+      await signOutCloud();
+      setLocalProfile(null);
       setFriends([]);
       setSquads([]);
       setNudges([]);
-      showNotice('Đã đăng xuất tài khoản bạn bè.');
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Đăng xuất thất bại.');
     }
   };
 
   const handleManualSync = async () => {
-    if (!currentUser) {
+    if (!cloudUser) {
       return;
     }
-    await loadSocialData(currentUser, myProfile?.display_name);
+    await loadSocialData(cloudUser.id, myProfile?.display_name);
     showNotice('Đã đồng bộ tiến độ học tập lên Supabase!');
   };
 
   const handleAddFriend = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!client || !currentUser || !friendCodeInput.trim()) {
+    if (!client || !cloudUser || !friendCodeInput.trim()) {
       return;
     }
     setAddingFriend(true);
     setSyncError(null);
     try {
-      const added = await addFriendByCode(client, currentUser.id, friendCodeInput);
+      const added = await addFriendByCode(client, cloudUser.id, friendCodeInput);
       setFriendCodeInput('');
       setPendingInviteCode(null);
-      const updated = await fetchFriends(client, currentUser.id);
+      const updated = await fetchFriends(client, cloudUser.id);
       setFriends(updated);
-      showNotice(`Đã kết bạn với ${added.display_name}!`);
+      showNotice(`Đã kết bạn với ${added.display_name} (${formatProfileTag(added)})!`);
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : 'Không thể kết bạn.');
     } finally {
@@ -366,15 +373,15 @@ export const FriendsView: React.FC = () => {
   };
 
   const handleNudgeFriend = async (friend: SocialProfile) => {
-    if (!client || !currentUser) {
+    if (!client || !cloudUser) {
       return;
     }
     setNudgingFriendId(friend.id);
     try {
-      const senderName = myProfile?.display_name || getUserDisplayName(currentUser);
+      const senderName = myProfile?.display_name || cloudUser.displayName;
       await sendNudge(
         client,
-        currentUser.id,
+        cloudUser.id,
         friend.id,
         `${senderName} nhắc bạn vào học tiếng Trung hôm nay để giữ vững chuỗi nhé!`
       );
@@ -387,12 +394,12 @@ export const FriendsView: React.FC = () => {
   };
 
   const handleRemoveFriend = async (friend: SocialProfile) => {
-    if (!client || !currentUser) {
+    if (!client || !cloudUser) {
       return;
     }
     setRemovingFriendId(friend.id);
     try {
-      await removeFriend(client, currentUser.id, friend.id);
+      await removeFriend(client, cloudUser.id, friend.id);
       setFriends((prev) => prev.filter((item) => item.id !== friend.id));
       showNotice(`Đã hủy kết bạn với ${friend.display_name}.`);
     } catch (err) {
@@ -404,13 +411,13 @@ export const FriendsView: React.FC = () => {
 
   const handleCreateSquad = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!client || !currentUser || !newSquadName.trim()) {
+    if (!client || !cloudUser || !newSquadName.trim()) {
       return;
     }
     setCreatingSquad(true);
     setSyncError(null);
     try {
-      const created = await createStudySquad(client, currentUser.id, newSquadName);
+      const created = await createStudySquad(client, cloudUser.id, newSquadName);
       setNewSquadName('');
       setSquads((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       showNotice(`Đã tạo nhóm "${created.name}" (${created.invite_code})!`);
@@ -423,13 +430,13 @@ export const FriendsView: React.FC = () => {
 
   const handleJoinSquad = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!client || !currentUser || !joinCodeInput.trim()) {
+    if (!client || !cloudUser || !joinCodeInput.trim()) {
       return;
     }
     setJoiningSquad(true);
     setSyncError(null);
     try {
-      const joined = await joinStudySquad(client, currentUser.id, joinCodeInput);
+      const joined = await joinStudySquad(client, cloudUser.id, joinCodeInput);
       setJoinCodeInput('');
       setSquads((prev) => [joined, ...prev.filter((item) => item.id !== joined.id)]);
       showNotice(`Đã tham gia nhóm "${joined.name}"!`);
@@ -441,12 +448,12 @@ export const FriendsView: React.FC = () => {
   };
 
   const handleLeaveSquad = async (squad: StudySquadWithMembers) => {
-    if (!client || !currentUser) {
+    if (!client || !cloudUser) {
       return;
     }
     setLeavingSquadId(squad.id);
     try {
-      await leaveStudySquad(client, currentUser.id, squad.id);
+      await leaveStudySquad(client, cloudUser.id, squad.id);
       setSquads((prev) => prev.filter((item) => item.id !== squad.id));
       showNotice(`Đã rời nhóm "${squad.name}".`);
     } catch (err) {
@@ -599,6 +606,14 @@ export const FriendsView: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      onClick={handleCopyAdminSql}
+                      className="btn-gamified inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-indigo-200 bg-white text-indigo-700 font-bold text-xs hover:bg-indigo-50 cursor-pointer"
+                    >
+                      {copiedAdminSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedAdminSql ? 'Đã copy lệnh Admin' : 'Copy lệnh cấp Admin'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setShowSchemaPreview((prev) => !prev)}
                       className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
                     >
@@ -685,16 +700,7 @@ export const FriendsView: React.FC = () => {
     );
   }
 
-  if (checkingSession) {
-    return (
-      <div className="rounded-2xl border-2 border-slate-200 bg-white p-10 flex flex-col items-center justify-center gap-3 max-w-2xl">
-        <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
-        <p className="text-sm font-bold text-slate-600">Đang kiểm tra phiên đăng nhập Supabase...</p>
-      </div>
-    );
-  }
-
-  if (!currentUser) {
+  if (!cloudUser) {
     return (
       <div className="space-y-6 max-w-xl">
         <div className="flex items-start justify-between gap-3">
@@ -704,7 +710,7 @@ export const FriendsView: React.FC = () => {
               Kết nối Bạn bè
             </h2>
             <p className="text-sm font-semibold text-slate-500 mt-1">
-              Đăng nhập hoặc tạo tài khoản để lấy mã kết bạn <strong>#HZ-XXXX</strong> và đồng bộ chuỗi học tập.
+              Đăng nhập để tạo <strong>#tagname</strong> riêng (VD: <strong>#cua1cang</strong>), kết bạn dễ dàng và đồng bộ tiến độ.
             </p>
           </div>
           <button
@@ -774,19 +780,39 @@ export const FriendsView: React.FC = () => {
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             {authMode === 'signup' && (
-              <label className="block space-y-1.5">
-                <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
-                  Tên hiển thị
-                </span>
-                <input
-                  type="text"
-                  value={displayNameInput}
-                  onChange={(e) => setDisplayNameInput(e.target.value)}
-                  placeholder="Ví dụ: Minh Anh"
-                  required
-                  className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
-                />
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                    Tên hiển thị
+                  </span>
+                  <input
+                    type="text"
+                    value={displayNameInput}
+                    onChange={(e) => setDisplayNameInput(e.target.value)}
+                    placeholder="Ví dụ: Minh Anh"
+                    required
+                    className="w-full rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                    Tag name (tùy chọn)
+                  </span>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">
+                      #
+                    </span>
+                    <input
+                      type="text"
+                      value={tagNameInput}
+                      onChange={(e) => setTagNameInput(normalizeTagName(e.target.value))}
+                      placeholder="cua1cang"
+                      maxLength={24}
+                      className="w-full rounded-2xl border-2 border-slate-200 pl-7 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                </label>
+              </div>
             )}
 
             <label className="block space-y-1.5">
@@ -836,30 +862,46 @@ export const FriendsView: React.FC = () => {
     );
   }
 
+  const myDisplayName = myProfile?.display_name || cloudUser.displayName;
+  const myTag = myProfile
+    ? formatProfileTag(myProfile)
+    : cloudUser.tagName
+      ? `#${cloudUser.tagName}`
+      : cloudUser.friendCode || null;
+  const myFullIdentity = myTag ? `${myDisplayName}${myTag}` : myDisplayName;
+
   return (
     <div className="space-y-6 max-w-5xl">
       <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-2xl font-extrabold text-slate-900">
-                {myProfile?.display_name || getUserDisplayName(currentUser)}
-              </h2>
-              {myProfile?.friend_code && (
-                <>
+          <div className="space-y-2.5">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  {myDisplayName}
+                </h2>
+                {isAdmin && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-black">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Admin
+                  </span>
+                )}
+              </div>
+              {myTag && (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() =>
                       handleCopyText(
-                        myProfile.friend_code,
-                        `Đã sao chép mã kết bạn ${myProfile.friend_code}`,
-                        'my-code'
+                        myTag,
+                        `Đã sao chép tag name ${myTag}`,
+                        'my-tag'
                       )
                     }
-                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50 cursor-pointer"
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-emerald-300 bg-white text-emerald-700 font-black text-xs hover:bg-emerald-50 cursor-pointer"
                   >
-                    <span>{myProfile.friend_code}</span>
-                    {copiedCode === 'my-code' ? (
+                    <span>{myTag}</span>
+                    {copiedCode === 'my-tag' ? (
                       <Check className="w-3.5 h-3.5" />
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
@@ -867,15 +909,42 @@ export const FriendsView: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        myFullIdentity,
+                        `Đã sao chép ${myFullIdentity}`,
+                        'my-full'
+                      )
+                    }
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-teal-200 bg-teal-50 text-teal-800 font-bold text-xs hover:bg-teal-100 cursor-pointer"
+                  >
+                    <span>{myFullIdentity}</span>
+                    {copiedCode === 'my-full' ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenEditIdentity}
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Đổi tên &amp; Tag
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
-                      const inviteUrl = `${window.location.origin}${window.location.pathname}?friend=${myProfile.friend_code.replace('#', '')}`;
+                      const rawTag = myTag.replace(/^#/, '');
+                      const inviteUrl = `${window.location.origin}${window.location.pathname}?friend=${encodeURIComponent(rawTag)}`;
                       void handleCopyText(
                         inviteUrl,
                         'Đã sao chép link mời! Gửi qua Zalo để bạn bè kết nối 1 chạm.',
                         'invite-link'
                       );
                     }}
-                    className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-2 border-sky-600 bg-sky-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#0284c7] hover:bg-sky-600 cursor-pointer"
+                    className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-1 rounded-xl border-2 border-sky-600 bg-sky-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#0284c7] hover:bg-sky-600 cursor-pointer"
                   >
                     {copiedCode === 'invite-link' ? (
                       <Check className="w-3.5 h-3.5" />
@@ -884,11 +953,11 @@ export const FriendsView: React.FC = () => {
                     )}
                     <span>Sao chép link mời qua Zalo / Messenger</span>
                   </button>
-                </>
+                </div>
               )}
             </div>
             <p className="text-xs font-bold text-slate-500">
-              {currentUser.email} • Chia sẻ mã kết bạn để bạn bè thêm bạn vào danh sách theo dõi.
+              {cloudUser.email} • Chia sẻ <strong>{myFullIdentity}</strong> hoặc link mời để bạn bè thêm bạn thật nhanh.
             </p>
           </div>
 
@@ -919,6 +988,66 @@ export const FriendsView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {editingIdentity && (
+          <form
+            onSubmit={handleSaveIdentity}
+            className="rounded-2xl border-2 border-emerald-200 bg-white p-4 space-y-3"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-extrabold text-slate-600">Tên hiển thị</span>
+                <input
+                  type="text"
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  maxLength={40}
+                  required
+                  className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-extrabold text-slate-600">Tag name (VD: cua1cang)</span>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">
+                    #
+                  </span>
+                  <input
+                    type="text"
+                    value={editTagName}
+                    onChange={(e) => setEditTagName(normalizeTagName(e.target.value))}
+                    placeholder="cua1cang"
+                    maxLength={24}
+                    required
+                    className="w-full rounded-xl border-2 border-slate-200 pl-7 pr-3.5 py-2 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                3–24 ký tự (chữ thường a-z, số 0-9, dấu _). Hiển thị: <strong>{editDisplayName || 'Tên'} #{editTagName || 'tag'}</strong>
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingIdentity(false)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-extrabold cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingIdentity}
+                  className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold border-b-2 border-emerald-700 cursor-pointer disabled:opacity-60"
+                >
+                  {savingIdentity && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Lưu thay đổi
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
@@ -1049,8 +1178,8 @@ export const FriendsView: React.FC = () => {
               type="text"
               value={friendCodeInput}
               onChange={(e) => setFriendCodeInput(e.target.value)}
-              placeholder="Nhập mã bạn bè (ví dụ: #HZ-A1B2)"
-              className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 uppercase focus:border-emerald-500 focus:outline-none"
+              placeholder="Nhập Tên#tagname hoặc #tagname (VD: Hải#cua1cang hoặc #cua1cang)"
+              className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -1071,7 +1200,7 @@ export const FriendsView: React.FC = () => {
               <Users className="w-10 h-10 text-slate-300 mx-auto" />
               <p className="font-extrabold text-slate-700">Chưa có bạn bè nào</p>
               <p className="text-sm font-semibold text-slate-500">
-                Nhập mã <strong>#HZ-XXXX</strong> của bạn bè để cùng theo dõi chuỗi học mỗi ngày!
+                Nhập <strong>Tên#tagname</strong>, <strong>#tagname</strong> hoặc mã <strong>#HZ-XXXX</strong> của bạn bè để cùng theo dõi chuỗi học mỗi ngày!
               </p>
             </div>
           ) : (
@@ -1085,14 +1214,12 @@ export const FriendsView: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-lg font-extrabold text-slate-900">
-                            {friend.display_name}
-                          </h3>
-                          <span className="text-xs font-black text-slate-400">
-                            {friend.friend_code}
-                          </span>
-                        </div>
+                        <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
+                          {friend.display_name}
+                        </h3>
+                        <p className="text-xs font-black text-emerald-700 mt-0.5">
+                          {formatProfileTag(friend)}
+                        </p>
                         <div className="mt-1.5">
                           {studiedToday ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">
@@ -1306,7 +1433,7 @@ export const FriendsView: React.FC = () => {
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                       {squad.members.map((member) => {
                         const memberStudiedToday = member.last_check_in_date === todayKey;
-                        const isMe = member.id === currentUser.id;
+                        const isMe = member.id === cloudUser.id;
                         return (
                           <div
                             key={member.id}
@@ -1320,6 +1447,9 @@ export const FriendsView: React.FC = () => {
                               <div className="font-extrabold text-sm text-slate-900 truncate">
                                 {member.display_name}
                                 {isMe ? ' (Bạn)' : ''}
+                              </div>
+                              <div className="text-[11px] font-black text-emerald-700 truncate">
+                                {formatProfileTag(member)}
                               </div>
                               <div className="text-xs font-bold text-slate-500 flex items-center gap-1 mt-0.5">
                                 <Flame className="w-3.5 h-3.5 text-amber-500" />

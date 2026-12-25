@@ -41,6 +41,8 @@ export interface VocabWord {
   examplePinyin?: string;
   exampleMeaning?: string;
   contextNotes?: string;
+  isAdminPublished?: boolean;
+  adminContentId?: string;
   srs: SrsState;
   createdAt: string;
 }
@@ -69,6 +71,7 @@ export interface DialogueScenario {
   lines: DialogueLine[];
   vocabularyIds: string[];
   isCustom?: boolean;
+  isAdminPublished?: boolean;
   createdAt: string;
 }
 
@@ -105,6 +108,7 @@ export interface RoleplayScenario {
   accentColor: string;
   turns: RoleplayTurn[];
   isCustom?: boolean;
+  isAdminPublished?: boolean;
   createdAt: string;
 }
 
@@ -245,6 +249,7 @@ export interface MockExam {
   passPercent: number;
   questions: MockExamQuestion[];
   isCustom?: boolean;
+  isAdminPublished?: boolean;
   createdAt: string;
 }
 
@@ -358,4 +363,15 @@ export interface RoadmapAiExpansion {
   extraExamples: RoadmapGrammarExample[];
   extraQuiz: RoadmapQuickQuizItem[];
   examTipVi: string;
+}
+
+export type SharedContentType = 'vocab' | 'dialogue' | 'roleplay' | 'exam';
+
+export interface SharedContentBundle {
+  vocabularies: VocabWord[];
+  dialogues: DialogueScenario[];
+  roleplays: RoleplayScenario[];
+  exams: MockExam[];
+  publishedIds: string[];
+  latestUpdatedAt: string | null;
 }

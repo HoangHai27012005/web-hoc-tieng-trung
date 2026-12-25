@@ -18,18 +18,29 @@ import {
   ChevronUp,
   Settings2,
   Info,
+  ShieldCheck,
+  Pencil,
+  FolderKanban,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { SUPABASE_SCHEMA_SQL } from '../../services/socialService';
+import {
+  ADMIN_GRANT_SQL_TEMPLATE,
+  formatProfileTag,
+  normalizeTagName,
+  SUPABASE_SCHEMA_SQL,
+} from '../../services/socialService';
 
 export const CloudAuthModal: React.FC = () => {
   const {
     authModalOpen,
     closeAuthModal,
+    setActiveTab,
     isCloudConfigured,
     settings,
     updateSettings,
     cloudUser,
+    mySocialProfile,
+    isAdmin,
     cloudSyncStatus,
     lastCloudSyncAt,
     cloudError,
@@ -38,12 +49,18 @@ export const CloudAuthModal: React.FC = () => {
     signOutCloud,
     syncToCloudNow,
     pullFromCloudNow,
+    updateMyProfileIdentity,
   } = useApp();
 
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [tagNameInput, setTagNameInput] = useState('');
+  const [editingIdentity, setEditingIdentity] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editTagName, setEditTagName] = useState('');
+  const [savingIdentity, setSavingIdentity] = useState(false);
   const [supabaseUrlInput, setSupabaseUrlInput] = useState(settings.supabaseUrl);
   const [supabaseKeyInput, setSupabaseKeyInput] = useState(settings.supabaseAnonKey);
   const [showConfigForm, setShowConfigForm] = useState(false);
@@ -52,6 +69,8 @@ export const CloudAuthModal: React.FC = () => {
   const [localError, setLocalError] = useState<string | null>(null);
   const [localInfo, setLocalInfo] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedAdminSql, setCopiedAdminSql] = useState(false);
+  const [copiedMyTag, setCopiedMyTag] = useState(false);
 
   if (!authModalOpen) {
     return null;
@@ -81,6 +100,54 @@ export const CloudAuthModal: React.FC = () => {
     }
   };
 
+  const handleCopyAdminSql = async () => {
+    try {
+      await navigator.clipboard.writeText(ADMIN_GRANT_SQL_TEMPLATE);
+      setCopiedAdminSql(true);
+      window.setTimeout(() => setCopiedAdminSql(false), 2000);
+    } catch {
+      setLocalError('Không thể copy tự động câu lệnh cấp quyền Admin.');
+    }
+  };
+
+  const handleOpenEditIdentity = () => {
+    setEditDisplayName(mySocialProfile?.display_name || cloudUser?.displayName || '');
+    setEditTagName(
+      mySocialProfile?.tag_name ||
+        cloudUser?.tagName ||
+        (mySocialProfile?.friend_code ?? cloudUser?.friendCode ?? '').replace(/^#/, '').toLowerCase(),
+    );
+    setLocalError(null);
+    setLocalInfo(null);
+    setEditingIdentity(true);
+  };
+
+  const handleSaveIdentity = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLocalError(null);
+    setLocalInfo(null);
+    setSavingIdentity(true);
+    try {
+      await updateMyProfileIdentity(editDisplayName, editTagName);
+      setEditingIdentity(false);
+      setLocalInfo('Đã cập nhật tên hiển thị và tag name thành công!');
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Không thể cập nhật thông tin.');
+    } finally {
+      setSavingIdentity(false);
+    }
+  };
+
+  const handleCopyTag = async (tagText: string) => {
+    try {
+      await navigator.clipboard.writeText(tagText);
+      setCopiedMyTag(true);
+      window.setTimeout(() => setCopiedMyTag(false), 1800);
+    } catch {
+      setLocalError('Không thể copy tự động.');
+    }
+  };
+
   const handleAuthSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setLocalError(null);
@@ -101,7 +168,12 @@ export const CloudAuthModal: React.FC = () => {
         await signInCloud(email.trim(), password);
         setLocalInfo('Đăng nhập và đồng bộ thành công!');
       } else {
-        const res = await signUpCloud(email.trim(), password, displayName.trim());
+        const res = await signUpCloud(
+          email.trim(),
+          password,
+          displayName.trim(),
+          tagNameInput.trim() || undefined,
+        );
         if (res.needsEmailConfirm) {
           setLocalInfo(
             'Đã tạo tài khoản! Vui lòng mở email để xác nhận rồi quay lại đăng nhập.',
@@ -110,6 +182,7 @@ export const CloudAuthModal: React.FC = () => {
         } else {
           setLocalInfo('Đăng ký và lưu tiến độ lên đám mây thành công!');
         }
+        setTagNameInput('');
       }
       setPassword('');
     } catch (err) {
@@ -119,6 +192,12 @@ export const CloudAuthModal: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  const displayTag = mySocialProfile
+    ? formatProfileTag(mySocialProfile)
+    : cloudUser?.tagName
+      ? `#${cloudUser.tagName}`
+      : cloudUser?.friendCode || null;
 
   const formattedSyncTime = lastCloudSyncAt
     ? new Date(lastCloudSyncAt).toLocaleTimeString('vi-VN', {
@@ -141,7 +220,7 @@ export const CloudAuthModal: React.FC = () => {
                 Tài khoản &amp; Đồng bộ 2 thiết bị
               </h2>
               <p className="text-xs font-semibold text-slate-500">
-                Tự động đồng bộ tiến độ giữa nhiều điện thoại, không cần sao lưu thủ công
+                Mọi người (kể cả chưa đăng nhập) đều có sẵn tài liệu Admin. Đăng nhập chỉ để lưu tiến độ và kết bạn qua #tagname.
               </p>
             </div>
           </div>
@@ -239,8 +318,24 @@ export const CloudAuthModal: React.FC = () => {
                       className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sky-50 text-sky-700 font-extrabold border-2 border-sky-200 cursor-pointer"
                     >
                       {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedSql ? 'Đã copy SQL Schema!' : 'Copy SQL Schema (có bảng Cloud Sync)'}</span>
+                      <span>{copiedSql ? 'Đã copy SQL Schema!' : 'Copy SQL Schema (có Admin & Tag name)'}</span>
                     </button>
+                    <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                      <p className="font-extrabold text-slate-800">
+                        Cấp quyền Admin (chạy 1 lần sau khi đăng ký email của bạn):
+                      </p>
+                      <pre className="p-2.5 rounded-lg bg-slate-900 text-emerald-300 font-mono text-[11px] overflow-x-auto">
+                        {ADMIN_GRANT_SQL_TEMPLATE}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={handleCopyAdminSql}
+                        className="btn-gamified inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold border-2 border-indigo-200 cursor-pointer"
+                      >
+                        {copiedAdminSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedAdminSql ? 'Đã copy lệnh cấp Admin!' : 'Copy lệnh cấp quyền Admin'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-3">
@@ -293,13 +388,48 @@ export const CloudAuthModal: React.FC = () => {
           </div>
         ) : cloudUser ? (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-base font-black text-emerald-950">{cloudUser.displayName}</p>
-                  <p className="text-xs font-semibold text-emerald-700">{cloudUser.email}</p>
+            <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-base font-black text-emerald-950 truncate">
+                      {cloudUser.displayName}
+                    </p>
+                    {isAdmin && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-black">
+                        <ShieldCheck className="w-3 h-3" />
+                        Admin
+                      </span>
+                    )}
+                  </div>
+                  {displayTag && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyTag(`${cloudUser.displayName}${displayTag}`)}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-black hover:bg-emerald-100 cursor-pointer"
+                        title="Sao chép Tên#tagname để gửi bạn bè"
+                      >
+                        <span>{displayTag}</span>
+                        {copiedMyTag ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenEditIdentity}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Đổi tên &amp; Tag
+                      </button>
+                    </div>
+                  )}
+                  <p className="text-xs font-semibold text-emerald-700 truncate">{cloudUser.email}</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white border border-emerald-200 text-emerald-700">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-white border border-emerald-200 text-emerald-700 shrink-0">
                   {cloudSyncStatus === 'syncing' ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -308,11 +438,74 @@ export const CloudAuthModal: React.FC = () => {
                   ) : (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Tự động đồng bộ bật</span>
+                      <span>Tự đồng bộ</span>
                     </>
                   )}
                 </span>
               </div>
+
+              {editingIdentity && (
+                <form
+                  onSubmit={handleSaveIdentity}
+                  className="rounded-xl bg-white border-2 border-emerald-200 p-3.5 space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                        Tên hiển thị
+                      </label>
+                      <input
+                        type="text"
+                        value={editDisplayName}
+                        onChange={(e) => setEditDisplayName(e.target.value)}
+                        maxLength={40}
+                        required
+                        className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                        Tag name (VD: cua1cang)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">
+                          #
+                        </span>
+                        <input
+                          type="text"
+                          value={editTagName}
+                          onChange={(e) => setEditTagName(normalizeTagName(e.target.value))}
+                          placeholder="cua1cang"
+                          maxLength={24}
+                          required
+                          className="w-full pl-7 pr-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-bold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    3–24 ký tự gồm chữ thường a-z, số 0-9 hoặc dấu gạch dưới _. Bạn bè có thể tìm qua <strong>{editDisplayName || 'Tên'}#{editTagName || 'tag'}</strong>.
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingIdentity(false)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-extrabold cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingIdentity}
+                      className="btn-gamified inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold border-b-2 border-emerald-700 cursor-pointer disabled:opacity-60"
+                    >
+                      {savingIdentity && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Lưu thay đổi
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {formattedSyncTime && (
                 <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5" />
@@ -320,6 +513,20 @@ export const CloudAuthModal: React.FC = () => {
                 </p>
               )}
             </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeAuthModal();
+                  setActiveTab('manager');
+                }}
+                className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm border-b-4 border-indigo-800 cursor-pointer"
+              >
+                <FolderKanban className="w-4 h-4" />
+                <span>Mở Kho quản lý nội dung Admin</span>
+              </button>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
@@ -395,17 +602,37 @@ export const CloudAuthModal: React.FC = () => {
 
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               {authTab === 'signup' && (
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
-                    Tên hiển thị
-                  </label>
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Ví dụ: Hải"
-                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                      Tên hiển thị
+                    </label>
+                    <input
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Ví dụ: Hải"
+                      className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                      Tag name (tùy chọn)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">
+                        #
+                      </span>
+                      <input
+                        type="text"
+                        value={tagNameInput}
+                        onChange={(e) => setTagNameInput(normalizeTagName(e.target.value))}
+                        placeholder="cua1cang"
+                        maxLength={24}
+                        className="w-full pl-7 pr-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 

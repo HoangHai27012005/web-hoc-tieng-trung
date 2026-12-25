@@ -20,6 +20,7 @@ import {
   Cloud,
   LogIn,
   Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 import type { ActiveTab } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -140,6 +141,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
     todayRoleplay,
     noticeToast,
     cloudUser,
+    isAdmin,
     cloudSyncStatus,
     openAuthModal,
   } = useApp();
@@ -285,7 +287,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 }`}
                 title={
                   cloudUser
-                    ? `Đang đồng bộ: ${cloudUser.email}`
+                    ? `Đang đồng bộ: ${cloudUser.displayName}${cloudUser.tagName ? ` (#${cloudUser.tagName})` : ''}`
                     : 'Đăng nhập để đồng bộ tiến độ giữa 2 thiết bị'
                 }
               >
@@ -293,13 +295,20 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                   <>
                     {cloudSyncStatus === 'syncing' ? (
                       <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : isAdmin ? (
+                      <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
                     ) : (
                       <Cloud className="w-4 h-4 shrink-0" />
                     )}
                     <span className="hidden sm:inline max-w-[110px] truncate">
                       {cloudUser.displayName}
                     </span>
-                    <span className="sm:hidden">Sync</span>
+                    {isAdmin && (
+                      <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black leading-none">
+                        Admin
+                      </span>
+                    )}
+                    <span className="sm:hidden">{isAdmin ? 'Admin' : 'Sync'}</span>
                   </>
                 ) : (
                   <>

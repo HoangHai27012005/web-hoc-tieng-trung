@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Send,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -305,12 +306,19 @@ export const HskExamCenterView: React.FC = () => {
   const {
     exams,
     settings,
+    isAdmin,
+    publishedContentIds,
     addExamsBatch,
     deleteExam,
+    publishExamsToServer,
+    unpublishContentFromServer,
     recordQuizResult,
     showNotice,
     setActiveTab,
   } = useApp();
+
+  const [publishAsAdmin, setPublishAsAdmin] = useState(true);
+  const publishedIdSet = useMemo(() => new Set(publishedContentIds), [publishedContentIds]);
 
   const [centerTab, setCenterTab] = useState<CenterTab>('written');
   const [mode, setMode] = useState<CenterMode>('browse');
@@ -590,9 +598,16 @@ export const HskExamCenterView: React.FC = () => {
               track: 'written',
             };
 
-      await addExamsBatch([normalizedCreated]);
+      const createdList = await addExamsBatch([normalizedCreated]);
+      if (isAdmin && publishAsAdmin && createdList.length > 0) {
+        await publishExamsToServer(createdList).catch(() => undefined);
+      }
       setCenterTab(createTrack);
-      showNotice('Đã tạo và lưu đề thi mới thành công!');
+      showNotice(
+        isAdmin && publishAsAdmin
+          ? 'Đã tạo và phát hành đề thi cho mọi người!'
+          : 'Đã tạo và lưu đề thi mới thành công!',
+      );
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Không thể tạo đề tự động. Vui lòng thử lại.';
@@ -633,10 +648,17 @@ export const HskExamCenterView: React.FC = () => {
         ...item,
         track: item.track ?? createTrack,
       }));
-      await addExamsBatch(tagged);
+      const createdList = await addExamsBatch(tagged);
+      if (isAdmin && publishAsAdmin && createdList.length > 0) {
+        await publishExamsToServer(createdList).catch(() => undefined);
+      }
       setPasteInput('');
       setCenterTab(tagged[0]?.track === 'speaking' ? 'speaking' : 'written');
-      showNotice(`Đã lưu ${tagged.length} đề thi mới vào Phòng thi!`);
+      showNotice(
+        isAdmin && publishAsAdmin
+          ? `Đã lưu và phát hành ${tagged.length} đề thi cho mọi người!`
+          : `Đã lưu ${tagged.length} đề thi mới vào Phòng thi!`,
+      );
     } catch (error) {
       const message =
         error instanceof Error
@@ -1550,22 +1572,47 @@ export const HskExamCenterView: React.FC = () => {
                           >
                             {HSK_LABELS[exam.difficulty]}
                           </span>
-                          {exam.isCustom && (
-                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              Tự thêm
+                          {exam.isAdminPublished || publishedIdSet.has(exam.id) ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              <ShieldCheck size={12} />
+                              {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
                             </span>
+                          ) : (
+                            exam.isCustom && (
+                              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Tự thêm
+                              </span>
+                            )
                           )}
                         </div>
-                        {exam.isCustom && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteExam(exam)}
-                            aria-label="Xóa đề thi"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const isPub = exam.isAdminPublished || publishedIdSet.has(exam.id);
+                                if (isPub) {
+                                  void unpublishContentFromServer('exam', exam.id);
+                                } else {
+                                  void publishExamsToServer([exam]);
+                                }
+                              }}
+                              className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer"
+                            >
+                              {exam.isAdminPublished || publishedIdSet.has(exam.id) ? 'Gỡ' : 'Đăng'}
+                            </button>
+                          )}
+                          {(exam.isCustom || (isAdmin && exam.isAdminPublished)) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExam(exam)}
+                              aria-label="Xóa đề thi"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div>
@@ -1736,22 +1783,47 @@ export const HskExamCenterView: React.FC = () => {
                         >
                           {HSK_LABELS[exam.difficulty]} · HSKK
                         </span>
-                        {exam.isCustom && (
-                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Tự thêm
+                        {exam.isAdminPublished || publishedIdSet.has(exam.id) ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <ShieldCheck size={12} />
+                            {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
                           </span>
+                        ) : (
+                          exam.isCustom && (
+                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Tự thêm
+                            </span>
+                          )
                         )}
                       </div>
-                      {exam.isCustom && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExam(exam)}
-                          aria-label="Xóa đề thi"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const isPub = exam.isAdminPublished || publishedIdSet.has(exam.id);
+                              if (isPub) {
+                                void unpublishContentFromServer('exam', exam.id);
+                              } else {
+                                void publishExamsToServer([exam]);
+                              }
+                            }}
+                            className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer"
+                          >
+                            {exam.isAdminPublished || publishedIdSet.has(exam.id) ? 'Gỡ' : 'Đăng'}
+                          </button>
+                        )}
+                        {(exam.isCustom || (isAdmin && exam.isAdminPublished)) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteExam(exam)}
+                            aria-label="Xóa đề thi"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div>
@@ -1949,25 +2021,39 @@ export const HskExamCenterView: React.FC = () => {
               </div>
             )}
 
-            <div>
-              <button
-                type="button"
-                disabled={isGenerating || !hasApiKey}
-                onClick={handleGenerateWithAi}
-                className="btn-gamified w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white font-black text-sm md:text-base border-b-4 border-emerald-700 cursor-pointer disabled:cursor-default"
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>Trợ lý AI đang soạn đề thi...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={18} />
-                    <span>Tự tạo đề bằng Trợ lý AI</span>
-                  </>
-                )}
-              </button>
+            <div className="space-y-3">
+              {isAdmin && (
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={publishAsAdmin}
+                    onChange={(e) => setPublishAsAdmin(e.target.checked)}
+                    className="accent-indigo-600 w-4 h-4"
+                  />
+                  <ShieldCheck size={15} className="text-indigo-600" />
+                  <span>Phát hành đề thi mới cho tất cả mọi người (Admin)</span>
+                </label>
+              )}
+              <div>
+                <button
+                  type="button"
+                  disabled={isGenerating || !hasApiKey}
+                  onClick={handleGenerateWithAi}
+                  className="btn-gamified w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white font-black text-sm md:text-base border-b-4 border-emerald-700 cursor-pointer disabled:cursor-default"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 size={18} className="animate-spin" />
+                      <span>Trợ lý AI đang soạn đề thi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={18} />
+                      <span>Tự tạo đề bằng Trợ lý AI</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -2063,6 +2149,19 @@ export const HskExamCenterView: React.FC = () => {
                       <AlertCircle size={15} className="shrink-0" />
                       <span>{pasteError}</span>
                     </div>
+                  )}
+
+                  {isAdmin && (
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={publishAsAdmin}
+                        onChange={(e) => setPublishAsAdmin(e.target.checked)}
+                        className="accent-indigo-600 w-4 h-4"
+                      />
+                      <ShieldCheck size={15} className="text-indigo-600" />
+                      <span>Phát hành đề thi cho tất cả mọi người (Admin)</span>
+                    </label>
                   )}
 
                   <button

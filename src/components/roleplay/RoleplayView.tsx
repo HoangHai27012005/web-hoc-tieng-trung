@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Star,
   Target,
@@ -369,11 +370,18 @@ export const RoleplayView: React.FC = () => {
     todayRoleplay,
     progress,
     settings,
+    isAdmin,
+    publishedContentIds,
     completeRoleplay,
     addRoleplaysBatch,
     deleteRoleplay,
+    publishRoleplaysToServer,
+    unpublishContentFromServer,
     showNotice,
   } = useApp();
+
+  const [publishAsAdmin, setPublishAsAdmin] = useState(true);
+  const publishedIdSet = useMemo(() => new Set(publishedContentIds), [publishedContentIds]);
 
   const [hubTab, setHubTab] = useState<HubTab>('today');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('ALL');
@@ -677,9 +685,16 @@ export const RoleplayView: React.FC = () => {
         return;
       }
       const saved = await addRoleplaysBatch(parsed);
+      if (isAdmin && publishAsAdmin && saved.length > 0) {
+        await publishRoleplaysToServer(saved).catch(() => undefined);
+      }
       setImportedScenarios(saved);
       setJsonInput('');
-      showNotice(`Đã nạp thành công ${saved.length} kịch bản nhập vai mới!`);
+      showNotice(
+        isAdmin && publishAsAdmin
+          ? `Đã nạp và phát hành ${saved.length} kịch bản cho mọi người!`
+          : `Đã nạp thành công ${saved.length} kịch bản nhập vai mới!`,
+      );
     } catch (error) {
       const message =
         error instanceof Error
@@ -1854,10 +1869,17 @@ export const RoleplayView: React.FC = () => {
                               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                                 {scenario.turns.length} lượt
                               </span>
-                              {scenario.isCustom && (
-                                <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">
-                                  Tự tạo
+                              {scenario.isAdminPublished || publishedIdSet.has(scenario.id) ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  <ShieldCheck size={12} />
+                                  {isAdmin ? 'Đang phát hành' : 'Từ Admin'}
                                 </span>
+                              ) : (
+                                scenario.isCustom && (
+                                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">
+                                    Tự tạo
+                                  </span>
+                                )
                               )}
                             </div>
                           </div>
@@ -1895,7 +1917,28 @@ export const RoleplayView: React.FC = () => {
                         <span>{isDone ? 'Chơi lại' : 'Vào vai ngay'}</span>
                       </button>
 
-                      {scenario.isCustom && (
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            const isPub =
+                              scenario.isAdminPublished || publishedIdSet.has(scenario.id);
+                            if (isPub) {
+                              void unpublishContentFromServer('roleplay', scenario.id);
+                            } else {
+                              void publishRoleplaysToServer([scenario]);
+                            }
+                          }}
+                          className="btn-gamified inline-flex items-center justify-center px-3 h-11 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-2 border-indigo-200 text-xs font-extrabold cursor-pointer shrink-0"
+                        >
+                          {scenario.isAdminPublished || publishedIdSet.has(scenario.id)
+                            ? 'Gỡ'
+                            : 'Đăng'}
+                        </button>
+                      )}
+
+                      {(scenario.isCustom || (isAdmin && scenario.isAdminPublished)) && (
                         <button
                           type="button"
                           onClick={(event) => handleDeleteCustomScenario(event, scenario)}
@@ -2146,6 +2189,19 @@ export const RoleplayView: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {isAdmin && (
+              <label className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 text-xs font-extrabold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={publishAsAdmin}
+                  onChange={(e) => setPublishAsAdmin(e.target.checked)}
+                  className="accent-indigo-600 w-4 h-4"
+                />
+                <ShieldCheck size={15} className="text-indigo-600" />
+                <span>Phát hành kịch bản cho tất cả mọi người (Admin)</span>
+              </label>
+            )}
 
             <button
               type="button"
