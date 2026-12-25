@@ -24,8 +24,8 @@ import {
 import type { HskLevel } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
+  buildDynamicRoadmapTrack,
   findNextRoadmapDay,
-  getRoadmapTrack,
   getTrackCompletionStats,
   resolveRoadmapLevel,
 } from '../../data/hskRoadmap';
@@ -179,7 +179,11 @@ export const DashboardView: React.FC = () => {
   const recommendedScenarios = dialogues.slice(0, 6);
 
   const activeRoadmapLevel = resolveRoadmapLevel(existingGoal?.targetLevel);
-  const activeRoadmapTrack = getRoadmapTrack(activeRoadmapLevel);
+  const activeRoadmapTrack = buildDynamicRoadmapTrack(
+    activeRoadmapLevel,
+    vocabularies,
+    dialogues,
+  );
   const nextRoadmapDay = findNextRoadmapDay(
     activeRoadmapTrack,
     progress.completedRoadmapDayIds,

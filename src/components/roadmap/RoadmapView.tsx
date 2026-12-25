@@ -22,12 +22,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
+  buildDynamicRoadmapTracks,
   computeExamPacing,
   findNextRoadmapDay,
   getAllRoadmapDays,
-  getRoadmapTrack,
   getTrackCompletionStats,
-  HSK_ROADMAP_TRACKS,
   resolveRoadmapLevel,
 } from '../../data/hskRoadmap';
 import { generateRoadmapDayExpansionWithGemini } from '../../services/geminiService';
@@ -87,6 +86,7 @@ export const RoadmapView: React.FC = () => {
     settings,
     progress,
     vocabularies,
+    dialogues,
     addVocabulariesBatch,
     setActiveTab,
     openConversation,
@@ -112,7 +112,14 @@ export const RoadmapView: React.FC = () => {
   const [aiLoadingDayId, setAiLoadingDayId] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const track = useMemo(() => getRoadmapTrack(selectedLevel), [selectedLevel]);
+  const dynamicTracks = useMemo(
+    () => buildDynamicRoadmapTracks(vocabularies, dialogues),
+    [vocabularies, dialogues],
+  );
+  const track = useMemo(
+    () => dynamicTracks.find((item) => item.level === selectedLevel) ?? dynamicTracks[0],
+    [dynamicTracks, selectedLevel],
+  );
   const theme = LEVEL_THEME[selectedLevel];
   const allDays = useMemo(() => getAllRoadmapDays(track), [track]);
   const nextDay = useMemo(
@@ -198,7 +205,7 @@ export const RoadmapView: React.FC = () => {
   const handleOpenPractice = (day: RoadmapDay) => {
     const link = day.recommendedPractice;
     if (link.targetTab === 'conversation') {
-      openConversation(link.conversationMode ?? 'roleplay');
+      openConversation(link.conversationMode ?? 'roleplay', link.dialogueId ?? null);
       return;
     }
     setActiveTab(link.targetTab);
@@ -262,9 +269,17 @@ export const RoadmapView: React.FC = () => {
       <div className="rounded-3xl bg-white border-2 border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-extrabold uppercase tracking-wider">
-              <MapIcon className="w-3.5 h-3.5" />
-              Lộ trình HSK 3.0 (HSK 1 → HSK 5)
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-extrabold uppercase tracking-wider">
+                <MapIcon className="w-3.5 h-3.5" />
+                Lộ trình HSK 3.0 (HSK 1 → HSK 5)
+              </div>
+              {track.isSyncedFromAdmin && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Đồng bộ kho Admin ({track.syncedVocabCount} từ)
+                </div>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
               {track.title}
@@ -303,7 +318,7 @@ export const RoadmapView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {HSK_ROADMAP_TRACKS.map((item) => {
+          {dynamicTracks.map((item) => {
             const itemTheme = LEVEL_THEME[item.level];
             const itemStats = getTrackCompletionStats(
               item,
@@ -831,20 +846,27 @@ export const RoadmapView: React.FC = () => {
                             </div>
                             <p className="text-xs font-extrabold text-emerald-600">{word.pinyin}</p>
                           </div>
-                          <AudioButton text={word.hanzi} size="sm" variant="subtle" />
+                          <AudioButton
+                            text={word.hanzi}
+                            audioPath={word.audioPath}
+                            size="sm"
+                            variant="subtle"
+                          />
                         </div>
                         <p className="text-sm font-bold text-slate-800">{word.meaning}</p>
-                        <div className="pt-1.5 border-t border-slate-200/80 space-y-0.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-hanzi text-xs font-bold text-slate-700">
-                              {word.exampleSentence}
+                        {word.exampleSentence && word.exampleSentence.trim().length > 0 && (
+                          <div className="pt-1.5 border-t border-slate-200/80 space-y-0.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-hanzi text-xs font-bold text-slate-700">
+                                {word.exampleSentence}
+                              </p>
+                              <AudioButton text={word.exampleSentence} size="sm" variant="subtle" />
+                            </div>
+                            <p className="text-[11px] font-semibold text-slate-500">
+                              {word.exampleMeaning}
                             </p>
-                            <AudioButton text={word.exampleSentence} size="sm" variant="subtle" />
                           </div>
-                          <p className="text-[11px] font-semibold text-slate-500">
-                            {word.exampleMeaning}
-                          </p>
-                        </div>
+                        )}
                       </div>
                     );
                   })}

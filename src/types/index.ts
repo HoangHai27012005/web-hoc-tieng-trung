@@ -285,6 +285,7 @@ export interface RoadmapWordItem {
   partOfSpeech: string;
   hskLevel: RoadmapLevelId;
   category: string;
+  audioPath?: string;
   exampleSentence: string;
   examplePinyin: string;
   exampleMeaning: string;
@@ -320,6 +321,7 @@ export interface RoadmapPracticeLink {
   description: string;
   targetTab: 'conversation' | 'writing' | 'flashcards' | 'exam' | 'listening';
   conversationMode?: ConversationMode;
+  dialogueId?: string;
 }
 
 export interface RoadmapDay {
@@ -361,6 +363,8 @@ export interface RoadmapTrack {
   subtitle: string;
   hsk30TargetVocab: string;
   accentColor: string;
+  isSyncedFromAdmin?: boolean;
+  syncedVocabCount?: number;
   milestones: RoadmapMilestone[];
 }
 
