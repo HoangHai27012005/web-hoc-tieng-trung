@@ -497,11 +497,23 @@ export function buildDynamicRoadmapTrack(
                 description: 'Thực chiến đề thi chuẩn HSK 5 bản 3.0 gồm 72 câu Nghe – Đọc – Viết.',
                 targetTab: 'exam' as const,
               }
-            : {
-                label: 'Ôn Flashcards SRS bài này',
-                description: `Luyện ghi nhớ ${group.words.length} từ vựng trọng tâm trong ${group.category}.`,
-                targetTab: 'flashcards' as const,
-              };
+            : level === 'HSK4' && idx % 3 === 1
+              ? {
+                  label: 'Luyện viết & đặt câu HSK 4',
+                  description: `Thực hành viết chữ Hán và đặt câu với từ khóa trọng tâm trong ${group.category}.`,
+                  targetTab: 'writing' as const,
+                }
+              : level === 'HSK4' && idx % 3 === 2
+                ? {
+                    label: 'Luyện đề thi HSK 4 (3.0)',
+                    description: 'Thực chiến đề thi chuẩn HSK 4 bản 3.0 gồm Nghe – Đọc – Viết.',
+                    targetTab: 'exam' as const,
+                  }
+                : {
+                    label: 'Ôn Flashcards SRS bài này',
+                    description: `Luyện ghi nhớ ${group.words.length} từ vựng trọng tâm trong ${group.category}.`,
+                    targetTab: 'flashcards' as const,
+                  };
 
       return {
         id: `rm-dyn-${level.toLowerCase()}-${dayKey}`,
@@ -524,12 +536,20 @@ export function buildDynamicRoadmapTrack(
     });
 
     const chunks: RoadmapDay[][] = [];
-    for (let i = 0; i < dynamicDays.length; i += 4) {
-      chunks.push(dynamicDays.slice(i, i + 4));
-    }
-    if (chunks.length >= 2 && chunks[chunks.length - 1].length === 1) {
-      const tail = chunks.pop()!;
-      chunks[chunks.length - 1].push(...tail);
+    if (level === 'HSK4' && dynamicDays.length === 10) {
+      chunks.push(
+        dynamicDays.slice(0, 4),
+        dynamicDays.slice(4, 7),
+        dynamicDays.slice(7, 10),
+      );
+    } else {
+      for (let i = 0; i < dynamicDays.length; i += 4) {
+        chunks.push(dynamicDays.slice(i, i + 4));
+      }
+      if (chunks.length >= 2 && chunks[chunks.length - 1].length === 1) {
+        const tail = chunks.pop()!;
+        chunks[chunks.length - 1].push(...tail);
+      }
     }
 
     const milestones: RoadmapMilestone[] = chunks.map((chunk, mIdx) => {
@@ -580,7 +600,9 @@ export function buildDynamicRoadmapTrack(
       subtitle:
         level === 'HSK5'
           ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng HSK 5 (3.0) thành ${groups.length} bài / ${milestones.length} chặng, kết hợp 12 cấu trúc văn viết trọng tâm.`
-          : `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
+          : level === 'HSK4'
+            ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại HSK 4 (3.0) Tập Thượng thành ${groups.length} bài / ${milestones.length} chặng.`
+            : `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
       hsk30TargetVocab: `${levelVocab.length} từ trong kho`,
       isSyncedFromAdmin: true,
       syncedVocabCount: adminLevelVocab.length,

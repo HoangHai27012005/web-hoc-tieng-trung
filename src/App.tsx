@@ -3,6 +3,8 @@ import { AppProvider, useApp } from './context/AppContext';
 import { NavigationShell } from './components/layout/NavigationShell';
 import { DailyCheckInModal } from './components/common/DailyCheckInModal';
 import { CloudAuthModal } from './components/common/CloudAuthModal';
+import { AppTutorialModal } from './components/common/AppTutorialModal';
+import { AssistantWidget } from './components/common/AssistantWidget';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { RoadmapView } from './components/roadmap/RoadmapView';
 import { ConversationHubView } from './components/conversation/ConversationHubView';
@@ -81,6 +83,8 @@ function MainContent() {
       {renderActiveView()}
       <DailyCheckInModal />
       <CloudAuthModal />
+      <AppTutorialModal />
+      <AssistantWidget />
     </NavigationShell>
   );
 }

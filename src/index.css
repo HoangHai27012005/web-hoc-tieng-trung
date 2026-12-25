@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #f8fafc;
@@ -10,6 +15,10 @@
   .font-hanzi {
     font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 .btn-gamified {
@@ -157,6 +166,14 @@ html[data-theme="dark"] .bg-white {
 
 html[data-theme="dark"] .bg-white\/95 {
   background-color: rgba(15, 24, 41, 0.94);
+}
+
+html[data-theme="dark"] .border-slate-100 {
+  border-color: #1e2d45;
+}
+
+html[data-theme="dark"] .text-slate-600 {
+  color: #cbd5e1;
 }
 
 html[data-theme="dark"] .bg-white\/90 {
@@ -507,6 +524,14 @@ html[data-theme="reading"] .bg-white {
 
 html[data-theme="reading"] .bg-white\/95 {
   background-color: rgba(248, 242, 230, 0.96);
+}
+
+html[data-theme="reading"] .border-slate-100 {
+  border-color: #e4d8c3;
+}
+
+html[data-theme="reading"] .text-slate-600 {
+  color: #5a4938;
 }
 
 html[data-theme="reading"] .bg-white\/90 {

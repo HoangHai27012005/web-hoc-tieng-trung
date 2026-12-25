@@ -21,8 +21,9 @@ import {
   type PronunciationRule,
 } from '../../data/pronunciationRules';
 import { AudioButton } from '../common/AudioButton';
+import { PreHskFoundationSection } from './PreHskFoundationSection';
 
-type CategoryFilter = 'all' | PronunciationCategory;
+type CategoryFilter = 'foundation' | 'all' | PronunciationCategory;
 
 interface CategoryTabOption {
   id: CategoryFilter;
@@ -32,8 +33,13 @@ interface CategoryTabOption {
 
 const CATEGORY_TABS: CategoryTabOption[] = [
   {
+    id: 'foundation',
+    label: 'Nền tảng trước HSK 1',
+    activeClass: 'bg-teal-600 text-white border-teal-700',
+  },
+  {
     id: 'all',
-    label: 'Tất cả',
+    label: 'Tất cả quy tắc',
     activeClass: 'bg-slate-900 text-white border-slate-900',
   },
   {
@@ -373,7 +379,7 @@ const RuleCard: React.FC<RuleCardProps> = ({
 };
 
 export const PronunciationRulesView: React.FC = () => {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('foundation');
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -457,11 +463,11 @@ export const PronunciationRulesView: React.FC = () => {
               <span>Cẩm nang phát âm & ngữ pháp cốt lõi</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-              Dạy Đọc, Biến Điệu & Quy Tắc Nối Từ
+              Nền Tảng Tiếng Trung, Biến Điệu & Quy Tắc Đọc
             </h1>
             <p className="text-sm sm:text-base font-semibold text-emerald-50 leading-relaxed">
-              Nhìn rõ sự khác biệt giữa Pinyin viết trên giấy và âm đọc thực tế của người bản xứ,
-              nghe đối chiếu 1.0x / 0.75x và làm kiểm tra nhanh ngay dưới mỗi quy tắc.
+              Học trọn bộ thanh mẫu, vận mẫu, thanh điệu, ghép âm & nét cơ bản cho người mới bắt đầu,
+              đồng thời nắm chắc quy tắc biến điệu, nối từ cùng audio đối chiếu 1.0x / 0.75x.
             </p>
           </div>
 
@@ -513,40 +519,44 @@ export const PronunciationRulesView: React.FC = () => {
           })}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm quy tắc, chữ Hán (一, 不, 的, 两, 把...), Pinyin hoặc nghĩa..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-400 focus:outline-none text-sm font-semibold text-slate-800 placeholder:text-slate-400"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Xóa từ khóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+        {selectedCategory !== 'foundation' && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm quy tắc, chữ Hán (一, 不, 的, 两, 把...), Pinyin hoặc nghĩa..."
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-400 focus:outline-none text-sm font-semibold text-slate-800 placeholder:text-slate-400"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={handleToggleAll}
-            disabled={visibleRuleCount === 0}
-            className="btn-gamified px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold text-slate-700 shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            {allVisibleCollapsed ? 'Mở rộng tất cả' : 'Thu gọn tất cả'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              disabled={visibleRuleCount === 0}
+              className="btn-gamified px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-extrabold text-slate-700 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {allVisibleCollapsed ? 'Mở rộng tất cả' : 'Thu gọn tất cả'}
+            </button>
+          </div>
+        )}
       </section>
 
-      {filteredGroups.length === 0 ? (
+      {selectedCategory === 'foundation' ? (
+        <PreHskFoundationSection />
+      ) : filteredGroups.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-10 text-center space-y-3">
           <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-base font-extrabold text-slate-700">

@@ -268,6 +268,23 @@ function parseMinHanziRequirement(promptText: string): number | null {
   return null;
 }
 
+function parseRequiredKeyword(promptText: string, passageText: string): string | null {
+  const combined = `${promptText}\n${passageText}`;
+  const viMatch = combined.match(/Từ bắt buộc:\s*「([^」]+)」/);
+  if (viMatch) {
+    return viMatch[1].trim();
+  }
+  const zhKeyMatch = combined.match(/关键词[:：]\s*([\u4e00-\u9fff]{1,6})/);
+  if (zhKeyMatch) {
+    return zhKeyMatch[1].trim();
+  }
+  const quoteMatch = combined.match(/「([\u4e00-\u9fff]{1,6})」/);
+  if (quoteMatch) {
+    return quoteMatch[1].trim();
+  }
+  return null;
+}
+
 function countOriginalCharsAgainstPassage(userText: string, passageText: string): number {
   const cleanUser = userText.replace(/\s+/g, '');
   const cleanPassage = passageText.replace(/\s+/g, '');
@@ -346,6 +363,39 @@ function evaluateTextWriting(
       minRequired,
       copiedPrompt,
       isLongEssay: true,
+    };
+  }
+
+  const requiredKeyword = parseRequiredKeyword(question?.prompt ?? '', passageHanzi);
+  if (!isLongEssay && requiredKeyword) {
+    const hasKeyword = cleanedUser.includes(requiredKeyword);
+    if (!hasKeyword) {
+      return {
+        passed: false,
+        matchPercent: copiedPrompt ? 0 : Math.min(35, Math.round((originalHanzi / 6) * 35)),
+        hanziCount,
+        minRequired: 6,
+        copiedPrompt,
+        isLongEssay: false,
+      };
+    }
+    if (copiedPrompt || originalHanzi < 6) {
+      return {
+        passed: false,
+        matchPercent: copiedPrompt ? 0 : 40,
+        hanziCount,
+        minRequired: 6,
+        copiedPrompt,
+        isLongEssay: false,
+      };
+    }
+    return {
+      passed: true,
+      matchPercent: Math.min(100, 80 + Math.min(20, (originalHanzi - 6) * 4)),
+      hanziCount,
+      minRequired: 6,
+      copiedPrompt: false,
+      isLongEssay: false,
     };
   }
 

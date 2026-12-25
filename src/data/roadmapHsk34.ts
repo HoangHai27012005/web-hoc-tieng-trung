@@ -1809,584 +1809,791 @@ export const HSK3_ROADMAP_TRACK: RoadmapTrack = {
 
 export const HSK4_ROADMAP_TRACK: RoadmapTrack = {
   level: 'HSK4',
-  title: 'Lộ trình HSK 4 (HSK 3.0)',
-  subtitle: 'Làm chủ câu phức, lập luận sắc bén và đọc hiểu trôi chảy các chủ đề xã hội, công sở và học thuật',
-  hsk30TargetVocab: '~1.000 từ mới (HSK 3.0)',
+  title: 'Lộ trình HSK 4 (3.0) Tập Thượng',
+  subtitle: 'Chinh phục 10 bài học thực tế từ Giáo trình HSK 4 (3.0) 上: du học, thuê nhà, thanh toán số, ẩm thực, sức khỏe, công sở và du lịch hai miền.',
+  hsk30TargetVocab: '390 từ (HSK 4 3.0 上)',
   accentColor: '#8B5CF6',
   milestones: [
     {
       id: 'rm-hsk4-m1',
       order: 1,
-      title: 'Cột mốc 1: Lập luận điều kiện, nhân quả & đối chiếu',
-      summary: 'Chinh phục 既然...就..., 不管...都..., 无论...都... và 尽管...还是... để bảo vệ quan điểm rõ ràng.',
+      title: 'Cột mốc 1: Bài 1 – Bài 4 (Hội nhập đời sống Trung Quốc)',
+      summary: 'Làm chủ ngôn ngữ nhập học, thuê nhà, thanh toán di động và giúp đỡ người khác với 任何, 要是…就…, 就是了, 不过, 不仅…还…, V+得/不+了 và 再说.',
       days: [
         {
           id: 'rm-hsk4-d1',
           dayNumber: 1,
-          title: 'Suy luận từ thực tế đã có với 既然...就...',
-          theme: 'Trách nhiệm & cam kết công việc',
+          title: 'Bài 1: 我们来中国学习了 — Nhập học & Xin học bổng',
+          theme: 'Du học, thủ tục nhập học & học bổng',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d1-w1',
-              hanzi: '既然',
-              pinyin: 'jìrán',
-              meaning: 'đã... (vì sự thật là...)',
-              partOfSpeech: 'Liên từ',
+              hanzi: '签证',
+              pinyin: 'qiānzhèng',
+              meaning: 'thị thực (visa)',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '既然你已经答应了，就应该按时完成。',
-              examplePinyin: 'Jìrán nǐ yǐjīng dāying le, jiù yīnggāi ànshí wánchéng.',
-              exampleMeaning: 'Đã đồng ý rồi thì bạn nên hoàn thành đúng hạn.',
-              contextNotes: 'Nêu sự thật đã biết làm căn cứ đưa ra kết luận.'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '请把护照和签证交给老师。',
+              examplePinyin: 'Qǐng bǎ hùzhào hé qiānzhèng jiāo gěi lǎoshī.',
+              exampleMeaning: 'Xin hãy đưa hộ chiếu và thị thực cho giáo viên.',
+              contextNotes: 'Cụm hay gặp: 办理签证 (làm thủ tục visa).'
             },
             {
               id: 'rm-hsk4-d1-w2',
-              hanzi: '承诺',
-              pinyin: 'chéngnuò',
-              meaning: 'cam kết, hứa hẹn',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '入学',
+              pinyin: 'rùxué',
+              meaning: 'nhập học',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Công việc',
-              exampleSentence: '他向客户做出了非常明确的承诺。',
-              examplePinyin: 'Tā xiàng kèhù zuòchū le fēicháng míngquè de chéngnuò.',
-              exampleMeaning: 'Anh ấy đã đưa ra cam kết rất rõ ràng với khách hàng.',
-              contextNotes: 'Trang trọng hơn 答应, hay dùng trong công việc và hợp đồng.'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '明天是新生入学的时间。',
+              examplePinyin: 'Míngtiān shì xīnshēng rùxué de shíjiān.',
+              exampleMeaning: 'Ngày mai là thời gian nhập học của tân sinh viên.',
+              contextNotes: 'Hay ghép: 入学通知书 (giấy báo nhập học).'
             },
             {
               id: 'rm-hsk4-d1-w3',
-              hanzi: '负责',
-              pinyin: 'fùzé',
-              meaning: 'chịu trách nhiệm, phụ trách',
-              partOfSpeech: 'Động từ / Tính từ',
+              hanzi: '材料',
+              pinyin: 'cáiliào',
+              meaning: 'tài liệu; hồ sơ',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Công việc',
-              exampleSentence: '既然由你负责这个项目，团队都会配合你。',
-              examplePinyin: 'Jìrán yóu nǐ fùzé zhège xiàngmù, tuánduì dōu huì pèihé nǐ.',
-              exampleMeaning: 'Đã do bạn phụ trách dự án này thì cả nhóm đều sẽ phối hợp với bạn.',
-              contextNotes: 'Cụm hay gặp: 负责人 (người phụ trách), 认真负责.'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '申请奖学金需要准备很多材料。',
+              examplePinyin: 'Shēnqǐng jiǎngxuéjīn xūyào zhǔnbèi hěn duō cáiliào.',
+              exampleMeaning: 'Xin học bổng cần chuẩn bị rất nhiều hồ sơ, tài liệu.',
+              contextNotes: 'Dùng cho hồ sơ giấy tờ hoặc nguyên liệu.'
             },
             {
               id: 'rm-hsk4-d1-w4',
-              hanzi: '推迟',
-              pinyin: 'tuīchí',
-              meaning: 'hoãn lại, dời lịch',
-              partOfSpeech: 'Động từ',
+              hanzi: '任何',
+              pinyin: 'rènhé',
+              meaning: 'bất kỳ; bất cứ',
+              partOfSpeech: 'Đại từ',
               hskLevel: 'HSK4',
-              category: 'Thời gian',
-              exampleSentence: '由于时间冲突，会议不得不推迟到下周。',
-              examplePinyin: 'Yóuyú shíjiān chōngtū, huìyì bùdébù tuīchí dào xià zhōu.',
-              exampleMeaning: 'Do trùng lịch, cuộc họp đành phải hoãn sang tuần sau.',
-              contextNotes: 'Trái nghĩa với 提前.'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '你有任何问题都可以问我。',
+              examplePinyin: 'Nǐ yǒu rènhé wèntí dōu kěyǐ wèn wǒ.',
+              exampleMeaning: 'Bạn có bất kỳ vấn đề gì đều có thể hỏi tôi.',
+              contextNotes: 'Thường đứng trước danh từ, kết hợp với 都 hoặc 也.'
             },
             {
               id: 'rm-hsk4-d1-w5',
-              hanzi: '承担',
-              pinyin: 'chéngdān',
-              meaning: 'gánh vác, đảm nhận',
-              partOfSpeech: 'Động từ',
+              hanzi: '申请',
+              pinyin: 'shēnqǐng',
+              meaning: 'nộp đơn xin; đăng ký',
+              partOfSpeech: 'Động từ/Danh từ',
               hskLevel: 'HSK4',
-              category: 'Công việc',
-              exampleSentence: '成年人要学会承担自己的责任。',
-              examplePinyin: 'Chéngniánrén yào xuéhuì chéngdān zìjǐ de zérèn.',
-              exampleMeaning: 'Người trưởng thành phải học cách gánh vác trách nhiệm của mình.',
-              contextNotes: 'Thường đi với 责任 (trách nhiệm), 费用 (chi phí), 风险 (rủi ro).'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '我想申请下学期的奖学金。',
+              examplePinyin: 'Wǒ xiǎng shēnqǐng xià xuéqī de jiǎngxuéjīn.',
+              exampleMeaning: 'Tôi muốn nộp đơn xin học bổng học kỳ sau.',
+              contextNotes: 'Hay đi với 申请签证, 申请奖学金, 申请工作.'
             },
             {
               id: 'rm-hsk4-d1-w6',
-              hanzi: '态度',
-              pinyin: 'tàidu',
-              meaning: 'thái độ',
+              hanzi: '奖学金',
+              pinyin: 'jiǎngxuéjīn',
+              meaning: 'học bổng',
               partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '面对批评时，保持冷静的态度非常重要。',
-              examplePinyin: 'Miànduì pīpíng shí, bǎochí lěngjìng de tàidu fēicháng zhòngyào.',
-              exampleMeaning: 'Khi đối diện với lời phê bình, giữ thái độ bình tĩnh rất quan trọng.',
-              contextNotes: 'Hay ghép với 工作态度, 服务态度.'
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '表现好的学生有机会获得奖学金。',
+              examplePinyin: 'Biǎoxiàn hǎo de xuésheng yǒu jīhuì huòdé jiǎngxuéjīn.',
+              exampleMeaning: 'Sinh viên thể hiện tốt có cơ hội nhận học bổng.',
+              contextNotes: 'Cụm cố định: 获得奖学金.'
+            },
+            {
+              id: 'rm-hsk4-d1-w7',
+              hanzi: '减轻',
+              pinyin: 'jiǎnqīng',
+              meaning: 'giảm bớt; làm nhẹ',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 01',
+              exampleSentence: '这份工作减轻了我的经济压力。',
+              examplePinyin: 'Zhè fèn gōngzuò jiǎnqīng le wǒ de jīngjì yālì.',
+              exampleMeaning: 'Công việc này giúp tôi giảm bớt áp lực kinh tế.',
+              contextNotes: 'Thường đi với 压力, 负担 (gánh nặng).'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d1-g1',
-              pattern: '既然 + Sự thật đã biết，(S) + 就 / 也 / 还 + Kết luận',
-              title: 'Suy luận hợp lý với 既然...就...',
-              explanationVi: 'Khác với 因为 (giải thích nguyên nhân thuần túy), 既然 nhắc lại một sự việc đã rõ hoặc vừa được đối phương thừa nhận, từ đó rút ra lời khuyên, yêu cầu hoặc kết luận logic.',
+              pattern: '任何 + Danh từ + 都 / 也 + V',
+              title: 'Đại từ chỉ định “任何” (bất kỳ)',
+              explanationVi: 'Dùng 任何 trước danh từ để chỉ toàn bộ các đối tượng trong phạm vi nói tới không có ngoại lệ. Trong câu khẳng định thường kết hợp với 都; trong câu phủ định kết hợp với 也/都 + 不/没.',
               examples: [
                 {
-                  hanzi: '既然大家都同意了，我们就立刻开始执行吧。',
-                  pinyin: 'Jìrán dàjiā dōu tóngyì le, wǒmen jiù lìkè kāishǐ zhíxíng ba.',
-                  meaning: 'Đã mọi người đều đồng ý rồi thì chúng ta bắt đầu triển khai ngay đi.'
+                  hanzi: '你们以后有任何问题都可以来找我。',
+                  pinyin: 'Nǐmen yǐhòu yǒu rènhé wèntí dōu kěyǐ lái zhǎo wǒ.',
+                  meaning: 'Sau này các em có bất kỳ vấn đề gì đều có thể đến tìm thầy/cô.'
                 },
                 {
-                  hanzi: '既然你不喜欢这条路线，我们也可以换一条。',
-                  pinyin: 'Jìrán nǐ bù xǐhuan zhè tiáo lùxiàn, wǒmen yě kěyǐ huàn yì tiáo.',
-                  meaning: 'Đã không thích lộ trình này thì chúng ta cũng có thể đổi sang đường khác.'
+                  hanzi: '我不想错过任何一次学习机会。',
+                  pinyin: 'Wǒ bù xiǎng cuòguò rènhé yí cì xuéxí jīhuì.',
+                  meaning: 'Tôi không muốn bỏ lỡ bất kỳ cơ hội học tập nào.'
                 }
               ],
-              examTrapVi: 'Không dùng 既然 cho điều chưa xảy ra hoặc giả thiết mơ hồ (đó là chức năng của 如果).',
+              examTrapVi: 'Không dùng 任何 đứng sau danh từ; và tránh bỏ sót phó từ 都/也 ở vế vị ngữ.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d1-g1-q1',
-                  prompt: 'Điền liên từ hợp lý nhất: "___下周就要考试了，这几天你就别熬夜了。"',
-                  options: ['既然', '即使', '不管', '与其'],
-                  correctAnswer: '既然',
-                  explanationVi: 'Sự thật tuần sau thi đã rõ nên dùng 既然 để suy ra lời khuyên 就别熬夜了.'
+                  prompt: 'Điền từ thích hợp: "你有___困难，都可以告诉我。"',
+                  options: ['任何', '否则', '至少', '稍微'],
+                  correctAnswer: '任何',
+                  explanationVi: '任何 đứng trước danh từ 困难 kết hợp với 都 diễn đạt phạm vi không ngoại lệ.'
                 },
                 {
                   id: 'rm-hsk4-d1-g1-q2',
-                  prompt: 'Từ nào thường đi với 既然 ở vế sau?',
-                  options: ['但是', '就', '还是', '而且'],
-                  correctAnswer: '就',
-                  explanationVi: 'Cặp cấu trúc cố định là 既然...就....'
+                  prompt: 'Chọn câu đúng ngữ pháp với 任何:',
+                  options: ['任何人都喜欢他。', '人任何都喜欢他。', '任何喜欢他都人。', '喜欢他任何人都。'],
+                  correctAnswer: '任何人都喜欢他。',
+                  explanationVi: '任何 luôn đặt ngay trước danh từ mà nó bổ nghĩa.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d1-g2',
+              pattern: '要是 + Điều kiện giả định，(S) + 就 + Kết quả',
+              title: 'Câu phức giả định “要是……，就……”',
+              explanationVi: 'Tương đương 如果……，就…… nhưng sắc thái khẩu ngữ tự nhiên và gần gũi hơn. Có thể thêm 的话 ở cuối vế điều kiện: 要是……的话，就…….',
+              examples: [
+                {
+                  hanzi: '要是申请到奖学金，就能减轻不少经济压力。',
+                  pinyin: 'Yàoshi shēnqǐng dào jiǎngxuéjīn, jiù néng jiǎnqīng bùshǎo jīngjì yālì.',
+                  meaning: 'Nếu xin được học bổng thì có thể giảm bớt đáng kể áp lực kinh tế.'
+                },
+                {
+                  hanzi: '要是明天不下雨，我们就去校园散步。',
+                  pinyin: 'Yàoshi míngtiān bú xiàyǔ, wǒmen jiù qù xiàoyuán sànbù.',
+                  meaning: 'Nếu ngày mai trời không mưa thì chúng ta đi dạo trong khuôn viên trường.'
+                }
+              ],
+              examTrapVi: 'Trong câu hai chủ ngữ khác nhau, chủ ngữ vế sau đứng trước 就 (ví dụ: 要是你忙，我就自己去).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d1-g2-q1',
+                  prompt: 'Điền cặp liên từ phù hợp: "___准备好材料，明天___能去办学生证。"',
+                  options: ['要是…就…', '尽管…还是…', '不仅…而且…', '不管…也…'],
+                  correctAnswer: '要是…就…',
+                  explanationVi: 'Câu nêu giả thiết điều kiện và kết quả kéo theo nên dùng 要是…就….'
+                },
+                {
+                  id: 'rm-hsk4-d1-g2-q2',
+                  prompt: 'Vị trí chủ ngữ vế sau khi dùng 就 là:',
+                  options: ['Đứng trước 就', 'Đứng sau 就', 'Bắt buộc lược bỏ', 'Đứng trước 要是'],
+                  correctAnswer: 'Đứng trước 就',
+                  explanationVi: 'Với cấu trúc giả định, chủ ngữ vế 2 đặt trước 就.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện nhập vai công sở',
-            description: 'Thực hành trao đổi phân công dự án và nhắc nhở cam kết bằng 既然...就....',
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện nghe và nhập vai thủ tục nhập học, xin học bổng cùng Bài 1.',
             targetTab: 'conversation',
-            conversationMode: 'roleplay'
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b01'
           }
         },
         {
           id: 'rm-hsk4-d2',
           dayNumber: 2,
-          title: 'Khẳng định không đổi với 不管...都...',
-          theme: 'Vượt qua áp lực & nguyên tắc',
-          estimatedMinutes: 30,
+          title: 'Bài 2: 租到了合适的房子 — Thuê căn nhà phù hợp',
+          theme: 'Thuê nhà, chủ nhà & môi trường sống',
+          estimatedMinutes: 25,
           words: [
             {
               id: 'rm-hsk4-d2-w1',
-              hanzi: '克服',
-              pinyin: 'kèfú',
-              meaning: 'khắc phục, vượt qua',
-              partOfSpeech: 'Động từ',
+              hanzi: '房东',
+              pinyin: 'fángdōng',
+              meaning: 'chủ nhà; người cho thuê nhà',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Phát triển bản thân',
-              exampleSentence: '不管遇到什么难题，他都能想办法克服。',
-              examplePinyin: 'Bùguǎn yùdào shénme nántí, tā dōu néng xiǎng bànfǎ kèfú.',
-              exampleMeaning: 'Bất kể gặp câu hỏi khó nào, anh ấy đều nghĩ cách vượt qua được.',
-              contextNotes: 'Thường đi với 困难, 缺点, 恐惧 (nỗi sợ).'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '这个房东人很热情。',
+              examplePinyin: 'Zhège fángdōng rén hěn rèqíng.',
+              exampleMeaning: 'Chủ nhà này rất nhiệt tình.',
+              contextNotes: 'Đối lập với 房客 (người thuê nhà).'
             },
             {
               id: 'rm-hsk4-d2-w2',
-              hanzi: '面对',
-              pinyin: 'miànduì',
-              meaning: 'đối mặt với',
-              partOfSpeech: 'Động từ',
+              hanzi: '房租',
+              pinyin: 'fángzū',
+              meaning: 'tiền thuê nhà',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Thái độ',
-              exampleSentence: '我们要学会勇敢地面对生活中的挑战。',
-              examplePinyin: 'Wǒmen yào xuéhuì yǒnggǎn de miànduì shēnghuó zhōng de tiǎozhàn.',
-              exampleMeaning: 'Chúng ta cần học cách dũng cảm đối mặt với thử thách trong cuộc sống.',
-              contextNotes: 'Cụm hay gặp: 面对现实 (đối mặt thực tế), 面对压力.'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '这里房租每月五千五百元。',
+              examplePinyin: 'Zhèlǐ fángzū měi yuè wǔqiān wǔbǎi yuán.',
+              exampleMeaning: 'Tiền thuê nhà ở đây mỗi tháng 5.500 tệ.',
+              contextNotes: 'Hay ghép: 交房租 (đóng tiền nhà).'
             },
             {
               id: 'rm-hsk4-d2-w3',
-              hanzi: '压力',
-              pinyin: 'yālì',
-              meaning: 'áp lực',
-              partOfSpeech: 'Danh từ',
+              hanzi: '收拾',
+              pinyin: 'shōushi',
+              meaning: 'dọn dẹp; thu xếp gọn gàng',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Tâm lý',
-              exampleSentence: '不管工作压力有多大，也要注意休息。',
-              examplePinyin: 'Bùguǎn gōngzuò yālì yǒu duō dà, yě yào zhùyì xiūxi.',
-              exampleMeaning: 'Bất kể áp lực công việc lớn đến đâu cũng phải chú ý nghỉ ngơi.',
-              contextNotes: 'Hay dùng với 缓解压力 (giảm áp lực), 心理压力.'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '房间已经收拾好了。',
+              examplePinyin: 'Fángjiān yǐjīng shōushi hǎo le.',
+              exampleMeaning: 'Phòng đã dọn dẹp gọn gàng rồi.',
+              contextNotes: 'Thường đi với 房间, 行李 (hành lý).'
             },
             {
               id: 'rm-hsk4-d2-w4',
-              hanzi: '困难',
-              pinyin: 'kùnnan',
-              meaning: 'khó khăn',
-              partOfSpeech: 'Danh từ / Tính từ',
+              hanzi: '周围',
+              pinyin: 'zhōuwéi',
+              meaning: 'xung quanh; khu vực xung quanh',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Đời sống',
-              exampleSentence: '再大的困难只要坚持下去，总能看到希望。',
-              examplePinyin: 'Zài dà de kùnnan zhǐyào jiānchí xiàqù, zǒng néng kàn dào xīwàng.',
-              exampleMeaning: 'Khó khăn lớn đến mấy chỉ cần kiên trì thì rồi cũng thấy hy vọng.',
-              contextNotes: 'Thường đi với 克服困难, 遇到困难.'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '小区周围很安静，也很方便。',
+              examplePinyin: 'Xiǎoqū zhōuwéi hěn ānjìng, yě hěn fāngbiàn.',
+              exampleMeaning: 'Xung quanh khu dân cư rất yên tĩnh và tiện lợi.',
+              contextNotes: 'Chỉ phạm vi không gian liền kề xung quanh.'
             },
             {
               id: 'rm-hsk4-d2-w5',
-              hanzi: '坚决',
-              pinyin: 'jiānjué',
-              meaning: 'kiên quyết, dứt khoát',
-              partOfSpeech: 'Tính từ',
+              hanzi: '不过',
+              pinyin: 'búguò',
+              meaning: 'nhưng; tuy nhiên',
+              partOfSpeech: 'Liên từ',
               hskLevel: 'HSK4',
-              category: 'Thái độ',
-              exampleSentence: '不管别人怎么说，她的决定都非常坚决。',
-              examplePinyin: 'Bùguǎn biérén zěnme shuō, tā de juédìng dōu fēicháng jiānjué.',
-              exampleMeaning: 'Bất kể người khác nói gì, quyết định của cô ấy đều rất dứt khoát.',
-              contextNotes: 'Nhấn mạnh thái độ không dao động.'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '房子挺大，不过房租有点儿贵。',
+              examplePinyin: 'Fángzi tǐng dà, búguò fángzū yǒudiǎnr guì.',
+              exampleMeaning: 'Nhà khá rộng, nhưng tiền thuê hơi đắt chút.',
+              contextNotes: 'Chuyển ý nhẹ nhàng hơn 但是.'
             },
             {
               id: 'rm-hsk4-d2-w6',
-              hanzi: '规则',
-              pinyin: 'guīzé',
-              meaning: 'quy tắc, luật lệ',
-              partOfSpeech: 'Danh từ',
+              hanzi: '恐怕',
+              pinyin: 'kǒngpà',
+              meaning: 'e rằng; có lẽ là',
+              partOfSpeech: 'Phó từ',
               hskLevel: 'HSK4',
-              category: 'Xã hội',
-              exampleSentence: '不管是谁，都必须遵守公司的规则。',
-              examplePinyin: 'Bùguǎn shì shéi, dōu bìxū zūnshǒu gōngsī de guīzé.',
-              exampleMeaning: 'Bất kể là ai cũng đều phải tuân thủ quy tắc công ty.',
-              contextNotes: 'Cụm đi kèm quen thuộc: 遵守规则 (tuân thủ quy tắc).'
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '周末他们玩到很晚，恐怕会影响你休息。',
+              examplePinyin: 'Zhōumò tāmen wán dào hěn wǎn, kǒngpà huì yǐngxiǎng nǐ xiūxi.',
+              exampleMeaning: 'Cuối tuần họ chơi muộn, e rằng sẽ ảnh hưởng bạn nghỉ ngơi.',
+              contextNotes: 'Phó từ biểu thị sự dự đoán kèm lo ngại lịch sự.'
+            },
+            {
+              id: 'rm-hsk4-d2-w7',
+              hanzi: '入住',
+              pinyin: 'rùzhù',
+              meaning: 'chuyển vào ở; nhận phòng',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 02',
+              exampleSentence: '明天我就可以入住新家了。',
+              examplePinyin: 'Míngtiān wǒ jiù kěyǐ rùzhù xīnjiā le.',
+              exampleMeaning: 'Ngày mai tôi có thể chuyển vào nhà mới rồi.',
+              contextNotes: 'Dùng cả cho khách sạn: 入住酒店.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d2-g1',
-              pattern: '不管 + Đại từ nghi vấn / Lựa chọn (A还是B)，S + 都 / 也 + Kết quả',
-              title: 'Bất kể hoàn cảnh nào với 不管...都...',
-              explanationVi: 'Dùng trong cả khẩu ngữ lẫn văn viết thông dụng để nói kết quả phía sau không thay đổi dù điều kiện phía trước ra sao. Phía sau 不管 bắt buộc phải có từ nghi vấn (谁, 什么, 怎么, 多...) hoặc lựa chọn (A还是B, 正反).',
+              pattern: 'Mệnh đề / V + 就是了',
+              title: 'Cấu trúc cuối câu “……，就是了”',
+              explanationVi: 'Đặt ở cuối câu mang nghĩa “cứ… là được”, “thế là xong”, dùng để đưa ra giải pháp đơn giản, dứt khoát hoặc trấn an người nghe không cần lo lắng phức tạp.',
               examples: [
                 {
-                  hanzi: '不管刮风还是下雨，他每天早上都去跑步。',
-                  pinyin: 'Bùguǎn guāfēng háishi xiàyǔ, tā měitiān zǎoshang dōu qù pǎobù.',
-                  meaning: 'Bất kể gió hay mưa, sáng nào anh ấy cũng đi chạy bộ.'
+                  hanzi: '如果决定租了，告诉我就是了。',
+                  pinyin: 'Rúguǒ juédìng zū le, gàosu wǒ jiùshì le.',
+                  meaning: 'Nếu quyết định thuê rồi thì cứ báo tôi là được.'
                 },
                 {
-                  hanzi: '不管你同不同意，我都会把话说清楚。',
-                  pinyin: 'Bùguǎn nǐ tóng bù tóngyì, wǒ dōu huì bǎ huà shuō qīngchu.',
-                  meaning: 'Bất kể bạn có đồng ý hay không, tôi đều sẽ nói rõ mọi chuyện.'
+                  hanzi: '你不用担心，到时候我帮你就是了。',
+                  pinyin: 'Nǐ búyòng dānxīn, dào shíhou wǒ bāng nǐ jiùshì le.',
+                  meaning: 'Cậu không cần lo, đến lúc đó mình giúp cậu là xong.'
                 }
               ],
-              examTrapVi: 'Không được đặt một khẳng định đơn lẻ sau 不管 (sai: 不管下雨，我都去; đúng: 不管下不下雨，我都去).',
+              examTrapVi: 'Không nhầm 就是了 (cuối câu: cứ thế là được) với 就是 (phó từ nhấn mạnh giữa câu: chính là).',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d2-g1-q1',
-                  prompt: 'Chọn câu đúng ngữ pháp với 不管:',
-                  options: [
-                    '不管困难，我们都会完成。',
-                    '不管遇到什么困难，我们都会完成。',
-                    '不管遇到困难，我们就完成。',
-                    '如果不管遇到困难，我都完成。'
-                  ],
-                  correctAnswer: '不管遇到什么困难，我们都会完成。',
-                  explanationVi: 'Sau 不管 phải có yếu tố nghi vấn (什么) hoặc lựa chọn, vế sau dùng 都/也.'
+                  prompt: 'Chọn câu thể hiện ý “không cần lo, cứ gọi cho tôi là được”:',
+                  options: ['有事给我打电话就是了。', '有事就是给我打电话。', '就是有事给我打电话了。', '有事给我打电话不过了。'],
+                  correctAnswer: '有事给我打电话就是了。',
+                  explanationVi: '就是了 đặt ở cuối câu mang sắc thái trấn an nhẹ nhàng.'
                 },
                 {
                   id: 'rm-hsk4-d2-g1-q2',
-                  prompt: 'Điền từ phù hợp: "不管去不去，你___要提前告诉我。"',
-                  options: ['就', '都', '还', '才'],
-                  correctAnswer: '都',
-                  explanationVi: 'Cặp cấu trúc chuẩn là 不管...都....'
+                  prompt: 'Từ 就是了 trong câu thuê nhà diễn đạt sắc thái nào?',
+                  options: [
+                    'Đề xuất cách xử lý đơn giản',
+                    'Phủ định hoàn toàn',
+                    'Câu hỏi nghi ngờ',
+                    'Diễn tả quá khứ'
+                  ],
+                  correctAnswer: 'Đề xuất cách xử lý đơn giản',
+                  explanationVi: '就是了 thể hiện mọi việc rất đơn giản, chỉ cần làm vậy là xong.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d2-g2',
+              pattern: 'Vế 1，不过 + Vế 2 (nhận xét đối lập nhẹ)',
+              title: 'Câu phức chuyển ý “……，不过……”',
+              explanationVi: 'Dùng 不过 để nối một thông tin bổ sung, ngoại lệ hoặc hạn chế nhỏ so với vế trước. Sắc thái nhẹ nhàng, lịch sự và rất tự nhiên trong khẩu ngữ khi khen – góp ý.',
+              examples: [
+                {
+                  hanzi: '这个小区的环境真不错，不过周末可能有点儿吵。',
+                  pinyin: 'Zhège xiǎoqū de huánjìng zhēn búcuò, búguò zhōumò kěnéng yǒudiǎnr chǎo.',
+                  meaning: 'Môi trường khu này thật tốt, nhưng cuối tuần có thể hơi ồn chút.'
+                },
+                {
+                  hanzi: '这件衣服很好看，不过价格太贵了。',
+                  pinyin: 'Zhè jiàn yīfu hěn hǎokàn, búguò jiàgé tài guì le.',
+                  meaning: 'Chiếc áo này rất đẹp, nhưng giá hơi đắt quá.'
+                }
+              ],
+              examTrapVi: 'Trong văn viết trang trọng, người ta thường dùng 然而 hoặc 但是 thay cho 不过.',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d2-g2-q1',
+                  prompt: 'Điền liên từ phù hợp: "房间又大又亮，___离地铁站有点儿远。"',
+                  options: ['不过', '既然', '否则', '至少'],
+                  correctAnswer: '不过',
+                  explanationVi: 'Hai vế nêu ưu điểm và một hạn chế nhỏ nên dùng 不过.'
+                },
+                {
+                  id: 'rm-hsk4-d2-g2-q2',
+                  prompt: 'Chọn sắc thái đúng của 不过:',
+                  options: [
+                    'Chuyển ý nhẹ nhàng trong khẩu ngữ',
+                    'Chỉ nguyên nhân trực tiếp',
+                    'Nêu điều kiện tối thiểu',
+                    'Liệt kê thứ tự thời gian'
+                  ],
+                  correctAnswer: 'Chuyển ý nhẹ nhàng trong khẩu ngữ',
+                  explanationVi: '不过 là liên từ chuyển ý mềm mại, tự nhiên.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện nghe HSK 4',
-            description: 'Lắng nghe bài nói ngắn về cách cân bằng áp lực công việc và cuộc sống.',
-            targetTab: 'listening'
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại xem phòng và đánh giá khu dân cư với chủ nhà, Lý Văn.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b02'
           }
         },
         {
           id: 'rm-hsk4-d3',
           dayNumber: 3,
-          title: 'Khẳng định trang trọng bằng 无论...都...',
-          theme: 'Sự nghiệp & giá trị bản thân',
+          title: 'Bài 3: 手机扫一扫 — Hỏi đường & Thanh toán điện thoại',
+          theme: 'Chỉ đường, ứng dụng di động & mua sắm online',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d3-w1',
-              hanzi: '无论',
-              pinyin: 'wúlùn',
-              meaning: 'bất luận, dù cho',
-              partOfSpeech: 'Liên từ',
+              hanzi: '十字路口',
+              pinyin: 'shízì lùkǒu',
+              meaning: 'ngã tư',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '无论在哪个行业，诚信都是最宝贵的。',
-              examplePinyin: 'Wúlùn zài nǎge hángyè, chéngxìn dōu shì zuì bǎoguì de.',
-              exampleMeaning: 'Bất luận ở ngành nghề nào, chữ tín đều là điều quý giá nhất.',
-              contextNotes: 'Cùng nghĩa với 不管 nhưng sắc thái văn viết, trang trọng hơn.'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '到十字路口直接右转。',
+              examplePinyin: 'Dào shízì lùkǒu zhíjiē yòuzhuǎn.',
+              exampleMeaning: 'Đến ngã tư thì rẽ phải ngay.',
+              contextNotes: 'Từ ghép thường gặp trong câu hỏi đường.'
             },
             {
               id: 'rm-hsk4-d3-w2',
-              hanzi: '职业',
-              pinyin: 'zhíyè',
-              meaning: 'nghề nghiệp',
-              partOfSpeech: 'Danh từ',
+              hanzi: '熟悉',
+              pinyin: 'shúxī',
+              meaning: 'quen thuộc; nắm rõ',
+              partOfSpeech: 'Động từ/Tính từ',
               hskLevel: 'HSK4',
-              category: 'Sự nghiệp',
-              exampleSentence: '无论选择什么职业，都需要不断学习。',
-              examplePinyin: 'Wúlùn xuǎnzé shénme zhíyè, dōu xūyào búduàn xuéxí.',
-              exampleMeaning: 'Dù chọn nghề nghiệp nào cũng đều cần không ngừng học hỏi.',
-              contextNotes: 'Thường đi với 职业规划 (định hướng nghề nghiệp).'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '我刚来中国，还不熟悉这里的路。',
+              examplePinyin: 'Wǒ gāng lái Zhōngguó, hái bù shúxī zhèlǐ de lù.',
+              exampleMeaning: 'Tôi mới tới Trung Quốc, vẫn chưa quen đường ở đây.',
+              contextNotes: 'Dùng cho địa điểm, công việc hoặc con người.'
             },
             {
               id: 'rm-hsk4-d3-w3',
-              hanzi: '追求',
-              pinyin: 'zhuīqiú',
-              meaning: 'theo đuổi (lý tưởng, mục tiêu)',
-              partOfSpeech: 'Động từ',
+              hanzi: '目的地',
+              pinyin: 'mùdìdì',
+              meaning: 'điểm đến; nơi cần đến',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Sự nghiệp',
-              exampleSentence: '年轻人应该勇敢追求自己的梦想。',
-              examplePinyin: 'Niánqīngrén yīnggāi yǒnggǎn zhuīqiú zìjǐ de mèngxiǎng.',
-              exampleMeaning: 'Người trẻ nên dũng cảm theo đuổi ước mơ của mình.',
-              contextNotes: 'Dùng với 梦想, 目标, 完美 (sự hoàn hảo).'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '用手机地图很容易找到目的地。',
+              examplePinyin: 'Yòng shǒujī dìtú hěn róngyì zhǎodào mùdìdì.',
+              exampleMeaning: 'Dùng bản đồ điện thoại rất dễ tìm ra điểm đến.',
+              contextNotes: 'Thường dùng khi đi lại, du lịch.'
             },
             {
               id: 'rm-hsk4-d3-w4',
-              hanzi: '理想',
-              pinyin: 'lǐxiǎng',
-              meaning: 'lý tưởng',
-              partOfSpeech: 'Danh từ / Tính từ',
+              hanzi: '下载',
+              pinyin: 'xiàzài',
+              meaning: 'tải xuống',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Sự nghiệp',
-              exampleSentence: '这份工作离我家很近，非常理想。',
-              examplePinyin: 'Zhè fèn gōngzuò lí wǒ jiā hěn jìn, fēicháng lǐxiǎng.',
-              exampleMeaning: 'Công việc này rất gần nhà tôi, vô cùng lý tưởng.',
-              contextNotes: 'Danh từ là ước mơ/lý tưởng; tính từ là hoàn hảo, vừa ý.'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '他帮我下载了微信和支付宝。',
+              examplePinyin: 'Tā bāng wǒ xiàzài le Wēixìn hé Zhīfùbǎo.',
+              exampleMeaning: 'Cậu ấy giúp tôi tải WeChat và Alipay.',
+              contextNotes: 'Trái nghĩa với 上传 (tải lên).'
             },
             {
               id: 'rm-hsk4-d3-w5',
-              hanzi: '目标',
-              pinyin: 'mùbiāo',
-              meaning: 'mục tiêu',
-              partOfSpeech: 'Danh từ',
+              hanzi: '进行',
+              pinyin: 'jìnxíng',
+              meaning: 'tiến hành; thực hiện',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Sự nghiệp',
-              exampleSentence: '只有定下清晰的目标，才能走得更远。',
-              examplePinyin: 'Zhǐyǒu dìng xià qīngxī de mùbiāo, cái néng zǒu de gèng yuǎn.',
-              exampleMeaning: 'Chỉ khi đặt ra mục tiêu rõ ràng mới có thể đi xa hơn.',
-              contextNotes: 'Cụm đi kèm: 实现目标 (đạt được mục tiêu).'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '他教我用手机进行支付。',
+              examplePinyin: 'Tā jiāo wǒ yòng shǒujī jìnxíng zhīfù.',
+              exampleMeaning: 'Cậu ấy dạy tôi thanh toán bằng điện thoại.',
+              contextNotes: 'Đi với động từ hai âm tiết để câu trang trọng hơn.'
             },
             {
               id: 'rm-hsk4-d3-w6',
-              hanzi: '价值',
-              pinyin: 'jiàzhí',
-              meaning: 'giá trị',
+              hanzi: '扫码',
+              pinyin: 'sǎomǎ',
+              meaning: 'quét mã QR',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '现在大家出门都习惯扫码结账。',
+              examplePinyin: 'Xiànzài dàjiā chūmén dōu xíguàn sǎomǎ jiézhàng.',
+              exampleMeaning: 'Bây giờ mọi người ra ngoài đều quen quét mã thanh toán.',
+              contextNotes: 'Viết tắt của 扫描二维码.'
+            },
+            {
+              id: 'rm-hsk4-d3-w7',
+              hanzi: '快递',
+              pinyin: 'kuàidì',
+              meaning: 'chuyển phát nhanh',
               partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Xã hội',
-              exampleSentence: '无论收入高低，每份诚实的工作都有价值。',
-              examplePinyin: 'Wúlùn shōurù gāodī, měi fèn chéngshí de gōngzuò dōu yǒu jiàzhí.',
-              exampleMeaning: 'Bất luận thu nhập cao hay thấp, công việc chân chính nào cũng đều có giá trị.',
-              contextNotes: 'Cụm hay gặp: 有价值 (có giá trị), 创造价值.'
+              category: 'HSK 4 (3.0) · Bài 03',
+              exampleSentence: '快递员要到了，我得马上回去。',
+              examplePinyin: 'Kuàidìyuán yào dào le, wǒ děi mǎshàng huíqù.',
+              exampleMeaning: 'Người giao hàng sắp tới rồi, tôi phải về ngay.',
+              contextNotes: 'Cụm hay dùng: 取快递 (lấy hàng chuyển phát).'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d3-g1',
-              pattern: '无论 + (Đại từ nghi vấn / A还是B)，都 / 也 / 总 + Kết quả',
-              title: 'Cấu trúc văn viết trang trọng 无论...都...',
-              explanationVi: 'Tương đương với 不管...都... nhưng mang sắc thái nghiêm túc, thích hợp cho bài viết, thuyết trình hoặc phát biểu. Sau 无论 thường dùng 还是, 是否, 多么, 什么, 哪里...',
+              pattern: 'S + Adj/V + 是 + Adj/V，就是 / 不过……',
+              title: 'Câu phức nhượng bộ “……×是×，就是/不过……”',
+              explanationVi: 'Lặp lại tính từ hoặc động từ theo mẫu ×是× để thừa nhận một sự thật là đúng, sau đó dùng 就是 hoặc 不过 để nêu ra điểm bất cập, khó khăn hoặc điều khiến người nói vẫn băn khoăn.',
               examples: [
                 {
-                  hanzi: '无论结果是否令人满意，我们都要感谢团队的付出。',
-                  pinyin: 'Wúlùn jiéguǒ shìfǒu lìng rén mǎnyì, wǒmen dōu yào gǎnxiè tuánduì de fùchū.',
-                  meaning: 'Dù kết quả có làm hài lòng hay không, chúng ta đều cần cảm ơn đóng góp của cả nhóm.'
+                  hanzi: '北京是大，不过这边的路很好找。',
+                  pinyin: 'Běijīng shì dà, búguò zhèbian de lù hěn hǎo zhǎo.',
+                  meaning: 'Bắc Kinh rộng thật, nhưng đường bên này rất dễ tìm.'
                 },
                 {
-                  hanzi: '无论何时何地，安全始终是第一位的。',
-                  pinyin: 'Wúlùn héshí hédì, ānquán shǐzhōng shì dì-yī wèi de.',
-                  meaning: 'Bất luận lúc nào ở đâu, an toàn luôn được đặt lên hàng đầu.'
+                  hanzi: '这件衣服好看是好看，就是有点儿贵。',
+                  pinyin: 'Zhè jiàn yīfu hǎokàn shì hǎokàn, jiùshì yǒudiǎnr guì.',
+                  meaning: 'Cái áo này đẹp thì đẹp thật, chỉ có điều hơi đắt.'
                 }
               ],
-              examTrapVi: 'Trong bài điền từ HSK 4, 无论 thường ưu tiên kết hợp với các cụm trang trọng như 是否, 如何, 何时 thay vì cụm khẩu ngữ quá suồng sã.',
+              examTrapVi: 'Hai chữ × trước và sau 是 phải giống hệt nhau; không đặt 很 trước tính từ đứng đầu mẫu ×是×.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d3-g1-q1',
-                  prompt: 'Hoàn thành câu văn viết: "___环境如何变化，公司___坚持创新。"',
-                  options: ['无论...都', '既然...就', '虽然...就', '与其...不如'],
-                  correctAnswer: '无论...都',
-                  explanationVi: 'Với 如何 (như thế nào), dùng cặp 无论...都 để nhấn mạnh tính nhất quán.'
+                  prompt: 'Chọn câu đúng cấu trúc ×是×，就是/不过……:',
+                  options: [
+                    '这个软件好用是好用，就是需要网络。',
+                    '这个软件很好用是好用，就是需要网络。',
+                    '这个软件好用是，就是需要网络。',
+                    '这个软件好用不错，而且需要网络。'
+                  ],
+                  correctAnswer: '这个软件好用是好用，就是需要网络。',
+                  explanationVi: 'Trước mẫu ×是× không kèm phó từ mức độ 很.'
                 },
                 {
                   id: 'rm-hsk4-d3-g1-q2',
-                  prompt: 'Từ nào phù hợp nhất đi với 无论 ở vế điều kiện?',
-                  options: ['是否', '因为', '所以', '而且'],
-                  correctAnswer: '是否',
-                  explanationVi: '是否 là cụm lựa chọn có/không rất chuẩn mực sau 无论.'
+                  prompt: 'Mẫu ×是× thường được theo sau bởi liên từ nào?',
+                  options: ['就是 / 不过', '因为 / 所以', '既然 / 就', '不管 / 都'],
+                  correctAnswer: '就是 / 不过',
+                  explanationVi: 'Vế sau nêu ngoại lệ/hạn chế nên đi với 就是 hoặc 不过.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d3-g2',
+              pattern: 'S + 不仅/不光……，还/而且……',
+              title: 'Câu phức tăng tiến “不仅/不光……，还/而且……”',
+              explanationVi: 'Diễn đạt quan hệ tăng tiến, bổ sung ý mạnh hơn cho vế trước. Khi cả hai vế cùng một chủ ngữ, chủ ngữ đứng trước 不仅/不光; khi khác chủ ngữ, mỗi chủ ngữ đứng sau 不仅 và 而且.',
+              examples: [
+                {
+                  hanzi: '现在我不仅会扫码结账，还会用手机在网上购物了。',
+                  pinyin: 'Xiànzài wǒ bùjǐn huì sǎomǎ jiézhàng, hái huì yòng shǒujī zài wǎngshàng gòuwù le.',
+                  meaning: 'Bây giờ mình không chỉ biết quét mã thanh toán mà còn biết mua sắm online bằng điện thoại.'
+                },
+                {
+                  hanzi: '王老师不光教我们说中文，而且带我们了解中国文化。',
+                  pinyin: 'Wáng lǎoshī bùguāng jiāo wǒmen shuō Zhōngwén, érqiě dài wǒmen liǎojiě Zhōngguó wénhuà.',
+                  meaning: 'Cô Vương không chỉ dạy chúng tôi nói tiếng Trung mà còn giúp chúng tôi hiểu văn hóa Trung Quốc.'
+                }
+              ],
+              examTrapVi: 'Rất dễ sai vị trí chủ ngữ trong bài sắp xếp câu HSK 4: cùng 1 chủ ngữ thì S + 不仅……，还…… (không viết 不仅 + S……).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d3-g2-q1',
+                  prompt: 'Chọn câu có vị trí chủ ngữ chuẩn xác:',
+                  options: [
+                    '这家店不仅菜好吃，而且服务好。',
+                    '不仅这家店菜好吃，而且服务好。',
+                    '这家店菜好吃不仅，而且服务好。',
+                    '这家店不仅菜好吃，服务而且好。'
+                  ],
+                  correctAnswer: '这家店不仅菜好吃，而且服务好。',
+                  explanationVi: 'Cùng chủ ngữ 这家店 phải đặt trước 不仅.'
+                },
+                {
+                  id: 'rm-hsk4-d3-g2-q2',
+                  prompt: 'Từ nào có thể thay thế cho 不仅 trong khẩu ngữ?',
+                  options: ['不光', '否则', '尽管', '既然'],
+                  correctAnswer: '不光',
+                  explanationVi: '不光 đồng nghĩa với 不仅, thường gặp trong giao tiếp tự nhiên.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện viết đoạn luận ngắn',
-            description: 'Viết đoạn văn 5 câu nêu quan điểm nghề nghiệp sử dụng 无论...都....',
-            targetTab: 'writing'
+            label: 'Luyện hội thoại bài này',
+            description: 'Thực hành hỏi đường, quét mã thanh toán và nhận hàng chuyển phát nhanh.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b03'
           }
         },
         {
           id: 'rm-hsk4-d4',
           dayNumber: 4,
-          title: 'Diễn đạt nhượng bộ thực tế với 尽管...还是...',
-          theme: 'Ưu nhược điểm & động viên',
+          title: 'Bài 4: 很高兴能帮助你 — Giúp đỡ người lạ & Hàng xóm',
+          theme: 'Giao tiếp cộng đồng & sự tương trợ',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d4-w1',
-              hanzi: '尽管',
-              pinyin: 'jǐnguǎn',
-              meaning: 'mặc dù, tuy rằng',
-              partOfSpeech: 'Liên từ',
+              hanzi: '停',
+              pinyin: 'tíng',
+              meaning: 'dừng; ngừng',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '尽管天气不太好，大家还是按时出发了。',
-              examplePinyin: 'Jǐnguǎn tiānqì bú tài hǎo, dàjiā háishi ànshí chūfā le.',
-              exampleMeaning: 'Mặc dù thời tiết không đẹp lắm, mọi người vẫn xuất phát đúng giờ.',
-              contextNotes: 'Mang nghĩa nhượng bộ mạnh hơn 虽然, thường đi kèm 还是/但是/却.'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '我忘了交电话费，手机停机了。',
+              examplePinyin: 'Wǒ wàng le jiāo diànhuàfèi, shǒujī tíngjī le.',
+              exampleMeaning: 'Tôi quên đóng cước nên điện thoại bị ngắt mạng rồi.',
+              contextNotes: '停机 dùng riêng cho điện thoại ngừng dịch vụ.'
             },
             {
               id: 'rm-hsk4-d4-w2',
-              hanzi: '失望',
-              pinyin: 'shīwàng',
-              meaning: 'thất vọng',
-              partOfSpeech: 'Tính từ / Động từ',
+              hanzi: '信号',
+              pinyin: 'xìnhào',
+              meaning: 'tín hiệu',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Cảm xúc',
-              exampleSentence: '尽管这次结果让人失望，我们也不能灰心。',
-              examplePinyin: 'Jǐnguǎn zhè cì jiéguǒ ràng rén shīwàng, wǒmen yě bù néng huīxīn.',
-              exampleMeaning: 'Mặc dù kết quả lần này khiến người ta thất vọng, chúng ta cũng không được nản lòng.',
-              contextNotes: 'Hay dùng mẫu câu: 对...感到失望.'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '地铁里没有信号，上不了网。',
+              examplePinyin: 'Dìtiě lǐ méiyǒu xìnhào, shàngbuliǎo wǎng.',
+              exampleMeaning: 'Trong tàu điện ngầm không có sóng nên không lên mạng được.',
+              contextNotes: 'Dùng cho sóng điện thoại, wifi, tín hiệu đèn.'
             },
             {
               id: 'rm-hsk4-d4-w3',
-              hanzi: '缺点',
-              pinyin: 'quēdiǎn',
-              meaning: 'khuyết điểm, nhược điểm',
-              partOfSpeech: 'Danh từ',
+              hanzi: '感谢',
+              pinyin: 'gǎnxiè',
+              meaning: 'cảm ơn; biết ơn',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Đánh giá',
-              exampleSentence: '每个人都有缺点，关键是要愿意改进。',
-              examplePinyin: 'Měi gè rén dōu yǒu quēdiǎn, guānjiàn shì yào yuànyì gǎijìn.',
-              exampleMeaning: 'Ai cũng có khuyết điểm, quan trọng là sẵn lòng sửa đổi.',
-              contextNotes: 'Đối lập với 优点 (ưu điểm).'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '太感谢你帮我买了车票！',
+              examplePinyin: 'Tài gǎnxiè nǐ bāng wǒ mǎi le chēpiào!',
+              exampleMeaning: 'Cảm ơn bạn nhiều lắm vì đã mua vé giúp tôi!',
+              contextNotes: 'Trang trọng hơn 谢谢.'
             },
             {
               id: 'rm-hsk4-d4-w4',
-              hanzi: '优点',
-              pinyin: 'yōudiǎn',
-              meaning: 'ưu điểm, điểm mạnh',
+              hanzi: '方式',
+              pinyin: 'fāngshì',
+              meaning: 'phương thức; cách thức',
               partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Đánh giá',
-              exampleSentence: '尽管这款手机有点贵，但它的优点非常明显。',
-              examplePinyin: 'Jǐnguǎn zhè kuǎn shǒujī yǒudiǎn guì, dàn tā de yōudiǎn fēicháng míngxiǎn.',
-              exampleMeaning: 'Mặc dù mẫu điện thoại này hơi đắt, nhưng ưu điểm của nó rất rõ ràng.',
-              contextNotes: 'Rất hữu ích khi phỏng vấn hoặc đánh giá sản phẩm.'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '能不能告诉我你的联系方式？',
+              examplePinyin: 'Néng bu néng gàosu wǒ nǐ de liánxì fāngshì?',
+              exampleMeaning: 'Bạn có thể cho tôi phương thức liên lạc được không?',
+              contextNotes: 'Cụm cố định: 联系方式, 生活方式.'
             },
             {
               id: 'rm-hsk4-d4-w5',
-              hanzi: '鼓励',
-              pinyin: 'gǔlì',
-              meaning: 'khích lệ, động viên',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '提',
+              pinyin: 'tí',
+              meaning: 'xách; mang; nhắc đến',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '父母的鼓励给了我很大的勇气。',
-              examplePinyin: 'Fùmǔ de gǔlì gěi le wǒ hěn dà de yǒngqì.',
-              exampleMeaning: 'Lời động viên của bố mẹ đã tiếp cho tôi rất nhiều dũng khí.',
-              contextNotes: 'Dùng trong học tập, nuôi dạy con và quản lý đội nhóm.'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '这几个袋子很重，我帮您提上去吧。',
+              examplePinyin: 'Zhè jǐ gè dàizi hěn zhòng, wǒ bāng nín tí shàngqù ba.',
+              exampleMeaning: 'Mấy cái túi này nặng lắm, để cháu xách lên giúp cô nhé.',
+              contextNotes: 'Chỉ động tác xách bằng tay buông xuống.'
             },
             {
               id: 'rm-hsk4-d4-w6',
-              hanzi: '自信',
-              pinyin: 'zìxìn',
-              meaning: 'tự tin',
-              partOfSpeech: 'Tính từ / Danh từ',
+              hanzi: '再说',
+              pinyin: 'zàishuō',
+              meaning: 'hơn nữa; chưa kể là',
+              partOfSpeech: 'Liên từ',
               hskLevel: 'HSK4',
-              category: 'Tâm lý',
-              exampleSentence: '尽管第一次上台演讲，她还是表现得很自信。',
-              examplePinyin: 'Jǐnguǎn dì-yī cì shàngtái yǎnjiǎng, tā háishi biǎoxiàn de hěn zìxìn.',
-              exampleMeaning: 'Mặc dù lần đầu lên sân khấu thuyết trình, cô ấy vẫn thể hiện rất tự tin.',
-              contextNotes: 'Thường đi với 充满自信 (tràn đầy tự tin).'
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '我正好顺路，再说邻居就是要互相帮助。',
+              examplePinyin: 'Wǒ zhènghǎo shùnlù, zàishuō línjū jiùshì yào hùxiāng bāngzhù.',
+              exampleMeaning: 'Cháu tiện đường mà, hơn nữa hàng xóm là phải giúp đỡ lẫn nhau.',
+              contextNotes: 'Đưa thêm lý do quan trọng hơn để thuyết phục.'
+            },
+            {
+              id: 'rm-hsk4-d4-w7',
+              hanzi: '互相',
+              pinyin: 'hùxiāng',
+              meaning: 'lẫn nhau',
+              partOfSpeech: 'Phó từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 04',
+              exampleSentence: '朋友之间应该互相理解、互相支持。',
+              examplePinyin: 'Péngyou zhījiān yīnggāi hùxiāng lǐjiě, hùxiāng zhīchí.',
+              exampleMeaning: 'Giữa bạn bè nên thấu hiểu và ủng hộ lẫn nhau.',
+              contextNotes: 'Phó từ đứng trước động từ hai âm tiết.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d4-g1',
-              pattern: '尽管 + Sự thật trái chiều，S + 还是 / 但是 / 却 + Kết quả',
-              title: 'Nhượng bộ mạnh với 尽管...还是...',
-              explanationVi: 'Dùng để thừa nhận một sự thật có thể gây cản trở (vế 1), nhưng nhấn mạnh hành động hoặc kết quả ở vế 2 vẫn diễn ra trái ngược với dự đoán thông thường.',
+              pattern: 'Động từ + 得/不 + 了 (liǎo) + (Tân ngữ)',
+              title: 'Bổ ngữ khả năng “V + 得/不 + 了”',
+              explanationVi: 'Diễn đạt khả năng thực hiện được (得了) hoặc không thể thực hiện được (不了) do điều kiện khách quan hoặc chủ quan. Với động từ ly hợp như 上网, tách thành 上不了网.',
               examples: [
                 {
-                  hanzi: '尽管已经很晚了，他还是在办公室加班。',
-                  pinyin: 'Jǐnguǎn yǐjīng hěn wǎn le, tā háishi zài bàngōngshì jiābān.',
-                  meaning: 'Mặc dù đã rất muộn rồi, anh ấy vẫn đang tăng ca ở văn phòng.'
+                  hanzi: '手机没有信号，上不了网，买不了地铁票了。',
+                  pinyin: 'Shǒujī méiyǒu xìnhào, shàngbuliǎo wǎng, mǎibuliǎo dìtiěpiào le.',
+                  meaning: 'Điện thoại không có sóng, không lên mạng được, không mua được vé tàu điện.'
                 },
                 {
-                  hanzi: '尽管经验不足，但她的学习能力非常强。',
-                  pinyin: 'Jǐnguǎn jīngyàn bùzú, dàn tā de xuéxí nénglì fēicháng qiáng.',
-                  meaning: 'Mặc dù kinh nghiệm còn thiếu, nhưng khả năng học hỏi của cô ấy rất mạnh.'
+                  hanzi: '这么多菜，我们两个人吃得了，不会浪费。',
+                  pinyin: 'Zhème duō cài, wǒmen liǎng gè rén chīdeliǎo, bú huì làngfèi.',
+                  meaning: 'Nhiều món thế này, hai người tụi mình ăn hết được, không lãng phí đâu.'
                 }
               ],
-              examTrapVi: 'Đừng nhầm 尽管 (mặc dù — sự thật đã có) với 即使 (cho dù — giả thiết chưa chắc xảy ra). Cả hai nhìn khá giống cấu trúc nhưng khác hẳn bản chất thực tế vs giả định.',
+              examTrapVi: 'Chữ 了 ở đây đọc là liǎo (không đọc le). Khi có động từ ly hợp, bắt buộc chèn 不了 vào giữa hai âm tiết.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d4-g1-q1',
-                  prompt: 'Điền từ đúng cho sự việc đã xảy ra: "___路很滑，他___骑车准时到了公司。"',
-                  options: ['即使...也', '尽管...还是', '不管...都', '既然...就'],
-                  correctAnswer: '尽管...还是',
-                  explanationVi: 'Sự việc đường trơn và đến đúng giờ đều là thực tế đã xảy ra nên dùng 尽管...还是.'
+                  prompt: 'Cách nói đúng cho “không lên mạng được” là:',
+                  options: ['上不了网', '上网不了', '不上网了', '不了上网'],
+                  correctAnswer: '上不了网',
+                  explanationVi: '上网 là động từ ly hợp nên chèn bổ ngữ khả năng 不了 vào giữa.'
                 },
                 {
                   id: 'rm-hsk4-d4-g1-q2',
-                  prompt: 'Chọn từ trái nghĩa với 优点:',
-                  options: ['失望', '鼓励', '缺点', '自信'],
-                  correctAnswer: '缺点',
-                  explanationVi: '优点 là ưu điểm, trái nghĩa trực tiếp là 缺点 (khuyết điểm).'
+                  prompt: 'Bổ ngữ 了 trong 吃不了 đọc phiên âm nào?',
+                  options: ['liǎo', 'le', 'liào', 'lǎo'],
+                  correctAnswer: 'liǎo',
+                  explanationVi: 'Khi chỉ khả năng hoàn thành hay chịu đựng, 了 đọc là liǎo.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d4-g2',
+              pattern: 'Lý do 1，再说 + Lý do 2',
+              title: 'Liên từ “再说” (hơn nữa, chưa kể là)',
+              explanationVi: 'Dùng trong khẩu ngữ để bổ sung thêm một lý do nữa (thường thuyết phục hơn lý do đầu) nhằm củng cố lời khuyên, đề nghị hoặc lời từ chối lịch sự.',
+              examples: [
+                {
+                  hanzi: '我提着这些东西就算锻炼身体了，再说邻居之间就是要互相帮助啊。',
+                  pinyin: 'Wǒ tí zhe zhèxiē dōngxi jiù suàn duànliàn shēntǐ le, zàishuō línjū zhījiān jiùshì yào hùxiāng bāngzhù a.',
+                  meaning: 'Cháu xách đồ coi như tập thể dục, hơn nữa hàng xóm với nhau phải giúp đỡ nhau chứ.'
+                },
+                {
+                  hanzi: '今天已经很晚了，再说外边下着雨，明天再去吧。',
+                  pinyin: 'Jīntiān yǐjīng hěn wǎn le, zàishuō wàibian xià zhe yǔ, míngtiān zài qù ba.',
+                  meaning: 'Hôm nay muộn rồi, chưa kể bên ngoài đang mưa, để mai đi nhé.'
+                }
+              ],
+              examTrapVi: 'Không nhầm liên từ 再说 (hơn nữa) với cụm động từ 再说吧 (để sau hãy tính/nói sau nhé).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d4-g2-q1',
+                  prompt: 'Điền liên từ hợp lý: "外面太冷了，___你也还没好，别出门了。"',
+                  options: ['再说', '否则', '尽管', '不仅'],
+                  correctAnswer: '再说',
+                  explanationVi: 'Vế sau bổ sung thêm lý do thứ hai thuyết phục hơn nên dùng 再说.'
+                },
+                {
+                  id: 'rm-hsk4-d4-g2-q2',
+                  prompt: 'Câu “这件事明天再说吧” có nghĩa là gì?',
+                  options: [
+                    'Chuyện này để mai hãy bàn tiếp',
+                    'Chuyện này hơn nữa vào ngày mai',
+                    'Chuyện này đã nói xong hôm qua',
+                    'Chuyện này không bao giờ nói lại'
+                  ],
+                  correctAnswer: 'Chuyện này để mai hãy bàn tiếp',
+                  explanationVi: 'Ở đây 再说 là cụm động từ “nói sau”.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Ôn thẻ từ Flashcards',
-            description: 'Ghi nhớ nhóm từ chỉ phẩm chất, ưu nhược điểm và động viên tinh thần.',
-            targetTab: 'flashcards'
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại nhờ giúp đỡ ở ga tàu điện và phụ hàng xóm mang đồ.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b04'
           }
         }
       ],
       checkpoint: {
         id: 'rm-hsk4-m1-cp',
-        title: 'Kiểm tra cột mốc 1 — HSK 4',
+        title: 'Kiểm tra Cột mốc 1 — Bài 1–4',
         passPercent: 70,
         questions: [
           {
             id: 'rm-hsk4-m1-cp-q1',
-            prompt: 'Chọn liên từ hợp lý: "___你已经决定了，我就尊重你的选择。"',
-            options: ['既然', '即使', '尽管', '与其'],
-            correctAnswer: '既然',
-            explanationVi: 'Sự việc đã quyết định xong làm căn cứ suy luận vế sau nên dùng 既然.'
+            prompt: 'Điền từ đúng: "你以后有___问题，都可以来办公室找老师。"',
+            options: ['任何', '不过', '再说', '顺便'],
+            correctAnswer: '任何',
+            explanationVi: '任何 + danh từ + 都 nhấn mạnh mọi vấn đề không ngoại lệ.'
           },
           {
             id: 'rm-hsk4-m1-cp-q2',
-            prompt: 'Điền cặp từ đúng: "___结果如何，我们___要认真完成这一步。"',
-            options: ['既然...就', '无论...都', '尽管...也', '如果...就'],
-            correctAnswer: '无论...都',
-            explanationVi: '如何 là đại từ nghi vấn nên đi chuẩn với 无论...都.'
+            prompt: 'Chọn câu đúng ngữ pháp với V + 不了:',
+            options: ['没有信号，我上不了网。', '没有信号，我上网不了。', '没有信号，我不了上网。', '没有信号，我上不网了。'],
+            correctAnswer: '没有信号，我上不了网。',
+            explanationVi: '上网 là động từ ly hợp nên chèn 不了 vào giữa.'
           },
           {
             id: 'rm-hsk4-m1-cp-q3',
-            prompt: 'Câu nào dùng đúng cấu trúc 不管...都...?',
-            options: [
-              '不管刮风，我都去锻炼。',
-              '不管刮风还是下雨，我都去锻炼。',
-              '不管下雨，我就留在家。',
-              '不管很冷，他也跑步。'
-            ],
-            correctAnswer: '不管刮风还是下雨，我都去锻炼。',
-            explanationVi: 'Sau 不管 cần có lựa chọn (A还是B) hoặc từ nghi vấn.'
+            prompt: 'Điền liên từ đúng vị trí: "他___会扫码结账，___会用手机网购。"',
+            options: ['不仅…还…', '要是…就…', '不管…都…', '尽管…但是…'],
+            correctAnswer: '不仅…还…',
+            explanationVi: 'Hai ý cùng chiều tăng tiến, cùng chủ ngữ 他 dùng 不仅…还….'
           },
           {
             id: 'rm-hsk4-m1-cp-q4',
-            prompt: 'Hoàn thành câu thực tế: "___会议推迟了，大家___提前做好了准备。"',
-            options: ['尽管...还是', '只要...就', '既然...也', '无论...都'],
-            correctAnswer: '尽管...还是',
-            explanationVi: 'Hai vế đều là thực tế trái chiều nên dùng 尽管...还是.'
-          },
-          {
-            id: 'rm-hsk4-m1-cp-q5',
-            prompt: 'Từ nào có nghĩa "hoãn lại, dời lịch"?',
-            options: ['克服', '承担', '推迟', '追求'],
-            correctAnswer: '推迟',
-            explanationVi: '推迟 nghĩa là dời thời gian sang muộn hơn.'
+            prompt: 'Mẫu câu nào có nghĩa “cứ báo cho tôi là được”?',
+            options: ['告诉我就是了。', '告诉我不过了。', '告诉我再说了。', '告诉我甚至了。'],
+            correctAnswer: '告诉我就是了。',
+            explanationVi: '……，就是了 ở cuối câu mang nghĩa “cứ… là xong”.'
           }
         ]
       }
@@ -2394,587 +2601,576 @@ export const HSK4_ROADMAP_TRACK: RoadmapTrack = {
     {
       id: 'rm-hsk4-m2',
       order: 2,
-      title: 'Cột mốc 2: Nhượng bộ giả thiết, tăng tiến & lựa chọn',
-      summary: 'Vận dụng sắc sảo 即使...也..., 不仅...而且..., 与其...不如... và 一方面...另一方面... trong tranh luận.',
+      title: 'Cột mốc 2: Bài 5 – Bài 7 (Ẩm thực, sức khỏe & công sở)',
+      summary: 'Giao tiếp tự tin trên bàn ăn, tại bệnh viện và trong văn phòng bằng 至少, 够, ……得厉害, 有什么好×的, 在……方面 và 既然……，就…….',
       days: [
         {
           id: 'rm-hsk4-d5',
           dayNumber: 5,
-          title: 'Giả thiết nhượng bộ với 即使...也...',
-          theme: 'Bản lĩnh & dự phòng rủi ro',
-          estimatedMinutes: 30,
+          title: 'Bài 5: “不怕辣”和“怕不辣” — Ẩm thực cay & Chữ Hán',
+          theme: 'Văn hóa ẩm thực Trung Quốc & vị giác',
+          estimatedMinutes: 25,
           words: [
             {
               id: 'rm-hsk4-d5-w1',
-              hanzi: '即使',
-              pinyin: 'jíshǐ',
-              meaning: 'cho dù, ngay cả khi',
-              partOfSpeech: 'Liên từ',
+              hanzi: '至少',
+              pinyin: 'zhìshǎo',
+              meaning: 'ít nhất; tối thiểu',
+              partOfSpeech: 'Phó từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '即使明天天气不好，我们也要按计划举行。',
-              examplePinyin: 'Jíshǐ míngtiān tiānqì bù hǎo, wǒmen yě yào àn jìhuà jǔxíng.',
-              exampleMeaning: 'Cho dù ngày mai thời tiết không tốt, chúng ta cũng sẽ tổ chức đúng kế hoạch.',
-              contextNotes: 'Nêu giả thiết chưa xảy ra hoặc tình huống cực đoan.'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '你来中国至少两个月了。',
+              examplePinyin: 'Nǐ lái Zhōngguó zhìshǎo liǎng gè yuè le.',
+              exampleMeaning: 'Bạn đến Trung Quốc ít nhất hai tháng rồi.',
+              contextNotes: 'Dùng để nêu giới hạn tối thiểu.'
             },
             {
               id: 'rm-hsk4-d5-w2',
-              hanzi: '失败',
-              pinyin: 'shībài',
-              meaning: 'thất bại',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '专门',
+              pinyin: 'zhuānmén',
+              meaning: 'chuyên; chuyên môn',
+              partOfSpeech: 'Phó từ/Tính từ',
               hskLevel: 'HSK4',
-              category: 'Phát triển bản thân',
-              exampleSentence: '即使暂时失败了，也能从中积累经验。',
-              examplePinyin: 'Jíshǐ zànshí shībài le, yě néng cóngzhōng jīlěi jīngyàn.',
-              exampleMeaning: 'Cho dù tạm thời thất bại, cũng có thể tích lũy kinh nghiệm từ đó.',
-              contextNotes: 'Đối nghĩa với 成功.'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '这道菜是我专门为你做的。',
+              examplePinyin: 'Zhè dào cài shì wǒ zhuānmén wèi nǐ zuò de.',
+              exampleMeaning: 'Món này tôi làm riêng cho bạn đấy.',
+              contextNotes: 'Nhấn mạnh mục đích dành riêng.'
             },
             {
               id: 'rm-hsk4-d5-w3',
-              hanzi: '理性',
-              pinyin: 'lǐxìng',
-              meaning: 'lý trí, tỉnh táo',
-              partOfSpeech: 'Tính từ / Danh từ',
+              hanzi: '道',
+              pinyin: 'dào',
+              meaning: 'món (lượng từ cho món ăn)',
+              partOfSpeech: 'Lượng từ',
               hskLevel: 'HSK4',
-              category: 'Tư duy',
-              exampleSentence: '遇到争执时，保持理性更容易解决问题。',
-              examplePinyin: 'Yùdào zhēngzhí shí, bǎochí lǐxìng gèng róngyì jiějué wèntí.',
-              exampleMeaning: 'Khi gặp tranh cãi, giữ sự lý trí sẽ dễ giải quyết vấn đề hơn.',
-              contextNotes: 'Thường đi cùng 理性思考 (tư duy lý trí), 理性消费.'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '这道水煮鱼味道非常不错。',
+              examplePinyin: 'Zhè dào Shuǐzhǔyú wèidào fēicháng búcuò.',
+              exampleMeaning: 'Món cá luộc Tứ Xuyên này vị rất ngon.',
+              contextNotes: 'Lượng từ riêng cho món ăn.'
             },
             {
               id: 'rm-hsk4-d5-w4',
-              hanzi: '珍惜',
-              pinyin: 'zhēnxī',
-              meaning: 'trân trọng, quý trọng',
-              partOfSpeech: 'Động từ',
+              hanzi: '顺序',
+              pinyin: 'shùnxù',
+              meaning: 'thứ tự; trình tự',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Tình cảm',
-              exampleSentence: '我们要学会珍惜时间以及身边的朋友。',
-              examplePinyin: 'Wǒmen yào xuéhuì zhēnxī shíjiān yǐjí shēnbiān de péngyou.',
-              exampleMeaning: 'Chúng ta cần học cách trân trọng thời gian và bạn bè xung quanh.',
-              contextNotes: 'Hay ghép với 珍惜机会 (trân trọng cơ hội).'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '相同的字，顺序一换，意思就变了。',
+              examplePinyin: 'Xiāngtóng de zì, shùnxù yí huàn, yìsi jiù biàn le.',
+              exampleMeaning: 'Những chữ giống nhau đổi thứ tự là đổi nghĩa ngay.',
+              contextNotes: 'Hay ghép: 按照顺序 (theo thứ tự).'
             },
             {
               id: 'rm-hsk4-d5-w5',
-              hanzi: '后果',
-              pinyin: 'hòuguǒ',
-              meaning: 'hậu quả',
-              partOfSpeech: 'Danh từ',
+              hanzi: '够',
+              pinyin: 'gòu',
+              meaning: 'đủ; thật sự đủ',
+              partOfSpeech: 'Phó từ/Động từ',
               hskLevel: 'HSK4',
-              category: 'Đánh giá',
-              exampleSentence: '做决定之前，必须先考虑清楚可能的后果。',
-              examplePinyin: 'Zuò juédìng zhīqián, bìxū xiān kǎolǜ qīngchu kěnéng de hòuguǒ.',
-              exampleMeaning: 'Trước khi quyết định, bắt buộc phải cân nhắc kỹ hậu quả có thể xảy ra.',
-              contextNotes: 'Thường mang sắc thái tiêu cực: 承担后果.'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '你的中文水平够高的！',
+              examplePinyin: 'Nǐ de Zhōngwén shuǐpíng gòu gāo de!',
+              exampleMeaning: 'Trình độ tiếng Trung của cậu cao đủ rồi đấy!',
+              contextNotes: 'Vừa là động từ vừa là phó từ mức độ.'
             },
             {
               id: 'rm-hsk4-d5-w6',
-              hanzi: '勇敢',
-              pinyin: 'yǒnggǎn',
-              meaning: 'dũng cảm, mạnh dạn',
-              partOfSpeech: 'Tính từ',
+              hanzi: '达到',
+              pinyin: 'dádào',
+              meaning: 'đạt tới; đạt được',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Tính cách',
-              exampleSentence: '即使心里有点害怕，他依然勇敢地站了出来。',
-              examplePinyin: 'Jíshǐ xīnlǐ yǒudiǎn hàipà, tā yīrán yǒnggǎn de zhàn le chūlái.',
-              exampleMeaning: 'Cho dù trong lòng hơi sợ, anh ấy vẫn dũng cảm đứng ra.',
-              contextNotes: 'Hay dùng làm trạng ngữ trước động từ: 勇敢面对.'
+              category: 'HSK 4 (3.0) · Bài 05',
+              exampleSentence: '我的水平还达不到“怕不辣”。',
+              examplePinyin: 'Wǒ de shuǐpíng hái dábúdào “pà bú là”.',
+              exampleMeaning: 'Trình độ tôi vẫn chưa đạt tới mức “sợ không cay”.',
+              contextNotes: 'Thường đi với 水平, 标准, 目标.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d5-g1',
-              pattern: '即使 + Tình huống giả định，S + 也 + Kết quả không đổi',
-              title: 'Nhượng bộ giả thiết với 即使...也...',
-              explanationVi: 'Tương đương "cho dù... cũng...". Dùng để đưa ra một giả thiết bất lợi hoặc cực đoan nhất nhằm nhấn mạnh rằng kết quả hay quyết tâm ở vế sau vẫn không thay đổi.',
+              pattern: '至少 + Số lượng / Mệnh đề khẳng định',
+              title: 'Phó từ chỉ phạm vi “至少” (ít nhất, tối thiểu)',
+              explanationVi: 'Nhấn mạnh con số hoặc mức độ nhỏ nhất có thể đạt tới. Trái nghĩa với 至少 là 至多 (nhiều nhất, tối đa).',
               examples: [
                 {
-                  hanzi: '即使只有百分之一的希望，我们也要试一试。',
-                  pinyin: 'Jíshǐ zhǐyǒu bǎi fēn zhī yī de xīwàng, wǒmen yě yào shì yí shì.',
-                  meaning: 'Cho dù chỉ có một phần trăm hy vọng, chúng ta cũng phải thử một lần.'
+                  hanzi: '家月，你来中国至少两个月了，习惯吃中餐了吗？',
+                  pinyin: 'Jiāyuè, nǐ lái Zhōngguó zhìshǎo liǎng gè yuè le, xíguàn chī Zhōngcān le ma?',
+                  meaning: 'Gia Nguyệt, em sang Trung Quốc ít nhất hai tháng rồi, quen ăn đồ Trung chưa?'
                 },
                 {
-                  hanzi: '即使再忙，每天也应该抽时间陪家人聊聊天。',
-                  pinyin: 'Jíshǐ zài máng, měitiān yě yīnggāi chōu shíjiān péi jiārén liáo liáotiān.',
-                  meaning: 'Cho dù bận đến mấy, mỗi ngày cũng nên dành thời gian trò chuyện với gia đình.'
+                  hanzi: '每天至少要锻炼三十分钟，身体才会更健康。',
+                  pinyin: 'Měitiān zhìshǎo yào duànliàn sānshí fēnzhōng, shēntǐ cái huì gèng jiànkāng.',
+                  meaning: 'Mỗi ngày ít nhất phải tập thể dục 30 phút thì cơ thể mới khỏe hơn.'
                 }
               ],
-              examTrapVi: 'Trong HSK 4, cặp chuẩn của 即使 là 也 (không dùng 但是 hay 可是). Khi câu nêu sự việc đã thực sự xảy ra rồi, phải ưu tiên 尽管 thay vì 即使.',
+              examTrapVi: 'Không dùng 至少 trước câu phủ định đơn thuần kiểu 至少他没去 (phải dùng 至少 nêu mặt tối thiểu còn giữ lại).',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d5-g1-q1',
-                  prompt: 'Điền từ nối đúng cặp: "___工资不高，我___愿意在这里积累经验。"',
-                  options: ['即使...也', '尽管...就', '既然...也', '无论...就'],
-                  correctAnswer: '即使...也',
-                  explanationVi: 'Cặp liên từ chuẩn luôn là 即使...也....'
+                  prompt: 'Điền từ đúng: "去机场路上很堵，我们___要提前一个小时出发。"',
+                  options: ['至少', '不过', '偶尔', '甚至'],
+                  correctAnswer: '至少',
+                  explanationVi: 'Cần nhấn mạnh khoảng thời gian tối thiểu trước khi khởi hành.'
                 },
                 {
                   id: 'rm-hsk4-d5-g1-q2',
-                  prompt: 'Từ nào chỉ sự tỉnh táo, sáng suốt khi suy xét?',
-                  options: ['后果', '失败', '理性', '珍惜'],
-                  correctAnswer: '理性',
-                  explanationVi: '理性 mang nghĩa lý trí, tỉnh táo.'
+                  prompt: 'Từ trái nghĩa với 至少 là:',
+                  options: ['至多', '不够', '既然', '及时'],
+                  correctAnswer: '至多',
+                  explanationVi: '至少 = ít nhất; 至多 = nhiều nhất.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d5-g2',
+              pattern: '够 + Adj + (的) / 不够 + Adj',
+              title: 'Phó từ và động từ “够” (đủ, thật sự…)',
+              explanationVi: 'Làm động từ nghĩa là đạt đủ số lượng (够了/不够). Làm phó từ đứng trước tính từ (够高的、够热的) diễn tả mức độ rất cao, ấn tượng hoặc đạt tiêu chuẩn.',
+              examples: [
+                {
+                  hanzi: '你的中文水平够高的，这都听懂了！',
+                  pinyin: 'Nǐ de Zhōngwén shuǐpíng gòu gāo de, zhè dōu tīngdǒng le!',
+                  meaning: 'Trình độ tiếng Trung của cậu cao đủ rồi đấy, câu này cũng hiểu!'
+                },
+                {
+                  hanzi: '怕不辣是担心菜还不够辣呢。',
+                  pinyin: 'Pà bú là shì dānxīn cài hái búgòu là ne.',
+                  meaning: 'Sợ không cay là lo món ăn vẫn chưa đủ cay đấy.'
+                }
+              ],
+              examTrapVi: 'Không thêm 很 giữa 够 và tính từ (sai: 够很高; đúng: 够高).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d5-g2-q1',
+                  prompt: 'Chọn câu đúng với phó từ 够:',
+                  options: ['今天天气够冷的。', '今天天气够很冷的。', '今天天气很够冷的。', '今天天气不够很冷。'],
+                  correctAnswer: '今天天气够冷的。',
+                  explanationVi: '够 trực tiếp đứng trước tính từ, không kèm 很.'
+                },
+                {
+                  id: 'rm-hsk4-d5-g2-q2',
+                  prompt: 'Câu “这些钱够买两张票” có 够 đóng vai trò là:',
+                  options: ['Động từ', 'Liên từ', 'Đại từ', 'Giới từ'],
+                  correctAnswer: 'Động từ',
+                  explanationVi: '够 + cụm động từ 买两张票 mang nghĩa “đủ để mua”.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Nghe hội thoại mẫu',
-            description: 'Luyện nghe cách trao đổi dự phòng kế hoạch và giữ bình tĩnh trước rủi ro.',
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại mời khách ăn tối và bàn về độ cay của món ăn Trung Hoa.',
             targetTab: 'conversation',
-            conversationMode: 'dialogues'
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b05'
           }
         },
         {
           id: 'rm-hsk4-d6',
           dayNumber: 6,
-          title: 'Tăng tiến chuyên nghiệp bằng 不仅...而且...',
-          theme: 'Hiệu quả công việc & môi trường',
+          title: 'Bài 6: 我陪你去看病 — Đi khám bệnh ở Trung Quốc',
+          theme: 'Bệnh viện, triệu chứng & thủ tục đăng ký khám',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d6-w1',
-              hanzi: '不仅',
-              pinyin: 'bùjǐn',
-              meaning: 'không chỉ, không những',
-              partOfSpeech: 'Liên từ',
+              hanzi: '咳嗽',
+              pinyin: 'késou',
+              meaning: 'ho',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '这种新方法不仅省时间，而且能减少错误。',
-              examplePinyin: 'Zhè zhǒng xīn fāngfǎ bùjǐn shěng shíjiān, érqiě néng jiǎnshǎo cuòwù.',
-              exampleMeaning: 'Phương pháp mới này không chỉ tiết kiệm thời gian mà còn giảm sai sót.',
-              contextNotes: 'Phiên bản trang trọng hơn của 不但, rất hay gặp trong bài đọc HSK 4.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '她感冒了，还一直咳嗽。',
+              examplePinyin: 'Tā gǎnmào le, hái yìzhí késou.',
+              exampleMeaning: 'Cô ấy bị cảm rồi, lại còn ho suốt.',
+              contextNotes: 'Kèm theo triệu chứng: 发烧, 流鼻涕.'
             },
             {
               id: 'rm-hsk4-d6-w2',
-              hanzi: '效率',
-              pinyin: 'xiàolǜ',
-              meaning: 'hiệu suất, năng suất',
-              partOfSpeech: 'Danh từ',
+              hanzi: '严重',
+              pinyin: 'yánzhòng',
+              meaning: 'nghiêm trọng',
+              partOfSpeech: 'Tính từ',
               hskLevel: 'HSK4',
-              category: 'Công việc',
-              exampleSentence: '合理安排任务能大幅提高工作效率。',
-              examplePinyin: 'Hélǐ ānpái rènwu néng dàfú tígāo gōngzuò xiàolǜ.',
-              exampleMeaning: 'Sắp xếp công việc hợp lý có thể nâng cao đáng kể hiệu suất làm việc.',
-              contextNotes: 'Thường đi kèm 提高效率, 效率高/低.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '病得挺严重的，最好赶快去医院。',
+              examplePinyin: 'Bìng de tǐng yánzhòng de, zuìhǎo gǎnkuài qù yīyuàn.',
+              exampleMeaning: 'Ốm khá nặng đấy, tốt nhất mau đi bệnh viện.',
+              contextNotes: 'Dùng cho bệnh tật, hậu quả, vấn đề.'
             },
             {
               id: 'rm-hsk4-d6-w3',
-              hanzi: '质量',
-              pinyin: 'zhìliàng',
-              meaning: 'chất lượng',
-              partOfSpeech: 'Danh từ',
+              hanzi: '厉害',
+              pinyin: 'lìhai',
+              meaning: 'nghiêm trọng; dữ dội; lợi hại',
+              partOfSpeech: 'Tính từ',
               hskLevel: 'HSK4',
-              category: 'Kinh doanh',
-              exampleSentence: '这家工厂不仅产量大，而且产品质量很稳定。',
-              examplePinyin: 'Zhè jiā gōngchǎng bùjǐn chǎnliàng dà, érqiě chǎnpǐn zhìliàng hěn wěndìng.',
-              exampleMeaning: 'Nhà máy này không chỉ sản lượng lớn mà chất lượng sản phẩm còn rất ổn định.',
-              contextNotes: 'Cụm hay dùng: 保证质量 (đảm bảo chất lượng), 生活质量.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '她一直咳嗽，咳得很厉害。',
+              examplePinyin: 'Tā yìzhí késou, ké de hěn lìhai.',
+              exampleMeaning: 'Cô ấy ho suốt, ho rất nặng.',
+              contextNotes: 'Dùng làm bổ ngữ mức độ sau 得.'
             },
             {
               id: 'rm-hsk4-d6-w4',
-              hanzi: '经验',
-              pinyin: 'jīngyàn',
-              meaning: 'kinh nghiệm',
-              partOfSpeech: 'Danh từ',
+              hanzi: '陪',
+              pinyin: 'péi',
+              meaning: 'đi cùng; đồng hành',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Công việc',
-              exampleSentence: '实习不仅能学到知识，还能积累实战经验。',
-              examplePinyin: 'Shíxí bùjǐn néng xué dào zhīshi, hái néng jīlěi shízhàn jīngyàn.',
-              exampleMeaning: 'Thực tập không chỉ học được kiến thức mà còn tích lũy được kinh nghiệm thực tế.',
-              contextNotes: 'Động từ thường đi kèm: 积累经验, 分享经验.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '我陪你一起去医院，还能帮你翻译。',
+              examplePinyin: 'Wǒ péi nǐ yìqǐ qù yīyuàn, hái néng bāng nǐ fānyì.',
+              exampleMeaning: 'Mình đi cùng cậu tới bệnh viện, còn giúp phiên dịch.',
+              contextNotes: 'Cấu trúc: 陪 + người + động từ.'
             },
             {
               id: 'rm-hsk4-d6-w5',
-              hanzi: '节约',
-              pinyin: 'jiéyuē',
-              meaning: 'tiết kiệm (tài nguyên, điện nước, chi phí)',
-              partOfSpeech: 'Động từ',
+              hanzi: '翻译',
+              pinyin: 'fānyì',
+              meaning: 'phiên dịch; người phiên dịch',
+              partOfSpeech: 'Động từ/Danh từ',
               hskLevel: 'HSK4',
-              category: 'Môi trường',
-              exampleSentence: '骑车上班不仅环保，而且节约交通费用。',
-              examplePinyin: 'Qíchē shàngbān bùjǐn huánbǎo, érqiě jiéyuē jiāotōng fèiyòng.',
-              exampleMeaning: 'Đạp xe đi làm không chỉ bảo vệ môi trường mà còn tiết kiệm chi phí đi lại.',
-              contextNotes: 'Hay ghép: 节约用水, 节约能源.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '他在医院帮朋友做中文翻译。',
+              examplePinyin: 'Tā zài yīyuàn bāng péngyou zuò Zhōngwén fānyì.',
+              exampleMeaning: 'Anh ấy giúp bạn phiên dịch tiếng Trung ở bệnh viện.',
+              contextNotes: 'Vừa là động từ vừa là danh từ.'
             },
             {
               id: 'rm-hsk4-d6-w6',
-              hanzi: '环保',
-              pinyin: 'huánbǎo',
-              meaning: 'bảo vệ môi trường, thân thiện môi trường',
-              partOfSpeech: 'Tính từ / Danh từ',
+              hanzi: '挂号',
+              pinyin: 'guàhào',
+              meaning: 'đăng ký khám bệnh',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Môi trường',
-              exampleSentence: '越来越多人开始选择环保的包装材料。',
-              examplePinyin: 'Yuèláiyuè duō rén kāishǐ xuǎnzé huánbǎo de bāozhuāng cáiliào.',
-              exampleMeaning: 'Càng ngày càng nhiều người bắt đầu chọn vật liệu đóng gói thân thiện môi trường.',
-              contextNotes: 'Viết tắt của 环境保护.'
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '请拿着护照去大厅挂号。',
+              examplePinyin: 'Qǐng ná zhe hùzhào qù dàtīng guàhào.',
+              exampleMeaning: 'Xin cầm hộ chiếu ra sảnh đăng ký khám.',
+              contextNotes: 'Cụm cố định: 排队挂号.'
+            },
+            {
+              id: 'rm-hsk4-d6-w7',
+              hanzi: '排队',
+              pinyin: 'páiduì',
+              meaning: 'xếp hàng',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 06',
+              exampleSentence: '今天医院人很多，需要排队。',
+              examplePinyin: 'Jīntiān yīyuàn rén hěn duō, xūyào páiduì.',
+              exampleMeaning: 'Hôm nay bệnh viện đông lắm, cần xếp hàng.',
+              contextNotes: 'Động từ ly hợp: 排了半个小时的队.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d6-g1',
-              pattern: 'S + 不仅 + A，而且 / 还 / 也 + B',
-              title: 'Liên từ tăng tiến 不仅...而且...',
-              explanationVi: 'Diễn đạt hai ý bổ trợ cùng chiều với sắc thái trang trọng hơn 不但...而且.... Thường dùng trong báo cáo, bài đọc hiểu, bình luận và trình bày ưu điểm sản phẩm.',
+              pattern: 'V / Adj + 得 + (很) + 厉害',
+              title: 'Bổ ngữ mức độ với tính từ “厉害”',
+              explanationVi: 'Ngoài nghĩa khen “giỏi giang”, khi đứng sau 得 trong HSK 4, 厉害 biểu thị mức độ nghiêm trọng, dữ dội hoặc vượt quá bình thường (đau dữ dội, ho nặng, nóng gay gắt).',
               examples: [
                 {
-                  hanzi: '绿色出行不仅能节约开支，而且有益于健康。',
-                  pinyin: 'Lǜsè chūxíng bùjǐn néng jiéyuē kāizhī, érqiě yǒuyì yú jiànkāng.',
-                  meaning: 'Di chuyển xanh không chỉ tiết kiệm chi tiêu mà còn có lợi cho sức khỏe.'
+                  hanzi: '我一直咳嗽，咳得很厉害。',
+                  pinyin: 'Wǒ yìzhí késou, ké de hěn lìhai.',
+                  meaning: 'Mình ho liên tục, ho dữ dội lắm.'
                 },
                 {
-                  hanzi: '不仅年轻人喜欢网购，而且不少老年人也学会了。',
-                  pinyin: 'Bùjǐn niánqīngrén xǐhuan wǎnggòu, érqiě bùshǎo lǎoniánrén yě xuéhuì le.',
-                  meaning: 'Không chỉ người trẻ thích mua sắm online mà không ít người lớn tuổi cũng đã học được.'
+                  hanzi: '今天外面风刮得厉害，出门多穿点儿。',
+                  pinyin: 'Jīntiān wàimian fēng guā de lìhai, chūmén duō chuān diǎnr.',
+                  meaning: 'Hôm nay ngoài trời gió thổi mạnh lắm, ra ngoài nhớ mặc thêm áo.'
                 }
               ],
-              examTrapVi: 'Kiểm tra kỹ chủ ngữ: khi cả hai vế đều nói về một đối tượng duy nhất, 不仅 bắt buộc đứng sau chủ ngữ.',
+              examTrapVi: 'Chú ý phát âm thanh nhẹ lìhai (không đọc thanh 4 ở hai).',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d6-g1-q1',
-                  prompt: 'Chọn câu đúng vị trí từ 不仅:',
-                  options: [
-                    '不仅这款软件好用，而且免费。',
-                    '这款软件不仅好用，而且免费。',
-                    '这款软件好用不仅，而且免费。',
-                    '而且这款软件好用，不仅免费。'
-                  ],
-                  correctAnswer: '这款软件不仅好用，而且免费。',
-                  explanationVi: 'Chủ ngữ chung 这款软件 phải đặt trước 不仅.'
+                  prompt: 'Câu nào dùng 厉害 để tả mức độ bệnh nặng?',
+                  options: ['他头疼得厉害。', '他中文说得很厉害。', '这个软件很厉害。', '他是个厉害的医生。'],
+                  correctAnswer: '他头疼得厉害。',
+                  explanationVi: 'Cấu trúc V/Adj + 得 + 厉害 diễn tả mức độ dữ dội của triệu chứng.'
                 },
                 {
                   id: 'rm-hsk4-d6-g1-q2',
-                  prompt: 'Từ nào mang nghĩa "năng suất, hiệu suất"?',
-                  options: ['质量', '效率', '经验', '环保'],
-                  correctAnswer: '效率',
-                  explanationVi: '效率 là hiệu suất; 质量 là chất lượng.'
+                  prompt: 'Trong cụm “咳得很厉害”, chữ 得 đóng vai trò gì?',
+                  options: [
+                    'Trợ từ kết cấu nối bổ ngữ mức độ',
+                    'Động từ năng nguyện',
+                    'Phó từ thời gian',
+                    'Giới từ chỉ phương thức'
+                  ],
+                  correctAnswer: 'Trợ từ kết cấu nối bổ ngữ mức độ',
+                  explanationVi: '得 nối động từ 咳 với bổ ngữ mức độ 很厉害.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d6-g2',
+              pattern: '（没）有什么 + (好) + V / Adj + 的',
+              title: 'Cấu trúc cố định “（没）有什么（好）×的”',
+              explanationVi: 'Dùng câu hỏi tu từ 有什么好×的 hoặc câu trần thuật 没有什么好×的 để diễn tả “chẳng có gì đáng để… đâu” (khuyên người nghe đừng khách sáo, đừng lo lắng hoặc đánh giá bình thường).',
+              examples: [
+                {
+                  hanzi: '你跟我有什么好客气的。',
+                  pinyin: 'Nǐ gēn wǒ yǒu shénme hǎo kèqi de.',
+                  meaning: 'Cậu với mình thì có gì đâu mà khách sáo.'
+                },
+                {
+                  hanzi: '这件事没有什么好担心的，很快就会解决。',
+                  pinyin: 'Zhè jiàn shì méiyǒu shénme hǎo dānxīn de, hěn kuài jiù huì jiějué.',
+                  meaning: 'Chuyện này chẳng có gì đáng lo cả, sẽ sớm giải quyết thôi.'
+                }
+              ],
+              examTrapVi: 'Ở cuối cấu trúc thường giữ 的 để nhấn mạnh giọng điệu khẳng định/tu từ tự nhiên.',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d6-g2-q1',
+                  prompt: 'Ý thật của câu “这么小的问题有什么好紧张的？” là:',
+                  options: [
+                    'Không cần phải căng thẳng',
+                    'Phải rất căng thẳng',
+                    'Đang hỏi nguyên nhân căng thẳng',
+                    'Vấn đề quá nghiêm trọng'
+                  ],
+                  correctAnswer: 'Không cần phải căng thẳng',
+                  explanationVi: 'Câu hỏi tu từ này mang nghĩa phủ định: không đáng căng thẳng.'
+                },
+                {
+                  id: 'rm-hsk4-d6-g2-q2',
+                  prompt: 'Điền từ hoàn chỉnh: "咱们是老朋友了，___客气的。"',
+                  options: ['有什么好', '至少', '否则', '不管'],
+                  correctAnswer: '有什么好',
+                  explanationVi: 'Khớp đúng ngữ cảnh khuyên bạn thân đừng khách sáo.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện đề đọc hiểu',
-            description: 'Thực hành chọn câu nối tăng tiến và phân biệt ngữ cảnh 不仅 với 不但.',
-            targetTab: 'exam'
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại gọi điện nhờ giúp đỡ khi bị ốm và đăng ký khám ở bệnh viện.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b06'
           }
         },
         {
           id: 'rm-hsk4-d7',
           dayNumber: 7,
-          title: 'Cân nhắc hơn thua với 与其...不如...',
-          theme: 'Chủ động hành động & thay đổi',
+          title: 'Bài 7: 在工作中学习 — Khảo sát thị trường & Công tác',
+          theme: 'Báo cáo công việc, khảo sát & giao tiếp khách hàng',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d7-w1',
-              hanzi: '与其',
-              pinyin: 'yǔqí',
-              meaning: 'thay vì, thà rằng',
-              partOfSpeech: 'Liên từ',
+              hanzi: '调查',
+              pinyin: 'diàochá',
+              meaning: 'điều tra; khảo sát',
+              partOfSpeech: 'Động từ/Danh từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '与其在这里等待，不如主动联系对方。',
-              examplePinyin: 'Yǔqí zài zhèlǐ děngdài, bùrú zhǔdòng liánxì duìfāng.',
-              exampleMeaning: 'Thay vì chờ đợi ở đây, chi bằng chủ động liên hệ đối phương.',
-              contextNotes: 'Luôn đi cặp với 不如 để nhấn mạnh phương án sau tối ưu hơn.'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '我们在做新产品的市场调查。',
+              examplePinyin: 'Wǒmen zài zuò xīn chǎnpǐn de shìchǎng diàochá.',
+              exampleMeaning: 'Chúng tôi đang khảo sát thị trường cho sản phẩm mới.',
+              contextNotes: 'Hay ghép: 市场调查, 调查结果.'
             },
             {
               id: 'rm-hsk4-d7-w2',
-              hanzi: '抱怨',
-              pinyin: 'bàoyuàn',
-              meaning: 'phàn nàn, than phiền',
-              partOfSpeech: 'Động từ',
+              hanzi: '计划',
+              pinyin: 'jìhuà',
+              meaning: 'kế hoạch; lên kế hoạch',
+              partOfSpeech: 'Danh từ/Động từ',
               hskLevel: 'HSK4',
-              category: 'Cảm xúc',
-              exampleSentence: '与其抱怨环境不好，不如先提升自己。',
-              examplePinyin: 'Yǔqí bàoyuàn huánjìng bù hǎo, bùrú xiān tíshēng zìjǐ.',
-              exampleMeaning: 'Thay vì phàn nàn hoàn cảnh không tốt, thà nâng cao bản thân trước.',
-              contextNotes: 'Dùng cho thái độ kêu ca, bất mãn kéo dài.'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '请提前把调查计划发到我邮箱。',
+              examplePinyin: 'Qǐng tíqián bǎ diàochá jìhuà fā dào wǒ yóuxiāng.',
+              exampleMeaning: 'Xin gửi trước kế hoạch khảo sát vào email tôi.',
+              contextNotes: 'Vừa là danh từ vừa là động từ.'
             },
             {
               id: 'rm-hsk4-d7-w3',
-              hanzi: '主动',
-              pinyin: 'zhǔdòng',
-              meaning: 'chủ động',
-              partOfSpeech: 'Tính từ / Phó từ',
+              hanzi: '细心',
+              pinyin: 'xìxīn',
+              meaning: 'cẩn thận; tỉ mỉ',
+              partOfSpeech: 'Tính từ',
               hskLevel: 'HSK4',
-              category: 'Thái độ',
-              exampleSentence: '他在团队里总是主动帮忙解决难题。',
-              examplePinyin: 'Tā zài tuánduì lǐ zǒngshì zhǔdòng bāngmáng jiějué nántí.',
-              exampleMeaning: 'Trong nhóm, anh ấy luôn chủ động giúp giải quyết vấn đề khó.',
-              contextNotes: 'Trái nghĩa với 被动 (bị động).'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '做调查的时候要细心，别漏掉重要信息。',
+              examplePinyin: 'Zuò diàochá de shíhou yào xìxīn, bié lòudiào zhòngyào xìnxī.',
+              exampleMeaning: 'Lúc khảo sát phải tỉ mỉ, đừng bỏ sót thông tin quan trọng.',
+              contextNotes: 'Trái nghĩa với 粗心 (cẩu thả).'
             },
             {
               id: 'rm-hsk4-d7-w4',
-              hanzi: '浪费',
-              pinyin: 'làngfèi',
-              meaning: 'lãng phí',
-              partOfSpeech: 'Động từ',
+              hanzi: '客户',
+              pinyin: 'kèhù',
+              meaning: 'khách hàng',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Đời sống',
-              exampleSentence: '不要在无意义的争吵上浪费时间。',
-              examplePinyin: 'Bú yào zài wú yìyì de zhēngchǎo shàng làngfèi shíjiān.',
-              exampleMeaning: 'Đừng lãng phí thời gian vào những cuộc cãi vã vô nghĩa.',
-              contextNotes: 'Hay đi với 浪费时间, 浪费钱, 浪费粮食.'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '要多了解客户的真正想法。',
+              examplePinyin: 'Yào duō liǎojiě kèhù de zhēnzhèng xiǎngfǎ.',
+              exampleMeaning: 'Cần hiểu rõ suy nghĩ thật sự của khách hàng.',
+              contextNotes: 'Từ cốt lõi trong kinh doanh và dịch vụ.'
             },
             {
               id: 'rm-hsk4-d7-w5',
-              hanzi: '改变',
-              pinyin: 'gǎibiàn',
-              meaning: 'thay đổi',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '出差',
+              pinyin: 'chūchāi',
+              meaning: 'đi công tác',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Phát triển bản thân',
-              exampleSentence: '只要开始改变，永远都不算太晚。',
-              examplePinyin: 'Zhǐyào kāishǐ gǎibiàn, yǒngyuǎn dōu bú suàn tài wǎn.',
-              exampleMeaning: 'Chỉ cần bắt đầu thay đổi thì không bao giờ là quá muộn.',
-              contextNotes: 'Dùng với 改变计划, 改变习惯, 做出改变.'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '下周经理让我去上海出差四天。',
+              examplePinyin: 'Xià zhōu jīnglǐ ràng wǒ qù Shànghǎi chūchāi sì tiān.',
+              exampleMeaning: 'Tuần sau giám đốc cử tôi đi Thượng Hải công tác 4 ngày.',
+              contextNotes: 'Động từ ly hợp: 出一次差.'
             },
             {
               id: 'rm-hsk4-d7-w6',
-              hanzi: '行动',
-              pinyin: 'xíngdòng',
-              meaning: 'hành động',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '经验',
+              pinyin: 'jīngyàn',
+              meaning: 'kinh nghiệm',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Hành động',
-              exampleSentence: '光有想法不够，必须立刻付出行动。',
-              examplePinyin: 'Guāng yǒu xiǎngfǎ búgòu, bìxū lìkè fùchū xíngdòng.',
-              exampleMeaning: 'Chỉ có ý tưởng là chưa đủ, phải lập tức hành động.',
-              contextNotes: 'Cụm hay gặp: 采取行动 (triển khai hành động).'
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '你在这方面有什么经验吗？',
+              examplePinyin: 'Nǐ zài zhè fāngmiàn yǒu shénme jīngyàn ma?',
+              exampleMeaning: 'Bạn có kinh nghiệm gì về mảng này không?',
+              contextNotes: 'Cụm hay dùng: 积累经验.'
+            },
+            {
+              id: 'rm-hsk4-d7-w7',
+              hanzi: '便于',
+              pinyin: 'biànyú',
+              meaning: 'thuận tiện cho; dễ dàng cho',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 07',
+              exampleSentence: '提前准备问题，便于和客户交流。',
+              examplePinyin: 'Tíqián zhǔnbèi wèntí, biànyú hé kèhù jiāoliú.',
+              exampleMeaning: 'Chuẩn bị câu hỏi trước giúp tiện trao đổi với khách.',
+              contextNotes: 'Từ văn viết trang trọng, nghĩa là thuận tiện cho.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d7-g1',
-              pattern: '与其 + Phương án không chọn，不如 + Phương án khuyên chọn',
-              title: 'So sánh và khuyên chọn với 与其...不如...',
-              explanationVi: 'Dùng khi cân nhắc hai lựa chọn, trong đó người nói bác bỏ phương án sau 与其 và nghiêng hẳn về phương án tốt hơn sau 不如.',
+              pattern: '在 + Danh từ / Cụm từ + 方面',
+              title: 'Cấu trúc cố định “在……方面”',
+              explanationVi: 'Giới thiệu lĩnh vực, khía cạnh hoặc phạm vi của một nhận xét, ưu điểm hay vấn đề. Rất thường xuyên xuất hiện trong báo cáo công việc và bài đọc HSK 4.',
               examples: [
                 {
-                  hanzi: '与其打车堵在路上，不如坐地铁更快。',
-                  pinyin: 'Yǔqí dǎchē dǔ zài lùshàng, bùrú zuò dìtiě gèng kuài.',
-                  meaning: 'Thay vì bắt taxi kẹt xe trên đường, đi tàu điện ngầm còn nhanh hơn.'
+                  hanzi: '在内容方面，您觉得有需要改的吗？',
+                  pinyin: 'Zài nèiróng fāngmiàn, nín juéde yǒu xūyào gǎi de ma?',
+                  meaning: 'Về mặt nội dung, chị thấy có chỗ nào cần sửa không ạ?'
                 },
                 {
-                  hanzi: '与其担心未来的结果，不如专注眼前的每一步。',
-                  pinyin: 'Yǔqí dānxīn wèilái de jiéguǒ, bùrú zhuānzhù yǎnqián de měi yí bù.',
-                  meaning: 'Thay vì lo lắng kết quả tương lai, chi bằng tập trung vào từng bước trước mắt.'
+                  hanzi: '他在管理方面很有经验。',
+                  pinyin: 'Tā zài guǎnlǐ fāngmiàn hěn yǒu jīngyàn.',
+                  meaning: 'Anh ấy rất có kinh nghiệm trong mảng quản lý.'
                 }
               ],
-              examTrapVi: 'Không đảo ngược hai vế! Vế sau 与其 luôn là lựa chọn người nói KHÔNG muốn chọn; vế sau 不如 mới là lựa chọn được đề xuất.',
+              examTrapVi: 'Không lược bỏ 在 khi cụm ở đầu câu làm trạng ngữ chỉ phạm vi, hoặc tránh viết ngược thành 在方面内容.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d7-g1-q1',
-                  prompt: 'Chọn câu khuyên hợp lý:',
-                  options: [
-                    '与其在家浪费时间，不如出去锻炼身体。',
-                    '与其出去锻炼身体，不如在家浪费时间。',
-                    '不如在家浪费时间，与其出去锻炼身体。',
-                    '与其在家浪费时间，而且出去锻炼。'
-                  ],
-                  correctAnswer: '与其在家浪费时间，不如出去锻炼身体。',
-                  explanationVi: 'Phương án nên làm (ra ngoài tập thể dục) phải đặt sau 不如.'
+                  prompt: 'Chọn cụm đúng ngữ pháp:',
+                  options: ['在市场调查方面', '在方面市场调查', '市场调查在方面', '方面在市场调查'],
+                  correctAnswer: '在市场调查方面',
+                  explanationVi: 'Cấu trúc chuẩn luôn là 在 + lĩnh vực + 方面.'
                 },
                 {
                   id: 'rm-hsk4-d7-g1-q2',
-                  prompt: 'Từ trái nghĩa của 主动 là:',
-                  options: ['抱怨', '浪费', '被动', '行动'],
-                  correctAnswer: '被动',
-                  explanationVi: '主动 là chủ động, đối lập với 被动 (bị động).'
+                  prompt: 'Hoàn thành câu: "她___语言学习方面表现得非常出色。"',
+                  options: ['在', '对', '向', '给'],
+                  correctAnswer: '在',
+                  explanationVi: 'Cụm cố định là 在……方面.'
                 }
               ]
-            }
-          ],
-          recommendedPractice: {
-            label: 'Luyện viết lời khuyên',
-            description: 'Tập viết 3 lời khuyên so sánh lựa chọn bằng cấu trúc 与其...不如....',
-            targetTab: 'writing'
-          }
-        },
-        {
-          id: 'rm-hsk4-d8',
-          dayNumber: 8,
-          title: 'Phân tích hai mặt vấn đề bằng 一方面...另一方面...',
-          theme: 'Kinh doanh, hợp tác & cân bằng',
-          estimatedMinutes: 30,
-          words: [
-            {
-              id: 'rm-hsk4-d8-w1',
-              hanzi: '竞争',
-              pinyin: 'jìngzhēng',
-              meaning: 'cạnh tranh',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Kinh doanh',
-              exampleSentence: '一方面市场竞争很激烈，另一方面客户需求也在变化。',
-              examplePinyin: 'Yìfāngmiàn shìchǎng jìngzhēng hěn jīliè, lìng yìfāngmiàn kèhù xūqiú yě zài biànhuà.',
-              exampleMeaning: 'Một mặt cạnh tranh thị trường rất gay gắt, mặt khác nhu cầu khách hàng cũng đang thay đổi.',
-              contextNotes: 'Thường đi với 激烈 (khốc liệt), 竞争对手 (đối thủ cạnh tranh).'
             },
             {
-              id: 'rm-hsk4-d8-w2',
-              hanzi: '合作',
-              pinyin: 'hézuò',
-              meaning: 'hợp tác',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Kinh doanh',
-              exampleSentence: '长期合作能给双方带来稳定收益。',
-              examplePinyin: 'Chángqī hézuò néng gěi shuāngfāng dàilái wěndìng shōuyì.',
-              exampleMeaning: 'Hợp tác lâu dài có thể mang lại lợi ích ổn định cho hai bên.',
-              contextNotes: 'Cụm quen thuộc: 合作伙伴 (đối tác hợp tác).'
-            },
-            {
-              id: 'rm-hsk4-d8-w3',
-              hanzi: '收益',
-              pinyin: 'shōuyì',
-              meaning: 'lợi nhuận, thu lợi',
-              partOfSpeech: 'Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Kinh doanh',
-              exampleSentence: '投资项目一方面收益高，另一方面风险也不小。',
-              examplePinyin: 'Tóuzī xiàngmù yìfāngmiàn shōuyì gāo, lìng yìfāngmiàn fēngxiǎn yě bù xiǎo.',
-              exampleMeaning: 'Dự án đầu tư một mặt sinh lời cao, mặt khác rủi ro cũng không nhỏ.',
-              contextNotes: 'Dùng trong tài chính và đánh giá hiệu quả dự án.'
-            },
-            {
-              id: 'rm-hsk4-d8-w4',
-              hanzi: '风险',
-              pinyin: 'fēngxiǎn',
-              meaning: 'rủi ro',
-              partOfSpeech: 'Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Kinh doanh',
-              exampleSentence: '签合同前要先评估潜在风险。',
-              examplePinyin: 'Qiān hétong qián yào xiān pínggū qiánzài fēngxiǎn.',
-              exampleMeaning: 'Trước khi ký hợp đồng cần đánh giá trước các rủi ro tiềm ẩn.',
-              contextNotes: 'Thường đi với 降低风险 (giảm rủi ro), 承担风险.'
-            },
-            {
-              id: 'rm-hsk4-d8-w5',
-              hanzi: '平衡',
-              pinyin: 'pínghéng',
-              meaning: 'cân bằng',
-              partOfSpeech: 'Động từ / Danh từ / Tính từ',
-              hskLevel: 'HSK4',
-              category: 'Đời sống',
-              exampleSentence: '我们需要学会平衡工作和个人生活。',
-              examplePinyin: 'Wǒmen xūyào xuéhuì pínghéng gōngzuò hé gèrén shēnghuó.',
-              exampleMeaning: 'Chúng ta cần học cách cân bằng công việc và cuộc sống cá nhân.',
-              contextNotes: 'Rất phổ biến trong đề viết và nói HSK 4.'
-            },
-            {
-              id: 'rm-hsk4-d8-w6',
-              hanzi: '发展',
-              pinyin: 'fāzhǎn',
-              meaning: 'phát triển',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Xã hội',
-              exampleSentence: '城市快速发展带来了机遇，也带来了新挑战。',
-              examplePinyin: 'Chéngshì kuàisù fāzhǎn dàilái le jīyù, yě dàilái le xīn tiǎozhàn.',
-              exampleMeaning: 'Thành phố phát triển nhanh mang lại cơ hội, đồng thời cũng mang lại thách thức mới.',
-              contextNotes: 'Hay ghép: 经济发展, 个人发展.'
-            }
-          ],
-          grammarPoints: [
-            {
-              id: 'rm-hsk4-d8-g1',
-              pattern: '一方面 + Mặt 1，另一方面 + Mặt 2',
-              title: 'Trình bày đa chiều với 一方面...另一方面...',
-              explanationVi: 'Dùng khi phân tích song song hai khía cạnh (hai lợi ích, hai lý do, hoặc một ưu điểm và một hạn chế) của cùng một vấn đề. Cực kỳ ghi điểm trong bài thi nói và viết.',
+              id: 'rm-hsk4-d7-g2',
+              pattern: '既然 + Sự thật đã biết，(S) + 就 + Kết luận / Lời khuyên',
+              title: 'Câu phức nhân quả “既然……，就……”',
+              explanationVi: 'Dựa trên một sự thật đã rõ hoặc cả hai bên đều biết để rút ra kết luận, đề xuất hợp lý ở vế sau (khác với 因为 thuần túy nêu nguyên nhân mới).',
               examples: [
                 {
-                  hanzi: '远程办公一方面节省通勤时间，另一方面也考验自律能力。',
-                  pinyin: 'Yuǎnchéng bàngōng yìfāngmiàn jiéshěng tōngqín shíjiān, lìng yìfāngmiàn yě kǎoyàn zìlǜ nénglì.',
-                  meaning: 'Làm việc từ xa một mặt tiết kiệm thời gian đi lại, mặt khác cũng thử thách tính tự giác.'
+                  hanzi: '既然出差时间不长，就要安排好时间。',
+                  pinyin: 'Jìrán chūchāi shíjiān bù cháng, jiù yào ānpái hǎo shíjiān.',
+                  meaning: 'Đã là thời gian công tác không dài thì càng phải sắp xếp tốt thời gian.'
                 },
                 {
-                  hanzi: '他一方面想创业，另一方面又担心风险太大。',
-                  pinyin: 'Tā yìfāngmiàn xiǎng chuàngyè, lìng yìfāngmiàn yòu dānxīn fēngxiǎn tài dà.',
-                  meaning: 'Anh ấy một mặt muốn khởi nghiệp, mặt khác lại lo rủi ro quá lớn.'
+                  hanzi: '既然大家都同意这个计划，我们就开始执行吧。',
+                  pinyin: 'Jìrán dàjiā dōu tóngyì zhège jìhuà, wǒmen jiù kāishǐ zhíxíng ba.',
+                  meaning: 'Đã mọi người đều đồng ý kế hoạch này thì chúng ta bắt đầu làm nhé.'
                 }
               ],
-              examTrapVi: 'Phía sau 另一方面 có thể thêm 也 hoặc 又 cho mạch lạc; không dùng 两方面 ở đầu câu thay cho 一方面.',
+              examTrapVi: 'Không dùng 既然 cho điều giả định chưa xảy ra (nếu là giả định phải dùng 要是/如果).',
               quickQuiz: [
                 {
-                  id: 'rm-hsk4-d8-g1-q1',
-                  prompt: 'Điền cụm nối đúng: "___他想换工作，___又担心新环境不适应。"',
-                  options: ['一方面...另一方面', '与其...不如', '即使...也', '既然...就'],
-                  correctAnswer: '一方面...另一方面',
-                  explanationVi: 'Nêu hai khía cạnh suy nghĩ song song của cùng một người dùng 一方面...另一方面.'
+                  id: 'rm-hsk4-d7-g2-q1',
+                  prompt: 'Điền cặp từ chuẩn: "___已经决定了，___要认真去完成任务。"',
+                  options: ['既然…就…', '要是…但是…', '尽管…也…', '不仅…否则…'],
+                  correctAnswer: '既然…就…',
+                  explanationVi: 'Đã quyết định rồi (sự thật đã rõ) nên suy ra lời khuyên 就要认真去完成.'
                 },
                 {
-                  id: 'rm-hsk4-d8-g1-q2',
-                  prompt: 'Từ nào có nghĩa "rủi ro"?',
-                  options: ['收益', '合作', '风险', '平衡'],
-                  correctAnswer: '风险',
-                  explanationVi: '风险 là rủi ro, thường đi song song với 收益 (lợi nhuận).'
+                  id: 'rm-hsk4-d7-g2-q2',
+                  prompt: 'Vế sau của 既然 thường đi với phó từ nào?',
+                  options: ['就', '不过', '难道', '至少'],
+                  correctAnswer: '就',
+                  explanationVi: 'Cặp liên từ cố định là 既然……，就…….'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện nhập vai đàm phán',
-            description: 'Thực hành trình bày lợi ích và rủi ro dự án trước đối tác bằng 一方面...另一方面....',
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện báo cáo kế hoạch khảo sát thị trường và hỏi kinh nghiệm đi công tác.',
             targetTab: 'conversation',
-            conversationMode: 'roleplay'
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b07'
           }
         }
       ],
       checkpoint: {
         id: 'rm-hsk4-m2-cp',
-        title: 'Kiểm tra cột mốc 2 — HSK 4',
+        title: 'Kiểm tra Cột mốc 2 — Bài 5–7',
         passPercent: 70,
         questions: [
           {
             id: 'rm-hsk4-m2-cp-q1',
-            prompt: 'Chọn cặp từ phù hợp cho giả thiết cực đoan: "___明天大雨，我们___照常出发。"',
-            options: ['即使...也', '不仅...而且', '与其...不如', '既然...就'],
-            correctAnswer: '即使...也',
-            explanationVi: '即使...也... diễn tả giả thiết bất lợi nhưng kết quả không đổi.'
+            prompt: 'Điền từ đúng: "你去上海出差___要带两套换洗衣服。"',
+            options: ['至少', '否则', '不过', '再说'],
+            correctAnswer: '至少',
+            explanationVi: '至少 nêu số lượng tối thiểu cần chuẩn bị.'
           },
           {
             id: 'rm-hsk4-m2-cp-q2',
-            prompt: 'Câu nào sắp xếp đúng thứ tự với 与其...不如...?',
-            options: [
-              '与其抱怨，不如立刻行动。',
-              '与其立刻行动，不如抱怨。',
-              '不如抱怨，与其立刻行动。',
-              '与其抱怨，而且立刻行动。'
-            ],
-            correctAnswer: '与其抱怨，不如立刻行动。',
-            explanationVi: 'Lựa chọn khuyên làm đặt sau 不如.'
+            prompt: 'Chọn câu dùng đúng bổ ngữ mức độ với 厉害:',
+            options: ['昨晚她咳嗽得厉害。', '昨晚她咳嗽很厉害得。', '昨晚她得厉害咳嗽。', '昨晚厉害她咳嗽得。'],
+            correctAnswer: '昨晚她咳嗽得厉害。',
+            explanationVi: 'Mẫu chuẩn là V + 得 + 厉害.'
           },
           {
             id: 'rm-hsk4-m2-cp-q3',
-            prompt: 'Chọn câu đúng vị trí chủ ngữ với 不仅:',
-            options: [
-              '不仅这个方法省钱，而且省力。',
-              '这个方法不仅省钱，而且省力。',
-              '这个方法省钱不仅，而且省力。',
-              '这个方法省钱，不仅而且省力。'
-            ],
-            correctAnswer: '这个方法不仅省钱，而且省力。',
-            explanationVi: 'Hai vế cùng chủ ngữ 这个方法 nên đặt trước 不仅.'
+            prompt: 'Hoàn thành câu: "你在___很有经验，能教教我吗？"',
+            options: ['这方面', '方面这', '对方面', '有方面'],
+            correctAnswer: '这方面',
+            explanationVi: 'Cụm chuẩn là 在 + 这方面.'
           },
           {
             id: 'rm-hsk4-m2-cp-q4',
-            prompt: 'Điền cụm từ chuẩn: "___要保证质量，___也要提高效率。"',
-            options: ['一方面...另一方面', '不管...都', '尽管...还是', '与其...不如'],
-            correctAnswer: '一方面...另一方面',
-            explanationVi: 'Nêu hai mục tiêu song song dùng 一方面...另一方面.'
-          },
-          {
-            id: 'rm-hsk4-m2-cp-q5',
-            prompt: 'Từ nào mang nghĩa "trân trọng, quý trọng"?',
-            options: ['抱怨', '浪费', '珍惜', '风险'],
-            correctAnswer: '珍惜',
-            explanationVi: '珍惜 nghĩa là quý trọng thời gian, cơ hội, tình cảm.'
+            prompt: 'Điền liên từ hợp lý: "___客户时间紧张，我们___把重点先说完。"',
+            options: ['既然…就…', '不管…否则…', '即使…而且…', '不仅…但是…'],
+            correctAnswer: '既然…就…',
+            explanationVi: 'Sự thật khách bận đã rõ nên dùng 既然…就… rút ra phương án xử lý.'
           }
         ]
       }
@@ -2982,576 +3178,599 @@ export const HSK4_ROADMAP_TRACK: RoadmapTrack = {
     {
       id: 'rm-hsk4-m3',
       order: 3,
-      title: 'Cột mốc 3: Diễn đạt học thuật, xu hướng & tu từ',
-      summary: 'Hoàn thiện bộ kỹ năng đọc hiểu báo chí và giao tiếp sâu bằng 通过, 由于, 随着 và câu hỏi tu từ 难道...吗.',
+      title: 'Cột mốc 3: Bài 8 – Bài 10 (Cân bằng sống, tình cảm & thời tiết hai miền)',
+      summary: 'Hoàn thiện tư duy phản biện, bày tỏ tình cảm và so sánh khí hậu qua 不管…都…, ……否则……, 不……也……, 尽管……但是……, 说什么也得 và 有的是.',
       days: [
+        {
+          id: 'rm-hsk4-d8',
+          dayNumber: 8,
+          title: 'Bài 8: 该放松时就放松 — Nghỉ ngơi & Cân bằng cuộc sống',
+          theme: 'Thư giãn cuối tuần, tăng ca & sức khỏe',
+          estimatedMinutes: 30,
+          words: [
+            {
+              id: 'rm-hsk4-d8-w1',
+              hanzi: '紧张',
+              pinyin: 'jǐnzhāng',
+              meaning: 'căng thẳng; hồi hộp',
+              partOfSpeech: 'Tính từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '最近学习太紧张了，咱们出去走走吧。',
+              examplePinyin: 'Zuìjìn xuéxí tài jǐnzhāng le, zánmen chūqù zǒuzou ba.',
+              exampleMeaning: 'Dạo này học căng thẳng quá, tụi mình ra ngoài đi dạo nhé.',
+              contextNotes: 'Dùng cho cả tâm lý hồi hộp lẫn nhịp độ dồn dập.'
+            },
+            {
+              id: 'rm-hsk4-d8-w2',
+              hanzi: '放松',
+              pinyin: 'fàngsōng',
+              meaning: 'thư giãn; thả lỏng',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '周末去郊区能让人彻底放松。',
+              examplePinyin: 'Zhōumò qù jiāoqū néng ràng rén chèdǐ fàngsōng.',
+              exampleMeaning: 'Cuối tuần ra ngoại ô giúp người ta thư giãn hoàn toàn.',
+              contextNotes: 'Có thể lặp lại ABAB: 放松放松.'
+            },
+            {
+              id: 'rm-hsk4-d8-w3',
+              hanzi: '不管',
+              pinyin: 'bùguǎn',
+              meaning: 'bất kể; dù thế nào',
+              partOfSpeech: 'Liên từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '不管去哪儿，能放松的地方都行。',
+              examplePinyin: 'Bùguǎn qù nǎr, néng fàngsōng de dìfang dōu xíng.',
+              exampleMeaning: 'Bất kể đi đâu, cứ chỗ nào thư giãn được là đều ổn.',
+              contextNotes: 'Đi cặp với 都 hoặc 也.'
+            },
+            {
+              id: 'rm-hsk4-d8-w4',
+              hanzi: '加班',
+              pinyin: 'jiābān',
+              meaning: 'làm thêm giờ; tăng ca',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '他以前经常加班熬夜做项目。',
+              examplePinyin: 'Tā yǐqián jīngcháng jiābān áoyè zuò xiàngmù.',
+              exampleMeaning: 'Trước đây anh ấy hay tăng ca thức khuya làm dự án.',
+              contextNotes: 'Từ ghép công sở phổ biến.'
+            },
+            {
+              id: 'rm-hsk4-d8-w5',
+              hanzi: '否则',
+              pinyin: 'fǒuzé',
+              meaning: 'nếu không thì',
+              partOfSpeech: 'Liên từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '别给自己太大压力，否则会影响健康。',
+              examplePinyin: 'Bié gěi zìjǐ tài dà yālì, fǒuzé huì yǐngxiǎng jiànkāng.',
+              exampleMeaning: 'Đừng tự tạo áp lực lớn quá, nếu không sẽ ảnh hưởng sức khỏe.',
+              contextNotes: 'Cảnh báo hậu quả bất lợi ở vế sau.'
+            },
+            {
+              id: 'rm-hsk4-d8-w6',
+              hanzi: '值得',
+              pinyin: 'zhídé',
+              meaning: 'đáng; xứng đáng',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '失去健康去换钱，实在不值得。',
+              examplePinyin: 'Shīqù jiànkāng qù huàn qián, shízài bù zhídé.',
+              exampleMeaning: 'Đánh đổi sức khỏe lấy tiền thì thật chẳng đáng.',
+              contextNotes: 'Thường dùng: 值得一看, 不值得.'
+            },
+            {
+              id: 'rm-hsk4-d8-w7',
+              hanzi: '暂停',
+              pinyin: 'zàntíng',
+              meaning: 'tạm dừng',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 08',
+              exampleSentence: '工作太累时，可以暂停下来休息一下。',
+              examplePinyin: 'Gōngzuò tài lèi shí, kěyǐ zàntíng xiàlái xiūxi yíxià.',
+              exampleMeaning: 'Lúc làm mệt quá có thể tạm dừng nghỉ một chút.',
+              contextNotes: 'Tạm ngưng có chủ đích, khác với 停止.'
+            }
+          ],
+          grammarPoints: [
+            {
+              id: 'rm-hsk4-d8-g1',
+              pattern: '不管 + Đại từ nghi vấn / A还是B，S + 都 / 也 + V',
+              title: 'Câu phức điều kiện “不管……，都(也)……”',
+              explanationVi: 'Nhấn mạnh kết quả ở vế sau không hề thay đổi bất kể điều kiện ở vế trước biến đổi ra sao. Phía sau 不管 phải có yếu tố nghi vấn (谁, 什么, 哪儿, 怎么...) hoặc lựa chọn (A还是B).',
+              examples: [
+                {
+                  hanzi: '不管去哪儿，能放松的地方都行。',
+                  pinyin: 'Bùguǎn qù nǎr, néng fàngsōng de dìfang dōu xíng.',
+                  meaning: 'Bất kể đi đâu, nơi nào thư giãn được là đều ổn.'
+                },
+                {
+                  hanzi: '不管多忙，每天也要留出休息时间。',
+                  pinyin: 'Bùguǎn duō máng, měitiān yě yào liúchū xiūxi shíjiān.',
+                  meaning: 'Bất kể bận đến đâu, mỗi ngày cũng phải chừa thời gian nghỉ ngơi.'
+                }
+              ],
+              examTrapVi: 'Không đặt một ý khẳng định đơn lẻ sau 不管 (sai: 不管下雨，我都去; đúng: 不管下不下雨，我都去).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d8-g1-q1',
+                  prompt: 'Chọn câu đúng ngữ pháp với 不管:',
+                  options: ['不管天气怎么样，我们都去郊区。', '不管下雨，我们都去郊区。', '不管天气怎么样，我们就去郊区。', '虽然不管下雨，我也去郊区。'],
+                  correctAnswer: '不管天气怎么样，我们都去郊区。',
+                  explanationVi: 'Sau 不管 cần đại từ nghi vấn 怎么样 và vế sau dùng 都.'
+                },
+                {
+                  id: 'rm-hsk4-d8-g1-q2',
+                  prompt: 'Từ nào luôn đi cùng 不管 ở vế kết quả?',
+                  options: ['都 / 也', '否则', '再说', '不过'],
+                  correctAnswer: '都 / 也',
+                  explanationVi: 'Cặp cố định là 不管……，都/也…….'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d8-g2',
+              pattern: 'Lời khuyên / Điều kiện，否则 + Hậu quả xấu',
+              title: 'Câu phức giả định “……，否则……”',
+              explanationVi: 'Tương đương “nếu không thì…”. Vế trước nêu yêu cầu hoặc khuyến cáo nên làm; vế sau sau 否则 nêu hậu quả bất lợi sẽ xảy ra nếu không làm theo vế trước.',
+              examples: [
+                {
+                  hanzi: '还是别给自己太大压力，否则，失去健康就不值得了。',
+                  pinyin: 'Háishi bié gěi zìjǐ tài dà yālì, fǒuzé, shīqù jiànkāng jiù bù zhídé le.',
+                  meaning: 'Đừng tự tạo áp lực quá lớn, nếu không thì mất sức khỏe sẽ chẳng đáng.'
+                },
+                {
+                  hanzi: '明天外出要早点出发，否则可能会迟到。',
+                  pinyin: 'Míngtiān wàichū yào zǎodiǎn chūfā, fǒuzé kěnéng huì chídào.',
+                  meaning: 'Ngày mai ra ngoài phải đi sớm chút, nếu không có thể bị trễ.'
+                }
+              ],
+              examTrapVi: '否则 là liên từ nối mệnh đề có thể theo sau bởi dấu phẩy; không cần lặp lại 如果 không.',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d8-g2-q1',
+                  prompt: 'Điền liên từ đúng: "记得戴帽子，___太阳太大会晒伤。"',
+                  options: ['否则', '既然', '尽管', '至少'],
+                  correctAnswer: '否则',
+                  explanationVi: 'Nêu hậu quả nếu không đội mũ nên dùng 否则.'
+                },
+                {
+                  id: 'rm-hsk4-d8-g2-q2',
+                  prompt: 'Vế sau 否则 thường mang sắc thái ý nghĩa nào?',
+                  options: [
+                    'Hậu quả bất lợi nếu trái vế trước',
+                    'Lời chúc mừng',
+                    'Mục đích tốt đẹp',
+                    'Nguyên nhân quá khứ'
+                  ],
+                  correctAnswer: 'Hậu quả bất lợi nếu trái vế trước',
+                  explanationVi: '否则 luôn dẫn ra điều không mong muốn xảy ra nếu không thực hiện vế đầu.'
+                }
+              ]
+            }
+          ],
+          recommendedPractice: {
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại rủ nhau đi ngoại ô leo Trường Thành và bàn chuyện giữ gìn sức khỏe.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b08'
+          }
+        },
         {
           id: 'rm-hsk4-d9',
           dayNumber: 9,
-          title: 'Nêu phương thức & con đường với 通过...',
-          theme: 'Giao tiếp & nghiên cứu',
+          title: 'Bài 9: 遇见你，刚刚好 — Sinh nhật & Hôn nhân bền lâu',
+          theme: 'Tình yêu, tính cách & sự thấu hiểu',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d9-w1',
-              hanzi: '通过',
-              pinyin: 'tōngguò',
-              meaning: 'thông qua, nhờ vào; vượt qua (kỳ thi)',
-              partOfSpeech: 'Giới từ / Động từ',
+              hanzi: '感动',
+              pinyin: 'gǎndòng',
+              meaning: 'cảm động',
+              partOfSpeech: 'Động từ/Tính từ',
               hskLevel: 'HSK4',
-              category: 'Phương thức',
-              exampleSentence: '通过这次交流，大家彼此更了解了。',
-              examplePinyin: 'Tōngguò zhè cì jiāoliú, dàjiā bǐcǐ gèng liǎojiě le.',
-              exampleMeaning: 'Thông qua lần giao lưu này, mọi người hiểu nhau hơn.',
-              contextNotes: 'Vừa là giới từ chỉ phương thức vừa là động từ: 通过考试.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '他记得我喜欢的东西，我好感动。',
+              examplePinyin: 'Tā jìde wǒ xǐhuan de dōngxi, wǒ hǎo gǎndòng.',
+              exampleMeaning: 'Cậu ấy nhớ món mình thích, mình cảm động quá.',
+              contextNotes: 'Phân biệt với 感谢 (cảm ơn).'
             },
             {
               id: 'rm-hsk4-d9-w2',
-              hanzi: '沟通',
-              pinyin: 'gōutōng',
-              meaning: 'giao tiếp, trao đổi',
-              partOfSpeech: 'Động từ',
+              hanzi: '幽默',
+              pinyin: 'yōumò',
+              meaning: 'hài hước',
+              partOfSpeech: 'Tính từ',
               hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '很多误会都可以通过耐心沟通来解决。',
-              examplePinyin: 'Hěn duō wùhuì dōu kěyǐ tōngguò nàixīn gōutōng lái jiějué.',
-              exampleMeaning: 'Nhiều hiểu lầm đều có thể giải quyết thông qua trao đổi kiên nhẫn.',
-              contextNotes: 'Chỉ sự trao đổi thông tin và thấu hiểu hai chiều.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '他的幽默与耐心很吸引我。',
+              examplePinyin: 'Tā de yōumò yǔ nàixīn hěn xīyǐn wǒ.',
+              exampleMeaning: 'Sự hài hước và kiên nhẫn của anh ấy rất thu hút tôi.',
+              contextNotes: 'Chỉ nét tính cách dí dỏm, dễ mến.'
             },
             {
               id: 'rm-hsk4-d9-w3',
-              hanzi: '调查',
-              pinyin: 'diàochá',
-              meaning: 'điều tra, khảo sát',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '错过',
+              pinyin: 'cuòguò',
+              meaning: 'bỏ lỡ',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Nghiên cứu',
-              exampleSentence: '通过市场调查，我们掌握了用户的真实需求。',
-              examplePinyin: 'Tōngguò shìchǎng diàochá, wǒmen zhǎngwò le yònghù de zhēnshí xūqiú.',
-              exampleMeaning: 'Thông qua khảo sát thị trường, chúng tôi nắm bắt được nhu cầu thật của người dùng.',
-              contextNotes: 'Hay ghép: 调查报告, 问卷调查.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '遇见了对的人，可不能错过。',
+              examplePinyin: 'Yùjiàn le duì de rén, kě bù néng cuòguò.',
+              exampleMeaning: 'Gặp đúng người rồi thì không thể bỏ lỡ được.',
+              contextNotes: 'Hay đi với 错过机会, 错过车.'
             },
             {
               id: 'rm-hsk4-d9-w4',
-              hanzi: '证明',
-              pinyin: 'zhèngmíng',
-              meaning: 'chứng minh, giấy chứng nhận',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '幸运',
+              pinyin: 'xìngyùn',
+              meaning: 'may mắn',
+              partOfSpeech: 'Tính từ/Danh từ',
               hskLevel: 'HSK4',
-              category: 'Học thuật',
-              exampleSentence: '他用实际成绩证明了自己的能力。',
-              examplePinyin: 'Tā yòng shíjì chéngjì zhèngmíng le zìjǐ de nénglì.',
-              exampleMeaning: 'Anh ấy dùng thành tích thực tế để chứng minh năng lực của mình.',
-              contextNotes: 'Danh từ: 收入证明, 健康证明.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '能认识这么多好朋友，我很幸运。',
+              examplePinyin: 'Néng rènshi zhème duō hǎo péngyou, wǒ hěn xìngyùn.',
+              exampleMeaning: 'Quen được nhiều bạn tốt thế này, tôi rất may mắn.',
+              contextNotes: 'Vừa là tính từ vừa là danh từ.'
             },
             {
               id: 'rm-hsk4-d9-w5',
-              hanzi: '交流',
-              pinyin: 'jiāoliú',
-              meaning: 'giao lưu, trao đổi (văn hóa, ý kiến)',
-              partOfSpeech: 'Động từ / Danh từ',
+              hanzi: '尽管',
+              pinyin: 'jǐnguǎn',
+              meaning: 'mặc dù; tuy',
+              partOfSpeech: 'Liên từ',
               hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '多和母语者交流能加快口语进步。',
-              examplePinyin: 'Duō hé mǔyǔzhě jiāoliú néng jiākuài kǒuyǔ jìnbù.',
-              exampleMeaning: 'Giao lưu nhiều với người bản xứ giúp nâng cao phản xạ nói nhanh hơn.',
-              contextNotes: 'Dùng nhiều trong học tập, văn hóa và hội thảo.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '尽管他们性格不同，但是有很多共同爱好。',
+              examplePinyin: 'Jǐnguǎn tāmen xìnggé bùtóng, dànshì yǒu hěn duō gòngtóng àihào.',
+              exampleMeaning: 'Mặc dù tính cách khác nhau nhưng họ có nhiều sở thích chung.',
+              contextNotes: 'Nhấn mạnh nhượng bộ trên sự thật.'
             },
             {
               id: 'rm-hsk4-d9-w6',
-              hanzi: '掌握',
-              pinyin: 'zhǎngwò',
-              meaning: 'nắm vững, làm chủ (kiến thức, kỹ năng)',
-              partOfSpeech: 'Động từ',
+              hanzi: '责任',
+              pinyin: 'zérèn',
+              meaning: 'trách nhiệm',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Học tập',
-              exampleSentence: '通过每天复述，我渐渐掌握了这个句型。',
-              examplePinyin: 'Tōngguò měitiān fùshù, wǒ jiànjiàn zhǎngwò le zhège jùxíng.',
-              exampleMeaning: 'Nhờ lặp lại mỗi ngày, tôi dần nắm vững mẫu câu này.',
-              contextNotes: 'Hay đi với 掌握方法, 掌握技术, 掌握信息.'
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '他做事很认真，非常有责任感。',
+              examplePinyin: 'Tā zuòshì hěn rènzhēn, fēicháng yǒu zérèngǎn.',
+              exampleMeaning: 'Anh ấy làm việc rất nghiêm túc, cực kỳ có trách nhiệm.',
+              contextNotes: 'Hay ghép: 承担责任, 责任感.'
+            },
+            {
+              id: 'rm-hsk4-d9-w7',
+              hanzi: '相互',
+              pinyin: 'xiānghù',
+              meaning: 'lẫn nhau; tương hỗ',
+              partOfSpeech: 'Phó từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 09',
+              exampleSentence: '希望他们一直相互理解、相互支持。',
+              examplePinyin: 'Xīwàng tāmen yìzhí xiānghù lǐjiě, xiānghù zhīchí.',
+              exampleMeaning: 'Mong hai người luôn thấu hiểu và ủng hộ lẫn nhau.',
+              contextNotes: 'Trang trọng hơn 互相 trong văn viết.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d9-g1',
-              pattern: '通过 + Phương thức / Quá trình + (来) + Động từ / Kết quả',
-              title: 'Chỉ con đường đạt kết quả với 通过...',
-              explanationVi: 'Là giới từ cực kỳ thông dụng trong HSK 4 để nói nhờ vào hành động, công cụ hoặc quá trình nào đó mà đạt được kết quả ở vế sau.',
+              pattern: '不 + V1 / Adj1 + 也 + V2 / Adj2',
+              title: 'Câu phức rút gọn “不……也……”',
+              explanationVi: 'Diễn tả dù không thực hiện hành động/điều kiện ở vế trước thì kết quả ở vế sau vẫn đương nhiên xảy ra, nhấn mạnh sự thấu hiểu sâu sắc hoặc tính chất tự nhiên vốn có.',
               examples: [
                 {
-                  hanzi: '通过半年的努力，他顺利通过了考试。',
-                  pinyin: 'Tōngguò bànnián de nǔlì, tā shùnlì tōngguò le kǎoshì.',
-                  meaning: 'Thông qua nửa năm nỗ lực, anh ấy đã thuận lợi vượt qua kỳ thi.'
+                  hanzi: '我不说你也懂我在想什么。',
+                  pinyin: 'Wǒ bù shuō nǐ yě dǒng wǒ zài xiǎng shénme.',
+                  meaning: 'Mình không nói mà cậu cũng hiểu mình đang nghĩ gì.'
                 },
                 {
-                  hanzi: '我们可以通过数据分析来优化方案。',
-                  pinyin: 'Wǒmen kěyǐ tōngguò shùjù fēnxī lái yōuhuà fāng’àn.',
-                  meaning: 'Chúng ta có thể thông qua phân tích dữ liệu để tối ưu phương án.'
+                  hanzi: '这种简单的问题不查字典也能看懂。',
+                  pinyin: 'Zhè zhǒng jiǎndān de wèntí bù chá zìdiǎn yě néng kàndǒng.',
+                  meaning: 'Câu hỏi đơn giản thế này không tra từ điển cũng hiểu được.'
                 }
               ],
-              examTrapVi: 'Không nhầm 通过 với 经过: 经过 thiên về trải qua thời gian/quá trình và có thể đi kèm 以后; còn 通过 nhấn mạnh phương tiện, cách thức để đạt mục đích.',
+              examTrapVi: 'Chú ý sự liên kết chặt chẽ giữa hai vế, thường đọc liền một hơi không cần dấu phẩy.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d9-g1-q1',
-                  prompt: 'Điền giới từ phù hợp: "___网络学习，大家随时都能复习新词。"',
-                  options: ['通过', '由于', '随着', '难道'],
-                  correctAnswer: '通过',
-                  explanationVi: '网络学习 là phương thức/công cụ để đạt kết quả 复习新词 nên dùng 通过.'
+                  prompt: 'Chọn câu mang nghĩa “không cần nhắc tôi cũng tự nhớ”:',
+                  options: ['你不提醒我也记得。', '你不提醒就我记得。', '你不提醒所以记得。', '尽管不提醒可是记得。'],
+                  correctAnswer: '你不提醒我也记得。',
+                  explanationVi: 'Cấu trúc rút gọn chuẩn là 不……也…….'
                 },
                 {
                   id: 'rm-hsk4-d9-g1-q2',
-                  prompt: 'Từ nào mang nghĩa "nắm vững, làm chủ"?',
-                  options: ['调查', '掌握', '证明', '沟通'],
-                  correctAnswer: '掌握',
-                  explanationVi: '掌握 chỉ mức độ thành thạo kiến thức hoặc kỹ năng.'
+                  prompt: 'Mẫu 不……也…… nhấn mạnh ý nghĩa nào?',
+                  options: [
+                    'Dù thiếu điều kiện đầu kết quả vẫn xảy ra',
+                    'Hai việc phải xảy ra tuần tự',
+                    'Lý do gây ra thất bại',
+                    'Mức độ thấp nhất'
+                  ],
+                  correctAnswer: 'Dù thiếu điều kiện đầu kết quả vẫn xảy ra',
+                  explanationVi: 'Thể hiện sự hiển nhiên hoặc gắn kết bền chặt.'
+                }
+              ]
+            },
+            {
+              id: 'rm-hsk4-d9-g2',
+              pattern: '尽管 + Sự thật trái chiều，但是 / 可是 / 还是 + Kết quả',
+              title: 'Câu phức chuyển ý “尽管……，但是/可是……”',
+              explanationVi: 'Gần nghĩa với 虽然……，但是…… nhưng sắc thái nhượng bộ mạnh và rõ nét hơn. Phía sau 尽管 nêu một thực tế có thể gây cản trở, còn vế sau khẳng định kết quả vẫn không đổi.',
+              examples: [
+                {
+                  hanzi: '他们尽管性格不同，但是有很多共同爱好。',
+                  pinyin: 'Tāmen jǐnguǎn xìnggé bùtóng, dànshì yǒu hěn duō gòngtóng àihào.',
+                  meaning: 'Mặc dù họ có tính cách khác nhau, nhưng lại có rất nhiều sở thích chung.'
+                },
+                {
+                  hanzi: '尽管工作很忙，可是他每天都陪家人吃饭。',
+                  pinyin: 'Jǐnguǎn gōngzuò hěn máng, kěshì tā měitiān dōu péi jiārén chīfàn.',
+                  meaning: 'Mặc dù công việc rất bận, nhưng ngày nào anh ấy cũng ăn cơm cùng gia đình.'
+                }
+              ],
+              examTrapVi: 'Không dùng 尽管 với tình huống giả định chưa xảy ra (khi đó phải dùng 即使……，也……).',
+              quickQuiz: [
+                {
+                  id: 'rm-hsk4-d9-g2-q1',
+                  prompt: 'Điền cặp từ đúng cho sự việc đã xảy ra: "___当时很难，___他们一直相互支持。"',
+                  options: ['尽管…但是…', '要是…就…', '不管…都…', '既然…甚至…'],
+                  correctAnswer: '尽管…但是…',
+                  explanationVi: 'Cả hai vế đều nêu sự thật trái chiều trong quá khứ.'
+                },
+                {
+                  id: 'rm-hsk4-d9-g2-q2',
+                  prompt: 'Phân biệt 尽管 và 即使:',
+                  options: [
+                    '尽管 nêu sự thật; 即使 nêu giả thiết',
+                    '尽管 dùng cho câu hỏi; 即使 cho câu kể',
+                    'Hai từ hoàn toàn giống nhau',
+                    '尽管 luôn đứng cuối câu'
+                  ],
+                  correctAnswer: '尽管 nêu sự thật; 即使 nêu giả thiết',
+                  explanationVi: 'Đây là bẫy ngữ pháp kinh điển trong đề HSK 4.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Luyện nghe phỏng vấn',
-            description: 'Nghe chia sẻ phương pháp học tập và kỹ năng giao tiếp dùng 通过....',
-            targetTab: 'listening'
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại chúc mừng sinh nhật và chia sẻ bí quyết giữ gìn hạnh phúc.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b09'
           }
         },
         {
           id: 'rm-hsk4-d10',
           dayNumber: 10,
-          title: 'Giải thích nguyên nhân trang trọng với 由于...',
-          theme: 'Giao thông, tin tức & báo cáo',
+          title: 'Bài 10: 南方不懂北方的冷 — Thời tiết hai miền & Nghỉ đông',
+          theme: 'Khí hậu Bắc – Nam & kế hoạch du lịch mùa đông',
           estimatedMinutes: 30,
           words: [
             {
               id: 'rm-hsk4-d10-w1',
-              hanzi: '由于',
-              pinyin: 'yóuyú',
-              meaning: 'do, bởi vì (trang trọng)',
-              partOfSpeech: 'Giới từ / Liên từ',
+              hanzi: '气温',
+              pinyin: 'qìwēn',
+              meaning: 'nhiệt độ (không khí)',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '由于航班延误，我们不得不改变行程。',
-              examplePinyin: 'Yóuyú hángbān yánwù, wǒmen bùdébù gǎibiàn xíngchéng.',
-              exampleMeaning: 'Do chuyến bay bị trễ, chúng tôi đành phải thay đổi lịch trình.',
-              contextNotes: 'Trang trọng hơn 因为, thường đứng đầu câu thông báo.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '哈尔滨的气温降到了零下二十九度。',
+              examplePinyin: 'Hā\'ěrbīn de qìwēn jiàng dào le língxià èrshíjiǔ dù.',
+              exampleMeaning: 'Nhiệt độ Cáp Nhĩ Tân giảm xuống âm 29 độ.',
+              contextNotes: 'Thường dùng trong dự báo thời tiết.'
             },
             {
               id: 'rm-hsk4-d10-w2',
-              hanzi: '导致',
-              pinyin: 'dǎozhì',
-              meaning: 'dẫn đến, gây ra (thường tiêu cực)',
-              partOfSpeech: 'Động từ',
+              hanzi: '零下',
+              pinyin: 'língxià',
+              meaning: 'dưới 0 độ',
+              partOfSpeech: 'Phó từ/Danh từ',
               hskLevel: 'HSK4',
-              category: 'Nhân quả',
-              exampleSentence: '缺乏睡眠很容易导致注意力下降。',
-              examplePinyin: 'Quēfá shuìmián hěn róngyì dǎozhì zhùyìlì xiàjiàng.',
-              exampleMeaning: 'Thiếu ngủ rất dễ dẫn đến giảm khả năng tập trung.',
-              contextNotes: 'Rất hay đi với 由于 ở đầu câu.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '这里冬天经常低于零下十摄氏度。',
+              examplePinyin: 'Zhèlǐ dōngtiān jīngcháng dīyú língxià shí shèshìdù.',
+              exampleMeaning: 'Mùa đông ở đây thường dưới âm 10 độ C.',
+              contextNotes: 'Chỉ nhiệt độ dưới 0 độ.'
             },
             {
               id: 'rm-hsk4-d10-w3',
-              hanzi: '交通',
-              pinyin: 'jiāotōng',
-              meaning: 'giao thông',
-              partOfSpeech: 'Danh từ',
+              hanzi: '后悔',
+              pinyin: 'hòuhuǐ',
+              meaning: 'hối hận',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Đô thị',
-              exampleSentence: '由于市中心正在修路，交通有点拥堵。',
-              examplePinyin: 'Yóuyú shìzhōngxīn zhèngzài xiūlù, jiāotōng yǒudiǎn yōngdǔ.',
-              exampleMeaning: 'Do trung tâm thành phố đang sửa đường, giao thông hơi ùn tắc.',
-              contextNotes: 'Hay ghép: 公共交通, 交通安全.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '他穿少了衣服，肯定后悔极了。',
+              examplePinyin: 'Tā chuān shǎo le yīfu, kěndìng hòuhuǐ jí le.',
+              exampleMeaning: 'Cậu ấy mặc ít đồ, chắc hối hận lắm.',
+              contextNotes: 'Hay đi với 后悔没…… (hối hận vì đã không…).'
             },
             {
               id: 'rm-hsk4-d10-w4',
-              hanzi: '拥堵',
-              pinyin: 'yōngdǔ',
-              meaning: 'tắc nghẽn, ùn tắc',
-              partOfSpeech: 'Tính từ / Động từ',
+              hanzi: '差别',
+              pinyin: 'chābié',
+              meaning: 'sự khác biệt',
+              partOfSpeech: 'Danh từ',
               hskLevel: 'HSK4',
-              category: 'Đô thị',
-              exampleSentence: '早晚高峰期，主干道经常严重拥堵。',
-              examplePinyin: 'Zǎowǎn gāofēngqī, zhǔgàndào jīngcháng yánzhòng yōngdǔ.',
-              exampleMeaning: 'Giờ cao điểm sáng tối, tuyến đường chính thường ùn tắc nghiêm trọng.',
-              contextNotes: 'Trang trọng hơn 堵车, xuất hiện nhiều trên bản tin.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '冬天北方和南方的温度差别很大。',
+              examplePinyin: 'Dōngtiān běifāng hé nánfāng de wēndù chābié hěn dà.',
+              exampleMeaning: 'Mùa đông nhiệt độ hai miền Bắc Nam khác biệt rất lớn.',
+              contextNotes: 'Nhấn mạnh mức độ chênh lệch.'
             },
             {
               id: 'rm-hsk4-d10-w5',
-              hanzi: '取消',
-              pinyin: 'qǔxiāo',
-              meaning: 'hủy bỏ',
-              partOfSpeech: 'Động từ',
+              hanzi: '暖和',
+              pinyin: 'nuǎnhuo',
+              meaning: 'ấm áp; dễ chịu',
+              partOfSpeech: 'Tính từ/Động từ',
               hskLevel: 'HSK4',
-              category: 'Dịch vụ',
-              exampleSentence: '由于天气原因，今晚的户外演出取消了。',
-              examplePinyin: 'Yóuyú tiānqì yuányīn, jīnwǎn de hùwài yǎnchū qǔxiāo le.',
-              exampleMeaning: 'Do nguyên nhân thời tiết, buổi biểu diễn ngoài trời tối nay bị hủy bỏ.',
-              contextNotes: 'Hay đi với 取消订单 (hủy đơn), 取消航班.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '春节时广州天气比较暖和。',
+              examplePinyin: 'Chūnjié shí Guǎngzhōu tiānqì bǐjiào nuǎnhuo.',
+              exampleMeaning: 'Dịp Tết thời tiết Quảng Châu khá ấm áp.',
+              contextNotes: 'Chữ 和 ở đây đọc thanh nhẹ huo.'
             },
             {
               id: 'rm-hsk4-d10-w6',
-              hanzi: '原因',
-              pinyin: 'yuányīn',
-              meaning: 'nguyên nhân, lý do',
-              partOfSpeech: 'Danh từ',
+              hanzi: '受不了',
+              pinyin: 'shòubuliǎo',
+              meaning: 'không chịu nổi',
+              partOfSpeech: 'Động từ',
               hskLevel: 'HSK4',
-              category: 'Lập luận',
-              exampleSentence: '我们必须先找出故障产生的真正原因。',
-              examplePinyin: 'Wǒmen bìxū xiān zhǎo chū gùzhàng chǎnshēng de zhēnzhèng yuányīn.',
-              exampleMeaning: 'Chúng ta phải tìm ra nguyên nhân thực sự gây ra sự cố trước.',
-              contextNotes: 'Cụm cực hay gặp: 由于...原因.'
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '这么低的温度，我真受不了。',
+              examplePinyin: 'Zhème dī de wēndù, wǒ zhēn shòubuliǎo.',
+              exampleMeaning: 'Nhiệt độ thấp thế này tôi thật sự chịu không nổi.',
+              contextNotes: 'Trái nghĩa với 受得了 (chịu nổi).'
+            },
+            {
+              id: 'rm-hsk4-d10-w7',
+              hanzi: '举办',
+              pinyin: 'jǔbàn',
+              meaning: 'tổ chức; chủ trì',
+              partOfSpeech: 'Động từ',
+              hskLevel: 'HSK4',
+              category: 'HSK 4 (3.0) · Bài 10',
+              exampleSentence: '春节期间这里会举办很多活动。',
+              examplePinyin: 'Chūnjié qījiān zhèlǐ huì jǔbàn hěn duō huódòng.',
+              exampleMeaning: 'Dịp Tết ở đây sẽ tổ chức rất nhiều hoạt động.',
+              contextNotes: 'Hay đi với 举办活动, 举办比赛.'
             }
           ],
           grammarPoints: [
             {
               id: 'rm-hsk4-d10-g1',
-              pattern: '由于 + Nguyên nhân，(S) + 因此 / 所以 + Kết quả',
-              title: 'Báo cáo nguyên nhân trang trọng với 由于...',
-              explanationVi: 'Tương đương 因为 nhưng mang tính văn viết, chuyên nghiệp hơn. Có thể theo sau bởi cụm danh từ (由于个人原因) hoặc một mệnh đề đầy đủ.',
+              pattern: '说什么 / 怎么（着）+ 也得 + V',
+              title: 'Cấu trúc cố định “说什么/怎么（着）也得×”',
+              explanationVi: 'Dùng trong khẩu ngữ để nhấn mạnh một hành động là bắt buộc, quyết tâm cao độ dù hoàn cảnh có khó khăn hay ai nói gì đi nữa (dù nói gì/thế nào cũng phải…).',
               examples: [
                 {
-                  hanzi: '由于设备故障，系统暂时无法登录。',
-                  pinyin: 'Yóuyú shèbèi gùzhàng, xìtǒng zànshí wúfǎ dēnglù.',
-                  meaning: 'Do lỗi thiết bị, hệ thống tạm thời không thể đăng nhập.'
+                  hanzi: '更重要的是，说什么也得穿上厚一点儿的衣服。',
+                  pinyin: 'Gèng zhòngyào de shì, shuō shénme yě děi chuān shàng hòu yìdiǎnr de yīfu.',
+                  meaning: 'Quan trọng hơn là dù thế nào cũng phải mặc áo dày hơn chút.'
                 },
                 {
-                  hanzi: '由于下雨路滑，因此开车时要减速慢行。',
-                  pinyin: 'Yóuyú xiàyǔ lùhuá, yīncǐ kāichē shí yào jiǎnsù mànxíng.',
-                  meaning: 'Do trời mưa đường trơn nên khi lái xe cần giảm tốc độ đi chậm.'
+                  hanzi: '这次活动太重要了，我怎么着也得按时参加。',
+                  pinyin: 'Zhè cì huódòng tài zhòngyào le, wǒ zěnme zhe yě děi ànshí cānjiā.',
+                  meaning: 'Sự kiện lần này quan trọng quá, kiểu gì tôi cũng phải tham gia đúng giờ.'
                 }
               ],
-              examTrapVi: 'Vế sau của 由于 thường đi với 因此 hoặc 所以 (ít dùng nhưng hợp lệ), và không đặt 由于 ở vế sau khi đã giải thích kết quả trước (nói "取消了，由于..." là không chuẩn bằng "取消了，因为...").',
+              examTrapVi: 'Chữ 得 trong 也得 đọc là děi (phải), không đọc de hay dé.',
               quickQuiz: [
                 {
                   id: 'rm-hsk4-d10-g1-q1',
-                  prompt: 'Điền từ phù hợp vào câu thông báo: "___台风影响，部分列车已取消。"',
-                  options: ['由于', '随着', '即使', '难道'],
-                  correctAnswer: '由于',
-                  explanationVi: 'Nêu nguyên nhân trực tiếp gây ra việc hủy chuyến dùng 由于.'
+                  prompt: 'Điền cụm nhấn mạnh đúng: "天气这么冷，你___多带一件厚外套。"',
+                  options: ['说什么也得', '有什么好', '至少不过', '在方面'],
+                  correctAnswer: '说什么也得',
+                  explanationVi: 'Nhấn mạnh lời khuyên bắt buộc phải làm.'
                 },
                 {
                   id: 'rm-hsk4-d10-g1-q2',
-                  prompt: 'Từ nào thường dẫn tới hậu quả tiêu cực?',
-                  options: ['证明', '掌握', '导致', '交流'],
-                  correctAnswer: '导致',
-                  explanationVi: '导致 nghĩa là dẫn đến, gây ra (kết quả bất lợi).'
+                  prompt: 'Trong “说什么也得穿上”, chữ 得 đọc là:',
+                  options: ['děi', 'dé', 'de', 'dào'],
+                  correctAnswer: 'děi',
+                  explanationVi: 'Động từ năng nguyện “phải” đọc là děi.'
                 }
               ]
-            }
-          ],
-          recommendedPractice: {
-            label: 'Ôn thẻ từ Flashcards',
-            description: 'Ghi nhớ nhóm từ vựng nhân quả và giao thông thường gặp trong bài đọc tin tức.',
-            targetTab: 'flashcards'
-          }
-        },
-        {
-          id: 'rm-hsk4-d11',
-          dayNumber: 11,
-          title: 'Mô tả xu hướng song hành với 随着...',
-          theme: 'Công nghệ & biến đổi xã hội',
-          estimatedMinutes: 30,
-          words: [
-            {
-              id: 'rm-hsk4-d11-w1',
-              hanzi: '随着',
-              pinyin: 'suízhe',
-              meaning: 'cùng với (sự thay đổi của...)',
-              partOfSpeech: 'Giới từ',
-              hskLevel: 'HSK4',
-              category: 'Xu hướng',
-              exampleSentence: '随着年龄的增长，看问题会越来越全面。',
-              examplePinyin: 'Suízhe niánlíng de zēngzhǎng, kàn wèntí huì yuèláiyuè quánmiàn.',
-              exampleMeaning: 'Cùng với sự lớn lên của tuổi tác, cách nhìn vấn đề sẽ càng toàn diện.',
-              contextNotes: 'Mở đầu bài nghị luận HSK 4 rất tự nhiên.'
             },
             {
-              id: 'rm-hsk4-d11-w2',
-              hanzi: '科技',
-              pinyin: 'kējì',
-              meaning: 'khoa học công nghệ',
-              partOfSpeech: 'Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Công nghệ',
-              exampleSentence: '随着科技的发展，智能设备走进了千家万户。',
-              examplePinyin: 'Suízhe kējì de fāzhǎn, zhìnéng shèbèi zǒujìn le qiānjiā wànhù.',
-              exampleMeaning: 'Cùng với sự phát triển của khoa học công nghệ, thiết bị thông minh đã vào mọi nhà.',
-              contextNotes: 'Cụm cực kỳ hay dùng: 随着科技的进步.'
-            },
-            {
-              id: 'rm-hsk4-d11-w3',
-              hanzi: '经济',
-              pinyin: 'jīngjì',
-              meaning: 'kinh tế',
-              partOfSpeech: 'Danh từ / Tính từ',
-              hskLevel: 'HSK4',
-              category: 'Xã hội',
-              exampleSentence: '随着经济不断增长，人们的消费观念也在改变。',
-              examplePinyin: 'Suízhe jīngjì búduàn zēngzhǎng, rénmen de xiāofèi guānniàn yě zài gǎibiàn.',
-              exampleMeaning: 'Cùng với kinh tế không ngừng tăng trưởng, quan niệm tiêu dùng của mọi người cũng thay đổi.',
-              contextNotes: 'Làm tính từ còn nghĩa "tiết kiệm, kinh tế": 很经济.'
-            },
-            {
-              id: 'rm-hsk4-d11-w4',
-              hanzi: '变化',
-              pinyin: 'biànhuà',
-              meaning: 'thay đổi, biến đổi',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Xu hướng',
-              exampleSentence: '最近十年，这座城市发生了很大的变化。',
-              examplePinyin: 'Zuìjìn shí nián, zhè zuò chéngshì fāshēng le hěn dà de biànhuà.',
-              exampleMeaning: 'Mười năm gần đây, thành phố này đã có những thay đổi rất lớn.',
-              contextNotes: 'Động từ đi kèm quen thuộc: 发生变化.'
-            },
-            {
-              id: 'rm-hsk4-d11-w5',
-              hanzi: '普及',
-              pinyin: 'pǔjí',
-              meaning: 'phổ biến rộng rãi, phổ cập',
-              partOfSpeech: 'Động từ / Tính từ',
-              hskLevel: 'HSK4',
-              category: 'Công nghệ',
-              exampleSentence: '随着智能手机的普及，移动支付变得非常方便。',
-              examplePinyin: 'Suízhe zhìnéng shǒujī de pǔjí, yídòng zhīfù biànde fēicháng fāngbiàn.',
-              exampleMeaning: 'Cùng với sự phổ cập của điện thoại thông minh, thanh toán di động trở nên rất tiện lợi.',
-              contextNotes: 'Thường đi với 互联网普及, 教育普及.'
-            },
-            {
-              id: 'rm-hsk4-d11-w6',
-              hanzi: '趋势',
-              pinyin: 'qūshì',
-              meaning: 'xu hướng, khuynh hướng',
-              partOfSpeech: 'Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Xu hướng',
-              exampleSentence: '绿色消费正成为未来的主要趋势。',
-              examplePinyin: 'Lǜsè xiāofèi zhèng chéngwéi wèilái de zhǔyào qūshì.',
-              exampleMeaning: 'Tiêu dùng xanh đang trở thành xu hướng chính trong tương lai.',
-              contextNotes: 'Hay ghép: 发展趋势 (xu hướng phát triển).'
-            }
-          ],
-          grammarPoints: [
-            {
-              id: 'rm-hsk4-d11-g1',
-              pattern: '随着 + Danh từ/Cụm chỉ sự biến đổi，Vế sau (thay đổi tương ứng)',
-              title: 'Nêu sự biến đổi đồng thời với 随着...',
-              explanationVi: 'Chỉ khi yếu tố A biến đổi dần dần thì yếu tố B ở vế sau cũng thay đổi theo. Rất lý tưởng để mở đầu bài văn xã hội, kinh tế, công nghệ.',
+              id: 'rm-hsk4-d10-g2',
+              pattern: 'S + 有的是 + Danh từ',
+              title: 'Cụm từ cố định “有的是” (nhiều vô kể)',
+              explanationVi: 'Diễn tả nguồn lực, thời gian, cơ hội hoặc đồ vật dồi dào, thừa mứa không thiếu chút nào, mang sắc thái tự tin và phóng khoáng trong giao tiếp.',
               examples: [
                 {
-                  hanzi: '随着时间的推移，他慢慢适应了新生活。',
-                  pinyin: 'Suízhe shíjiān de tuīyí, tā mànmàn shìyìng le xīn shēnghuó.',
-                  meaning: 'Theo dòng thời gian, anh ấy dần thích nghi với cuộc sống mới.'
+                  hanzi: '没问题，受得了，我有的是厚衣服。',
+                  pinyin: 'Méi wèntí, shòudeliǎo, wǒ yǒudeshì hòu yīfu.',
+                  meaning: 'Không sao đâu, chịu được mà, mình có khối quần áo dày.'
                 },
                 {
-                  hanzi: '随着网络教育的普及，在家自学变得越来越常见。',
-                  pinyin: 'Suízhe wǎngluò jiàoyù de pǔjí, zài jiā zìxué biànde yuèláiyuè chángjiàn.',
-                  meaning: 'Cùng với sự phổ cập của giáo dục trực tuyến, tự học ở nhà trở nên càng ngày càng phổ biến.'
+                  hanzi: '别着急，我们还年轻，有的是机会。',
+                  pinyin: 'Bié zháojí, wǒmen hái niánqīng, yǒudeshì jīhuì.',
+                  meaning: 'Đừng vội, chúng ta còn trẻ, cơ hội còn nhiều vô kể.'
                 }
               ],
-              examTrapVi: 'Không đặt chủ ngữ đứng trước 随着 khi cả vế đầu chỉ nêu bối cảnh biến đổi chung, và vế sau phải mang tính thay đổi (có 越来越, 正在, 逐渐, 变得...).',
+              examTrapVi: '有的是 luôn đứng trực tiếp trước danh từ (không chèn thêm 很多 hay 一些 sau 有的是).',
               quickQuiz: [
                 {
-                  id: 'rm-hsk4-d11-g1-q1',
-                  prompt: 'Điền giới từ chuẩn xác: "___互联网的发展，人们获取信息的方式变了。"',
-                  options: ['随着', '由于', '即使', '与其'],
-                  correctAnswer: '随着',
-                  explanationVi: 'Sự phát triển của internet kéo theo thay đổi cách tiếp nhận thông tin nên dùng 随着.'
+                  id: 'rm-hsk4-d10-g2-q1',
+                  prompt: 'Chọn câu đúng với cụm 有的是:',
+                  options: ['我有的是时间帮你。', '我有的是很多时间帮你。', '我是有的时间帮你。', '时间有的是不。'],
+                  correctAnswer: '我有的是时间帮你。',
+                  explanationVi: '有的是 tự nó đã mang nghĩa “rất nhiều”, không kèm 很多.'
                 },
                 {
-                  id: 'rm-hsk4-d11-g1-q2',
-                  prompt: 'Từ nào có nghĩa "phổ biến rộng rãi, phổ cập"?',
-                  options: ['趋势', '变化', '普及', '经济'],
-                  correctAnswer: '普及',
-                  explanationVi: '普及 nghĩa là phổ cập đến đông đảo người dùng.'
-                }
-              ]
-            }
-          ],
-          recommendedPractice: {
-            label: 'Nghe hội thoại mẫu',
-            description: 'Lắng nghe thảo luận về xu hướng công nghệ và thanh toán số hiện nay.',
-            targetTab: 'conversation',
-            conversationMode: 'dialogues'
-          }
-        },
-        {
-          id: 'rm-hsk4-d12',
-          dayNumber: 12,
-          title: 'Nhấn mạnh giọng điệu với câu hỏi tu từ 难道...吗',
-          theme: 'Phản biện, nghi vấn & sự thật',
-          estimatedMinutes: 30,
-          words: [
-            {
-              id: 'rm-hsk4-d12-w1',
-              hanzi: '难道',
-              pinyin: 'nándào',
-              meaning: 'chẳng lẽ',
-              partOfSpeech: 'Phó từ',
-              hskLevel: 'HSK4',
-              category: 'Tu từ',
-              exampleSentence: '难道你连这一点小事都不愿意帮忙吗？',
-              examplePinyin: 'Nándào nǐ lián zhè yìdiǎn xiǎoshì dōu bú yuànyì bāngmáng ma?',
-              exampleMeaning: 'Chẳng lẽ ngay cả chuyện nhỏ này bạn cũng không chịu giúp sao?',
-              contextNotes: 'Dùng để hỏi ngược lại nhằm nhấn mạnh khẳng định hoặc phủ định mạnh mẽ.'
-            },
-            {
-              id: 'rm-hsk4-d12-w2',
-              hanzi: '怀疑',
-              pinyin: 'huáiyí',
-              meaning: 'nghi ngờ, hoài nghi',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Tâm lý',
-              exampleSentence: '他一向很诚实，难道你怀疑他说谎吗？',
-              examplePinyin: 'Tā yíxiàng hěn chéngshí, nándào nǐ huáiyí tā shuōhuǎng ma?',
-              exampleMeaning: 'Anh ấy vốn rất trung thực, chẳng lẽ bạn nghi ngờ anh ấy nói dối sao?',
-              contextNotes: 'Có thể ghép: 产生怀疑, 怀疑态度.'
-            },
-            {
-              id: 'rm-hsk4-d12-w3',
-              hanzi: '值得',
-              pinyin: 'zhídé',
-              meaning: 'đáng, xứng đáng',
-              partOfSpeech: 'Động từ',
-              hskLevel: 'HSK4',
-              category: 'Đánh giá',
-              exampleSentence: '这样用心的作品难道不值得我们推荐吗？',
-              examplePinyin: 'Zhèyàng yòngxīn de zuòpǐn nándào bù zhídé wǒmen tuījiàn ma?',
-              exampleMeaning: 'Tác phẩm tâm huyết như thế chẳng lẽ không đáng để chúng ta giới thiệu sao?',
-              contextNotes: 'Rất hay đi với 值得学习, 值得信任, 值得一看.'
-            },
-            {
-              id: 'rm-hsk4-d12-w4',
-              hanzi: '误解',
-              pinyin: 'wùjiě',
-              meaning: 'hiểu sai, hiểu lầm',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '有时候一句没说清的话，就可能造成误解。',
-              examplePinyin: 'Yǒushíhou yí jù méi shuō qīng de huà, jiù kěnéng zàochéng wùjiě.',
-              exampleMeaning: 'Có lúc một câu nói chưa rõ ý thôi cũng có thể gây ra hiểu lầm.',
-              contextNotes: 'Trang trọng hơn 误会 một chút trong văn viết.'
-            },
-            {
-              id: 'rm-hsk4-d12-w5',
-              hanzi: '真相',
-              pinyin: 'zhēnxiàng',
-              meaning: 'sự thật (ẩn phía sau)',
-              partOfSpeech: 'Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Tư duy',
-              exampleSentence: '调查清楚之前，先别急着判断真相。',
-              examplePinyin: 'Diàochá qīngchu zhīqián, xiān bié jí zhe pànduàn zhēnxiàng.',
-              exampleMeaning: 'Trước khi điều tra rõ ràng, đừng vội phán đoán sự thật.',
-              contextNotes: 'Cụm hay dùng: 了解真相, 揭开真相.'
-            },
-            {
-              id: 'rm-hsk4-d12-w6',
-              hanzi: '尊重',
-              pinyin: 'zūnzhòng',
-              meaning: 'tôn trọng',
-              partOfSpeech: 'Động từ / Danh từ',
-              hskLevel: 'HSK4',
-              category: 'Giao tiếp',
-              exampleSentence: '互相尊重是建立信任的基础。',
-              examplePinyin: 'Hùxiāng zūnzhòng shì jiànlì xìnrèn de jīchǔ.',
-              exampleMeaning: 'Tôn trọng lẫn nhau là nền tảng để xây dựng niềm tin.',
-              contextNotes: 'Cụm quen thuộc: 尊重意见, 赢得尊重.'
-            }
-          ],
-          grammarPoints: [
-            {
-              id: 'rm-hsk4-d12-g1',
-              pattern: '难道 + Mệnh đề khẳng định / phủ định + 吗？',
-              title: 'Câu hỏi tu từ 难道...吗',
-              explanationVi: 'Dùng để nhấn mạnh một điều hiển nhiên: câu hỏi dạng khẳng định ("难道他不知道吗？") ngụ ý phủ định ("anh ấy hẳn phải biết chứ"); câu hỏi dạng phủ định ("难道不值得吗？") ngụ ý khẳng định mạnh ("rõ ràng rất đáng").',
-              examples: [
-                {
-                  hanzi: '今天这么重要的会议，难道你忘了吗？',
-                  pinyin: 'Jīntiān zhème zhòngyào de huìyì, nándào nǐ wàng le ma?',
-                  meaning: 'Cuộc họp quan trọng thế này hôm nay, chẳng lẽ bạn quên rồi sao?'
-                },
-                {
-                  hanzi: '朋友之间难道不应该互相尊重吗？',
-                  pinyin: 'Péngyou zhījiān nándào bù yīnggāi hùxiāng zūnzhòng ma?',
-                  meaning: 'Giữa bạn bè chẳng lẽ không nên tôn trọng lẫn nhau sao?'
-                }
-              ],
-              examTrapVi: 'Trong bài đọc hiểu HSK 4, luôn đảo ngược cực khẳng định/phủ định của câu 难道...吗 để nắm đúng ý thật của tác giả (ví dụ: "难道不好吗？" = "非常好！").',
-              quickQuiz: [
-                {
-                  id: 'rm-hsk4-d12-g1-q1',
-                  prompt: 'Ý thật của câu "这样做难道不对吗？" là:',
+                  id: 'rm-hsk4-d10-g2-q2',
+                  prompt: 'Ý nghĩa của câu “广州冬天有的是鲜花” là:',
                   options: [
-                    '这样做不对。',
-                    '这样做很对。',
-                    '不知道对不对。',
-                    '不能这样做。'
+                    'Mùa đông Quảng Châu có vô số hoa tươi',
+                    'Mùa đông Quảng Châu ít hoa tươi',
+                    'Mùa đông Quảng Châu không bán hoa',
+                    'Mùa đông Quảng Châu hoa đắt lắm'
                   ],
-                  correctAnswer: '这样做很对。',
-                  explanationVi: 'Câu hỏi tu từ dạng phủ định (不对吗) nhằm khẳng định mạnh mẽ là "rất đúng".'
-                },
-                {
-                  id: 'rm-hsk4-d12-g1-q2',
-                  prompt: 'Trợ từ cuối câu phổ biến nhất đi với 难道 là:',
-                  options: ['呢', '吧', '吗', '啊'],
-                  correctAnswer: '吗',
-                  explanationVi: 'Cấu trúc kinh điển của câu tu từ là 难道...吗？'
+                  correctAnswer: 'Mùa đông Quảng Châu có vô số hoa tươi',
+                  explanationVi: '有的是 nhấn mạnh sự phong phú, dồi dào.'
                 }
               ]
             }
           ],
           recommendedPractice: {
-            label: 'Thi thử HSK 4',
-            description: 'Tổng duyệt đọc hiểu và ngữ pháp qua bài thi mô phỏng cuối lộ trình HSK 4.',
-            targetTab: 'exam'
+            label: 'Luyện hội thoại bài này',
+            description: 'Luyện đối thoại so sánh cái lạnh hai miền Nam – Bắc và lên kế hoạch du lịch nghỉ đông.',
+            targetTab: 'conversation',
+            conversationMode: 'dialogues',
+            dialogueId: 'dlg-nhsk4-b10'
           }
         }
       ],
       checkpoint: {
         id: 'rm-hsk4-m3-cp',
-        title: 'Kiểm tra cột mốc 3 — HSK 4',
+        title: 'Kiểm tra Cột mốc 3 — Bài 8–10',
         passPercent: 70,
         questions: [
           {
             id: 'rm-hsk4-m3-cp-q1',
-            prompt: 'Điền giới từ chỉ phương thức: "___这次调查，团队找到了真正的原因。"',
-            options: ['通过', '由于', '随着', '难道'],
-            correctAnswer: '通过',
-            explanationVi: '通过 nhấn mạnh phương thức/công cụ để đạt kết quả.'
+            prompt: 'Điền từ đúng: "早点出门，___就会错过这趟列车。"',
+            options: ['否则', '尽管', '至少', '而且'],
+            correctAnswer: '否则',
+            explanationVi: 'Vế sau nêu hậu quả xấu nếu không ra sớm.'
           },
           {
             id: 'rm-hsk4-m3-cp-q2',
-            prompt: 'Điền giới từ chỉ nguyên nhân trang trọng: "___交通拥堵，他迟到了十分钟。"',
-            options: ['随着', '由于', '通过', '即使'],
-            correctAnswer: '由于',
-            explanationVi: '由于 dùng báo nguyên nhân trực tiếp gây ra kết quả.'
+            prompt: 'Chọn câu đúng với 不管:',
+            options: ['不管气温多低，我都去锻炼。', '不管下雪，我都去锻炼。', '不管太冷了，他也去。', '不管明天去，我们就走。'],
+            correctAnswer: '不管气温多低，我都去锻炼。',
+            explanationVi: 'Sau 不管 phải có yếu tố nghi vấn (多低) đi cùng 都.'
           },
           {
             id: 'rm-hsk4-m3-cp-q3',
-            prompt: 'Chọn từ nối xu hướng song hành: "___科技进步，人们的工作方式越来越灵活。"',
-            options: ['随着', '因为', '难道', '与其'],
-            correctAnswer: '随着',
-            explanationVi: '随着 diễn tả sự biến đổi song hành theo thời gian.'
+            prompt: 'Câu nào sử dụng đúng cụm 有的是?',
+            options: ['别担心，他有的是经验。', '别担心，他有的是很多经验。', '别担心，他非常有的经验。', '别担心，他经验很多有的是。'],
+            correctAnswer: '别担心，他有的是经验。',
+            explanationVi: 'Không lặp thêm 很多 sau 有的是.'
           },
           {
             id: 'rm-hsk4-m3-cp-q4',
-            prompt: 'Câu "这个方案难道不值得尝试吗？" ngụ ý điều gì?',
-            options: [
-              '这个方案不值得尝试。',
-              '这个方案非常值得尝试。',
-              '这个方案还没准备好。',
-              '这个方案风险太高。'
-            ],
-            correctAnswer: '这个方案非常值得尝试。',
-            explanationVi: 'Câu tu từ phủ định với 难道...吗 mang nghĩa khẳng định mạnh.'
-          },
-          {
-            id: 'rm-hsk4-m3-cp-q5',
-            prompt: 'Từ nào có nghĩa "sự thật ẩn phía sau"?',
-            options: ['趋势', '误解', '真相', '拥堵'],
-            correctAnswer: '真相',
-            explanationVi: '真相 là sự thật cốt lõi của sự việc.'
+            prompt: 'Điền cặp từ chuẩn: "___南北温差大，___很多南方人冬天喜欢去哈尔滨看雪。"',
+            options: ['尽管…但是…', '既然…否则…', '不管…因为…', '要是…而且…'],
+            correctAnswer: '尽管…但是…',
+            explanationVi: 'Hai vế nêu sự thật trái chiều nên dùng 尽管…但是….'
           }
         ]
       }

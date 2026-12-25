@@ -307,6 +307,32 @@ export const DashboardView: React.FC = () => {
         </div>
       </section>
 
+      <section className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-sky-50 p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-base sm:text-lg font-black text-slate-900">
+                Mới bắt đầu từ số 0?
+              </h3>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                Học 21 thanh mẫu, 36 vận mẫu, thanh điệu, ghép âm & nét cơ bản trước khi vào HSK 1.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('rules')}
+            className="btn-gamified inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm border-b-4 border-emerald-800 cursor-pointer shrink-0"
+          >
+            <span>Học Nền tảng</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </section>
+
       <section className="rounded-2xl border-2 border-teal-200 bg-gradient-to-r from-teal-50 via-white to-emerald-50 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-4">

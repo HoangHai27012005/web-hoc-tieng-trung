@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderKanban,
   BookOpen,
@@ -16,6 +16,10 @@ import {
   Gamepad2,
   GraduationCap,
   AlertCircle,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
 } from 'lucide-react';
 import type { DialogueLine, DialogueScenario, HskLevel, VocabWord } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -29,6 +33,26 @@ import {
 type ManagerTab = 'vocab' | 'dialogues' | 'roleplays' | 'exams';
 
 const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
+
+const VOCAB_PAGE_SIZE = 24;
+
+function buildPageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages = new Set<number>([1, total, current - 1, current, current + 1]);
+  const sorted = Array.from(pages)
+    .filter((page) => page >= 1 && page <= total)
+    .sort((a, b) => a - b);
+  const result: Array<number | 'ellipsis'> = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push('ellipsis');
+    }
+    result.push(sorted[i]);
+  }
+  return result;
+}
 
 interface VocabFormState {
   hanzi: string;
@@ -117,7 +141,8 @@ export const ContentManagerView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
-  const [vocabVisibleCount, setVocabVisibleCount] = useState(48);
+  const [currentVocabPage, setCurrentVocabPage] = useState(1);
+  const vocabListTopRef = useRef<HTMLDivElement | null>(null);
   const [busyPublishId, setBusyPublishId] = useState<string | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [isBulkPublishing, setIsBulkPublishing] = useState(false);
@@ -182,7 +207,7 @@ export const ContentManagerView: React.FC = () => {
   };
 
   useEffect(() => {
-    setVocabVisibleCount(48);
+    setCurrentVocabPage(1);
   }, [deferredSearchQuery, levelFilter, activeSubTab]);
 
   const filteredVocabularies = useMemo(() => {
@@ -204,10 +229,31 @@ export const ContentManagerView: React.FC = () => {
     });
   }, [vocabularies, deferredSearchQuery, levelFilter]);
 
+  const totalVocabPages = Math.max(1, Math.ceil(filteredVocabularies.length / VOCAB_PAGE_SIZE));
+  const safeVocabPage = Math.min(Math.max(1, currentVocabPage), totalVocabPages);
+  const vocabStartIndex =
+    filteredVocabularies.length === 0 ? 0 : (safeVocabPage - 1) * VOCAB_PAGE_SIZE + 1;
+  const vocabEndIndex = Math.min(safeVocabPage * VOCAB_PAGE_SIZE, filteredVocabularies.length);
+
   const visibleVocabularies = useMemo(
-    () => filteredVocabularies.slice(0, vocabVisibleCount),
-    [filteredVocabularies, vocabVisibleCount],
+    () =>
+      filteredVocabularies.slice(
+        (safeVocabPage - 1) * VOCAB_PAGE_SIZE,
+        safeVocabPage * VOCAB_PAGE_SIZE,
+      ),
+    [filteredVocabularies, safeVocabPage],
   );
+
+  const vocabPageNumbers = useMemo(
+    () => buildPageNumbers(safeVocabPage, totalVocabPages),
+    [safeVocabPage, totalVocabPages],
+  );
+
+  const handleChangeVocabPage = (page: number) => {
+    const nextPage = Math.min(Math.max(1, page), totalVocabPages);
+    setCurrentVocabPage(nextPage);
+    vocabListTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const vocabById = useMemo(() => {
     const map = new Map<string, VocabWord>();
@@ -731,7 +777,7 @@ export const ContentManagerView: React.FC = () => {
       </div>
 
       {activeSubTab === 'vocab' && (
-        <div className="space-y-4">
+        <div ref={vocabListTopRef} className="space-y-4 scroll-mt-32">
           <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <div className="flex flex-1 flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
@@ -876,22 +922,92 @@ export const ContentManagerView: React.FC = () => {
             })}
           </div>
 
-          {filteredVocabularies.length > vocabVisibleCount && (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => setVocabVisibleCount((prev) => prev + 48)}
-                className="btn-gamified px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 font-extrabold text-sm cursor-pointer"
-              >
-                Xem thêm 48 từ (còn {filteredVocabularies.length - vocabVisibleCount} từ)
-              </button>
-              <button
-                type="button"
-                onClick={() => setVocabVisibleCount(filteredVocabularies.length)}
-                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs cursor-pointer"
-              >
-                Hiển thị tất cả ({filteredVocabularies.length})
-              </button>
+          {filteredVocabularies.length > 0 && (
+            <div className="flex flex-col items-center gap-3 pt-2">
+              <p className="text-xs sm:text-sm font-bold text-slate-500 text-center">
+                Trang <span className="text-slate-900 font-extrabold">{safeVocabPage}</span> /{' '}
+                {totalVocabPages} · Hiển thị{' '}
+                <span className="text-slate-900 font-extrabold">
+                  {vocabStartIndex}–{vocabEndIndex}
+                </span>{' '}
+                / {filteredVocabularies.length} từ
+              </p>
+
+              {totalVocabPages > 1 && (
+                <nav
+                  aria-label="Phân trang từ vựng"
+                  className="flex flex-wrap items-center justify-center gap-1.5 max-w-full"
+                >
+                  <button
+                    type="button"
+                    disabled={safeVocabPage <= 1}
+                    onClick={() => handleChangeVocabPage(1)}
+                    aria-label="Trang đầu"
+                    title="Trang đầu"
+                    className="btn-gamified inline-flex items-center justify-center min-w-[38px] h-9 px-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 border-b-4 text-xs font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    <ChevronsLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safeVocabPage <= 1}
+                    onClick={() => handleChangeVocabPage(safeVocabPage - 1)}
+                    aria-label="Trang trước"
+                    title="Trang trước"
+                    className="btn-gamified inline-flex items-center justify-center min-w-[38px] h-9 px-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 border-b-4 text-xs font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  {vocabPageNumbers.map((entry, idx) =>
+                    entry === 'ellipsis' ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="inline-flex items-center justify-center min-w-[28px] h-9 text-sm font-extrabold text-slate-400 select-none"
+                        aria-hidden="true"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={entry}
+                        type="button"
+                        onClick={() => handleChangeVocabPage(entry)}
+                        aria-current={entry === safeVocabPage ? 'page' : undefined}
+                        aria-label={`Trang ${entry}`}
+                        className={`btn-gamified inline-flex items-center justify-center min-w-[38px] h-9 px-2.5 rounded-xl border-2 border-b-4 text-xs sm:text-sm font-extrabold cursor-pointer transition-colors ${
+                          entry === safeVocabPage
+                            ? 'bg-emerald-500 text-white border-emerald-700'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        {entry}
+                      </button>
+                    ),
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safeVocabPage >= totalVocabPages}
+                    onClick={() => handleChangeVocabPage(safeVocabPage + 1)}
+                    aria-label="Trang sau"
+                    title="Trang sau"
+                    className="btn-gamified inline-flex items-center justify-center min-w-[38px] h-9 px-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 border-b-4 text-xs font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safeVocabPage >= totalVocabPages}
+                    onClick={() => handleChangeVocabPage(totalVocabPages)}
+                    aria-label="Trang cuối"
+                    title="Trang cuối"
+                    className="btn-gamified inline-flex items-center justify-center min-w-[38px] h-9 px-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 border-b-4 text-xs font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    <ChevronsRight className="w-4 h-4" />
+                  </button>
+                </nav>
+              )}
             </div>
           )}
 
