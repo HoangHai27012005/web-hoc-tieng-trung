@@ -227,11 +227,24 @@ function readLocalFallback<T>(key: string): T[] {
   }
 }
 
+const MAX_LOCAL_FALLBACK_BYTES = 2_500_000;
+
 function writeLocalFallback<T>(key: string, items: T[]): void {
   try {
-    window.localStorage.setItem(key, JSON.stringify(items));
+    if (key === LS_VOCAB_FALLBACK_KEY && items.length > 1500) {
+      return;
+    }
+    const serialized = JSON.stringify(items);
+    if (serialized.length > MAX_LOCAL_FALLBACK_BYTES) {
+      return;
+    }
+    window.localStorage.setItem(key, serialized);
   } catch {
-    return;
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      return;
+    }
   }
 }
 

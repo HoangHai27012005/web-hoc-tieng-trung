@@ -32,6 +32,7 @@ import {
 import { BADGE_DEFINITIONS } from '../../services/gamificationService';
 import { getSrsStats, getWeakWords } from '../../services/srsService';
 import { ScenarioIcon } from '../common/ScenarioIcon';
+import { CatMascotLogo, CatPawAccent } from '../common/BrandMascots';
 
 const EXAM_LEVEL_OPTIONS: { value: HskLevel; label: string }[] = [
   { value: 'HSK1', label: 'HSK 1' },
@@ -210,12 +211,24 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white p-6 sm:p-8 border-2 border-emerald-700 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 text-white p-6 sm:p-8 border-2 border-emerald-700 shadow-sm">
+        <CatPawAccent className="pointer-events-none absolute -top-3 right-6 w-20 h-20 text-white/10 rotate-12" />
+        <CatPawAccent className="pointer-events-none absolute bottom-2 left-1/3 w-14 h-14 text-white/10 -rotate-12 hidden sm:block" />
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-3 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              Chào mừng trở lại HanziQuest
+            <div className="flex items-center gap-3.5">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/20 border-2 border-white/35 flex items-center justify-center shrink-0 shadow-xs backdrop-blur-xs">
+                <CatMascotLogo size={52} mood="happy" className="mascot-float" />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/25 text-xs font-extrabold uppercase tracking-wider">
+                  <CatPawAccent className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                  <span>Chào mừng trở lại Tiểu meo meo</span>
+                </div>
+                <p className="text-xs font-bold text-emerald-100">
+                  Mèo nhỏ luôn sẵn sàng đồng hành cùng bạn mỗi ngày
+                </p>
+              </div>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Hôm nay bạn đã sẵn sàng chinh phục tiếng Trung chưa?

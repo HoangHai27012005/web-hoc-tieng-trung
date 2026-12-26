@@ -51,7 +51,7 @@ function createWelcomeMessage(isAdminView: boolean): ChatMessage {
     source: 'local',
     text: isAdminView
       ? 'Chào Quản trị viên! Mình có thể hỗ trợ nhanh cách quản lý kho tài liệu, nhập liệu, tài khoản hoặc giải đáp ngữ pháp và tra từ tiếng Trung ngay tại đây.'
-      : 'Chào bạn! Mình là Trợ lý HanziQuest.\nBạn muốn hỏi lộ trình học, ngữ pháp HSK, cấu trúc đề thi hay tra nhanh nghĩa chữ Hán?',
+      : 'Chào bạn! Mình là Trợ lý Tiểu meo meo.\nBạn muốn hỏi lộ trình học, ngữ pháp HSK, cấu trúc đề thi hay tra nhanh nghĩa chữ Hán?',
     actions: [{ label: 'Mở hướng dẫn từng bước', openTutorial: true }],
   };
 }
@@ -220,8 +220,8 @@ export const AssistantWidget: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        aria-label="Mở Trợ lý HanziQuest"
-        className="btn-gamified fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6 z-40 inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto sm:px-4 sm:py-3 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 shadow-xl cursor-pointer"
+        aria-label="Mở Trợ lý Tiểu meo meo"
+        className="btn-gamified fixed right-3 sm:right-4 bottom-[calc(8.75rem+env(safe-area-inset-bottom))] lg:bottom-20 lg:right-4 z-40 inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto sm:px-4 sm:py-3 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 shadow-xl cursor-pointer"
       >
         <Sparkles className="w-5 h-5 shrink-0" />
         <span className="hidden sm:inline">Trợ lý AI</span>
@@ -231,9 +231,9 @@ export const AssistantWidget: React.FC = () => {
 
   return (
     <div
-      className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6 z-40 w-[calc(100vw-2rem)] sm:w-[390px] h-[min(74dvh,560px)] flex flex-col bg-white rounded-3xl border-2 border-slate-200 shadow-2xl overflow-hidden"
+      className="fixed right-3 sm:right-4 bottom-[calc(8.75rem+env(safe-area-inset-bottom))] lg:bottom-20 lg:right-4 z-40 w-[calc(100vw-1.5rem)] sm:w-[390px] h-[min(calc(100dvh-13.5rem),500px)] lg:h-[min(72dvh,550px)] flex flex-col bg-white rounded-3xl border-2 border-slate-200 shadow-2xl overflow-hidden"
       role="dialog"
-      aria-label="Trợ lý HanziQuest"
+      aria-label="Trợ lý Tiểu meo meo"
     >
       <div className="bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -242,7 +242,7 @@ export const AssistantWidget: React.FC = () => {
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-extrabold leading-tight truncate">
-              Trợ lý HanziQuest
+              Trợ lý Tiểu meo meo
             </h3>
             <p className="text-[11px] font-semibold text-white/85 truncate">
               {mode === 'gemini' && hasGeminiKey
@@ -266,7 +266,7 @@ export const AssistantWidget: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            aria-label="Đóng Trợ lý HanziQuest"
+            aria-label="Đóng Trợ lý Tiểu meo meo"
             className="w-8 h-8 rounded-xl bg-white/20 hover:bg-white/30 flex items-center justify-center text-white cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />

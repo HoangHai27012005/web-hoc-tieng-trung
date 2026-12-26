@@ -160,7 +160,7 @@ export const SettingsView: React.FC = () => {
       const anchor = document.createElement('a');
       const today = new Date().toISOString().slice(0, 10);
       anchor.href = url;
-      anchor.download = `hanziquest-backup-${today}.json`;
+      anchor.download = `tieu-meo-meo-backup-${today}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
@@ -192,7 +192,7 @@ export const SettingsView: React.FC = () => {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Tệp JSON không đúng định dạng sao lưu của HanziQuest.';
+          : 'Tệp JSON không đúng định dạng sao lưu của Tiểu meo meo.';
       setDataMessage({ ok: false, text: msg });
     } finally {
       if (importInputRef.current) {
@@ -229,7 +229,7 @@ export const SettingsView: React.FC = () => {
               Hướng dẫn sử dụng
             </h3>
             <p className="text-xs font-semibold text-slate-500">
-              Mở lại phần giới thiệu từng bước về các khu vực học và mẹo dùng HanziQuest
+              Mở lại phần giới thiệu từng bước về các khu vực học và mẹo dùng Tiểu meo meo
             </p>
           </div>
         </div>

@@ -8,12 +8,14 @@ import {
   CheckCircle2,
   ChevronRight,
   Copy,
+  Disc,
   Eye,
   EyeOff,
   FileJson,
   Keyboard,
   Languages,
   Lightbulb,
+  Loader2,
   Mic,
   MicOff,
   MousePointerClick,
@@ -21,14 +23,17 @@ import {
   RotateCcw,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   Sparkles,
+  Square,
   Star,
   Target,
   Trash2,
   Trophy,
   User,
   Users,
+  Volume2,
   Wand2,
   X,
 } from 'lucide-react';
@@ -36,7 +41,20 @@ import { useApp } from '../../context/AppContext';
 import { buildRoleplayAiPrompt, parseRoleplayAiJson } from '../../data/roleplayPromptTemplate';
 import { MINI_DICTIONARY } from '../../data/miniDictionary';
 import { resolveScenarioVisuals } from '../../data/sceneVisuals';
+import {
+  isAudioRecordingSupported,
+  revokeRecordedAudioUrl,
+  startAudioRecording,
+  type AudioRecordingHandle,
+} from '../../services/audioRecorderService';
 import { getTodayDateKey } from '../../services/gamificationService';
+import {
+  evaluateSpeakingWithAi,
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+  type SpeakingEvaluationResult,
+} from '../../services/geminiService';
 import {
   isSpeechRecognitionSupported,
   startChineseSpeechRecognition,
@@ -380,6 +398,7 @@ export const RoleplayView: React.FC = () => {
     publishRoleplaysToServer,
     unpublishContentFromServer,
     showNotice,
+    setActiveTab,
   } = useApp();
 
   const [publishAsAdmin, setPublishAsAdmin] = useState(true);
@@ -413,27 +432,106 @@ export const RoleplayView: React.FC = () => {
   const [freeInput, setFreeInput] = useState('');
   const [isListeningSpeech, setIsListeningSpeech] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [recordAudioError, setRecordAudioError] = useState<string | null>(null);
+  const [aiSpeakLoading, setAiSpeakLoading] = useState(false);
+  const [aiSpeakError, setAiSpeakError] = useState<string | null>(null);
+  const [aiSpeakResult, setAiSpeakResult] = useState<SpeakingEvaluationResult | null>(null);
   const [selectedWordPopup, setSelectedWordPopup] = useState<SelectedWordPopup | null>(null);
   const [isCompletedView, setIsCompletedView] = useState(false);
 
   const completionRecordedRef = useRef(false);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   const speechHandleRef = useRef<SpeechSessionHandle | null>(null);
+  const recorderHandleRef = useRef<AudioRecordingHandle | null>(null);
+  const recordedUrlRef = useRef<string | null>(null);
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+  const audioRecordingSupported = useMemo(() => isAudioRecordingSupported(), []);
+  const hasAiKey = hasConfiguredAiKey(settings);
+  const activeAiConfig = resolveActiveAiConfig(settings);
+
+  useEffect(() => {
+    recordedUrlRef.current = recordedAudioUrl;
+  }, [recordedAudioUrl]);
 
   useEffect(() => {
     return () => {
       speechHandleRef.current?.abort();
       speechHandleRef.current = null;
+      recorderHandleRef.current?.cancel();
+      recorderHandleRef.current = null;
+      revokeRecordedAudioUrl(recordedUrlRef.current);
     };
   }, []);
 
   useEffect(() => {
     speechHandleRef.current?.abort();
     speechHandleRef.current = null;
+    recorderHandleRef.current?.cancel();
+    recorderHandleRef.current = null;
+    revokeRecordedAudioUrl(recordedUrlRef.current);
+    setRecordedAudioUrl(null);
+    setIsRecordingAudio(false);
+    setRecordAudioError(null);
+    setAiSpeakResult(null);
+    setAiSpeakError(null);
     setIsListeningSpeech(false);
     setSpeechError(null);
   }, [currentTurnIndex, activeScenario, gameplayMode]);
+
+  const handleToggleAudioRecording = async () => {
+    setRecordAudioError(null);
+    if (isRecordingAudio && recorderHandleRef.current) {
+      const clip = await recorderHandleRef.current.stop();
+      recorderHandleRef.current = null;
+      setIsRecordingAudio(false);
+      if (clip) {
+        revokeRecordedAudioUrl(recordedUrlRef.current);
+        setRecordedAudioUrl(clip.blobUrl);
+      }
+      return;
+    }
+    try {
+      const handle = await startAudioRecording();
+      recorderHandleRef.current = handle;
+      setIsRecordingAudio(true);
+    } catch (error) {
+      setRecordAudioError(error instanceof Error ? error.message : 'Không thể bắt đầu thu âm.');
+    }
+  };
+
+  const handleAskAiSpeakingFeedback = async () => {
+    if (!activeScenario || !currentTurn || !hasAiKey) {
+      return;
+    }
+    const spoken = (activeTurnResult?.userHanzi || freeInput).trim();
+    if (!spoken || spoken === '(Đã luyện nói thành tiếng)') {
+      setAiSpeakError('Hãy nói bằng Micro hoặc nhập câu trả lời trước khi nhờ AI chấm nhé.');
+      return;
+    }
+    const best = getBestChoice(currentTurn);
+    setAiSpeakLoading(true);
+    setAiSpeakError(null);
+    try {
+      const result = await evaluateSpeakingWithAi({
+        aiConfig: activeAiConfig,
+        promptVi: `${activeScenario.title} — ${currentTurn.userGoalVi} (Đối phương vừa nói: "${currentTurn.partnerHanzi}")`,
+        expectedHanzi: best.hanzi,
+        spokenText: spoken,
+        level: activeScenario.difficulty,
+      });
+      setAiSpeakResult(result);
+    } catch (error) {
+      setAiSpeakError(
+        error instanceof Error
+          ? error.message
+          : `Không thể chấm điểm bằng ${getAiProviderLabel(activeAiConfig.provider)}.`,
+      );
+    } finally {
+      setAiSpeakLoading(false);
+    }
+  };
 
   const handleToggleSpeechInput = () => {
     if (isListeningSpeech) {
@@ -1465,6 +1563,21 @@ export const RoleplayView: React.FC = () => {
                             : 'Nói tiếng Trung bằng Micro'}
                         </span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={!audioRecordingSupported}
+                        onClick={() => void handleToggleAudioRecording()}
+                        className={`btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm border-b-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isRecordingAudio
+                            ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-700 animate-pulse'
+                            : 'bg-sky-500 hover:bg-sky-600 text-white border-sky-700'
+                        }`}
+                      >
+                        {isRecordingAudio ? <Square size={15} className="fill-current" /> : <Disc size={16} />}
+                        <span>{isRecordingAudio ? 'Dừng ghi âm' : 'Ghi âm nghe lại'}</span>
+                      </button>
+
                       {!speechSupported && (
                         <span className="text-xs font-semibold text-slate-500">
                           (Dùng Chrome/Edge để bật nhận diện giọng nói zh-CN)
@@ -1472,10 +1585,20 @@ export const RoleplayView: React.FC = () => {
                       )}
                     </div>
 
-                    {speechError && (
+                    {(speechError || recordAudioError) && (
                       <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
                         <AlertCircle size={15} className="shrink-0" />
-                        <span>{speechError}</span>
+                        <span>{speechError || recordAudioError}</span>
+                      </div>
+                    )}
+
+                    {recordedAudioUrl && (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-200">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-900">
+                          <Volume2 size={15} className="text-sky-600" />
+                          <span>Nghe lại giọng nói của bạn:</span>
+                        </span>
+                        <audio controls src={recordedAudioUrl} className="w-full sm:w-64 h-9" />
                       </div>
                     )}
 
@@ -1524,6 +1647,94 @@ export const RoleplayView: React.FC = () => {
                         {bestForCurrent.pinyin}
                       </p>
                       <p className="text-sm text-slate-700">{bestForCurrent.translation}</p>
+                    </div>
+
+                    <div className="rounded-2xl border-2 border-violet-200 bg-violet-50/70 p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-violet-800">
+                          <Sparkles size={14} />
+                          <span>AI chấm &amp; góp ý câu nói của bạn</span>
+                        </span>
+                        {hasAiKey ? (
+                          <button
+                            type="button"
+                            disabled={aiSpeakLoading}
+                            onClick={() => void handleAskAiSpeakingFeedback()}
+                            className="btn-gamified inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-extrabold border-b-4 border-violet-800 cursor-pointer"
+                          >
+                            {aiSpeakLoading ? (
+                              <>
+                                <Loader2 size={14} className="animate-spin" />
+                                <span>Đang phân tích...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles size={14} />
+                                <span>AI chấm &amp; sửa câu nói</span>
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('settings')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-violet-100 text-violet-700 border border-violet-300 text-xs font-extrabold cursor-pointer"
+                          >
+                            <Settings size={13} />
+                            <span>Cài AI Key</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {!hasAiKey && (
+                        <p className="text-xs font-semibold text-violet-900">
+                          Chưa cài AI Key nên hệ thống đang chấm độ tương đồng offline. Bạn có thể thêm API Key trong Cài đặt để AI nhận xét chi tiết hơn.
+                        </p>
+                      )}
+
+                      {recordedAudioUrl && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white rounded-xl border border-sky-200 px-3 py-2">
+                          <span className="text-xs font-extrabold text-sky-900 inline-flex items-center gap-1.5">
+                            <Volume2 size={14} className="text-sky-600" />
+                            <span>Bản ghi âm của bạn:</span>
+                          </span>
+                          <audio controls src={recordedAudioUrl} className="w-full sm:w-64 h-9" />
+                        </div>
+                      )}
+
+                      {aiSpeakError && (
+                        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                          {aiSpeakError}
+                        </div>
+                      )}
+
+                      {aiSpeakResult && (
+                        <div className="rounded-xl bg-white border border-violet-200 p-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-black text-slate-900">
+                              Điểm AI: <span className="text-violet-700">{aiSpeakResult.score}/100</span>
+                            </span>
+                            <span className="text-xs font-bold text-emerald-700">{aiSpeakResult.encouragement}</span>
+                          </div>
+                          <p className="text-xs font-semibold text-slate-700">{aiSpeakResult.naturalness}</p>
+                          {aiSpeakResult.corrections.length > 0 && (
+                            <ul className="list-disc pl-5 space-y-1 text-xs font-semibold text-slate-700">
+                              {aiSpeakResult.corrections.map((c, idx) => (
+                                <li key={idx}>{c}</li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-hanzi text-sm font-bold text-slate-900">{aiSpeakResult.suggestedHanzi}</p>
+                              {aiSpeakResult.suggestedPinyin && (
+                                <p className="text-xs font-bold text-teal-700">{aiSpeakResult.suggestedPinyin}</p>
+                              )}
+                            </div>
+                            <AudioButton text={aiSpeakResult.suggestedHanzi} size="sm" variant="subtle" />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="rounded-xl border-2 border-slate-200 bg-slate-50 p-3.5 space-y-2">

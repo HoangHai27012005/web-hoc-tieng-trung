@@ -117,7 +117,7 @@ const LEARNER_STEPS: TutorialStep[] = [
   },
   {
     id: 'friends',
-    title: 'Đồng bộ, Bạn bè & Trợ lý HanziQuest',
+    title: 'Đồng bộ, Bạn bè & Trợ lý Tiểu meo meo',
     description:
       'Học mọi lúc trên cả điện thoại lẫn máy tính, đồng hành cùng bạn bè và luôn có Trợ lý giải đáp ngay góc dưới phải.',
     highlights: [

@@ -15,8 +15,12 @@ import {
   X,
   Loader2,
   MessageCircle,
+  Mic,
+  MicOff,
+  VolumeX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { MINI_DICTIONARY } from '../../data/miniDictionary';
 import {
   resolveDialogueSpeakerAvatar,
   resolveScenarioVisuals,
@@ -28,6 +32,12 @@ import {
   hasConfiguredAiKey,
   resolveActiveAiConfig,
 } from '../../services/geminiService';
+import {
+  isSpeechRecognitionSupported,
+  startChineseSpeechRecognition,
+  type SpeechSessionHandle,
+} from '../../services/speechRecognitionService';
+import { compareChineseWithLcs, type LcsComparisonResult } from '../../utils/speakingLcs';
 import { AudioButton } from '../common/AudioButton';
 import { ScenarioIcon } from '../common/ScenarioIcon';
 import { ConversationStage } from '../conversation/ConversationStage';
@@ -44,47 +54,92 @@ interface SelectedInspection {
   line: DialogueLine;
 }
 
+interface VocabLookupIndex {
+  byHanzi: Map<string, VocabWord>;
+  maxLen: number;
+}
+
+function buildVocabLookupIndex(vocabularies: VocabWord[]): VocabLookupIndex {
+  const byHanzi = new Map<string, VocabWord>();
+  let maxLen = 1;
+
+  for (const word of vocabularies) {
+    const clean = word.hanzi.trim();
+    if (!clean) {
+      continue;
+    }
+    if (!byHanzi.has(clean)) {
+      byHanzi.set(clean, word);
+      if (clean.length > maxLen) {
+        maxLen = clean.length;
+      }
+    }
+  }
+
+  for (const [hanzi, entry] of Object.entries(MINI_DICTIONARY)) {
+    if (!hanzi || byHanzi.has(hanzi)) {
+      continue;
+    }
+    byHanzi.set(hanzi, {
+      id: `dict-${hanzi}`,
+      hanzi,
+      pinyin: entry.pinyin,
+      meaning: entry.meaning,
+      hskLevel: entry.hskLevel,
+      category: entry.category,
+      srs: {
+        easeFactor: 2.5,
+        intervalDays: 0,
+        repetitions: 0,
+        nextReviewAt: '',
+        lapses: 0,
+      },
+      createdAt: '',
+    });
+    if (hanzi.length > maxLen) {
+      maxLen = hanzi.length;
+    }
+  }
+
+  return { byHanzi, maxLen: Math.min(maxLen, 12) };
+}
+
 function segmentLineWithVocab(
   line: DialogueLine,
-  vocabularies: VocabWord[],
+  lookupIndex: VocabLookupIndex,
   vocabById: Map<string, VocabWord>,
 ): TextSegment[] {
-  const candidateMap = new Map<string, VocabWord>();
+  const focusByHanzi = new Map<string, VocabWord>();
+  let maxLen = lookupIndex.maxLen;
 
   for (const id of line.focusWordIds) {
     const word = vocabById.get(id);
-    if (word && word.hanzi.trim().length > 0 && line.hanzi.includes(word.hanzi)) {
-      candidateMap.set(word.hanzi, word);
+    const clean = word?.hanzi.trim() ?? '';
+    if (word && clean.length > 0 && line.hanzi.includes(clean)) {
+      focusByHanzi.set(clean, word);
+      if (clean.length > maxLen) {
+        maxLen = clean.length;
+      }
     }
   }
 
-  for (const word of vocabularies) {
-    if (
-      word.hanzi.trim().length > 0 &&
-      !candidateMap.has(word.hanzi) &&
-      line.hanzi.includes(word.hanzi)
-    ) {
-      candidateMap.set(word.hanzi, word);
-    }
-  }
-
-  const candidates = Array.from(candidateMap.values()).sort(
-    (a, b) => b.hanzi.length - a.hanzi.length,
-  );
-
-  if (candidates.length === 0) {
-    return [{ type: 'text', text: line.hanzi }];
+  const text = line.hanzi;
+  if (!text) {
+    return [];
   }
 
   const segments: TextSegment[] = [];
   let cursor = 0;
   let plainBuffer = '';
 
-  while (cursor < line.hanzi.length) {
+  while (cursor < text.length) {
     let matched: VocabWord | null = null;
-    for (const candidate of candidates) {
-      if (line.hanzi.startsWith(candidate.hanzi, cursor)) {
-        matched = candidate;
+    const tryMax = Math.min(maxLen, text.length - cursor);
+    for (let len = tryMax; len >= 1; len -= 1) {
+      const sub = text.slice(cursor, cursor + len);
+      const found = focusByHanzi.get(sub) ?? lookupIndex.byHanzi.get(sub);
+      if (found) {
+        matched = found;
         break;
       }
     }
@@ -97,7 +152,7 @@ function segmentLineWithVocab(
       segments.push({ type: 'word', text: matched.hanzi, word: matched });
       cursor += matched.hanzi.length;
     } else {
-      plainBuffer += line.hanzi[cursor];
+      plainBuffer += text[cursor];
       cursor += 1;
     }
   }
@@ -136,8 +191,16 @@ export const DialogueReaderView: React.FC = () => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [justCompleted, setJustCompleted] = useState(false);
+  const [mutedSpeaker, setMutedSpeaker] = useState<string | null>(null);
+  const [shadowingLineId, setShadowingLineId] = useState<string | null>(null);
+  const [lineShadowResults, setLineShadowResults] = useState<
+    Record<string, { spoken: string; diff: LcsComparisonResult }>
+  >({});
+  const [shadowError, setShadowError] = useState<string | null>(null);
   const playbackRunIdRef = useRef(0);
   const aiRequestIdRef = useRef(0);
+  const speechHandleRef = useRef<SpeechSessionHandle | null>(null);
+  const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   const vocabById = useMemo(() => {
     const map = new Map<string, VocabWord>();
@@ -146,6 +209,21 @@ export const DialogueReaderView: React.FC = () => {
     }
     return map;
   }, [vocabularies]);
+
+  const vocabLookupIndex = useMemo(() => buildVocabLookupIndex(vocabularies), [vocabularies]);
+
+  const speakerList = useMemo(() => {
+    if (!scenario) {
+      return [];
+    }
+    const unique: string[] = [];
+    for (const line of scenario.lines) {
+      if (!unique.includes(line.speaker)) {
+        unique.push(line.speaker);
+      }
+    }
+    return unique;
+  }, [scenario]);
 
   const speakerSides = useMemo(() => {
     const map = new Map<string, 'left' | 'right'>();
@@ -166,6 +244,8 @@ export const DialogueReaderView: React.FC = () => {
     return () => {
       playbackRunIdRef.current += 1;
       aiRequestIdRef.current += 1;
+      speechHandleRef.current?.abort();
+      speechHandleRef.current = null;
       stopChineseAudio();
     };
   }, []);
@@ -175,6 +255,12 @@ export const DialogueReaderView: React.FC = () => {
     setAiExplanation(null);
     setAiError(null);
     setJustCompleted(false);
+    setMutedSpeaker(null);
+    setShadowingLineId(null);
+    setLineShadowResults({});
+    setShadowError(null);
+    speechHandleRef.current?.abort();
+    speechHandleRef.current = null;
     playbackRunIdRef.current += 1;
     aiRequestIdRef.current += 1;
     stopChineseAudio();
@@ -188,10 +274,10 @@ export const DialogueReaderView: React.FC = () => {
       return map;
     }
     for (const line of scenario.lines) {
-      map.set(line.id, segmentLineWithVocab(line, vocabularies, vocabById));
+      map.set(line.id, segmentLineWithVocab(line, vocabLookupIndex, vocabById));
     }
     return map;
-  }, [scenario, vocabularies, vocabById]);
+  }, [scenario, vocabLookupIndex, vocabById]);
 
   if (!scenario) {
     return (
@@ -229,6 +315,11 @@ export const DialogueReaderView: React.FC = () => {
         break;
       }
       setPlayingLineId(line.id);
+      if (mutedSpeaker && line.speaker === mutedSpeaker) {
+        const waitMs = Math.min(5500, Math.max(1800, line.hanzi.length * 260));
+        await new Promise((resolve) => window.setTimeout(resolve, waitMs));
+        continue;
+      }
       try {
         await playChineseAudio({
           text: line.hanzi,
@@ -252,6 +343,41 @@ export const DialogueReaderView: React.FC = () => {
     if (playbackRunIdRef.current === runId) {
       setIsPlayingAll(false);
       setPlayingLineId(null);
+    }
+  };
+
+  const handleShadowLine = (line: DialogueLine) => {
+    setShadowError(null);
+    if (shadowingLineId === line.id) {
+      speechHandleRef.current?.stop();
+      speechHandleRef.current = null;
+      setShadowingLineId(null);
+      return;
+    }
+    speechHandleRef.current?.abort();
+    speechHandleRef.current = null;
+    stopChineseAudio();
+
+    const handle = startChineseSpeechRecognition({
+      onTranscript: (spoken) => {
+        const diff = compareChineseWithLcs(line.hanzi, spoken);
+        setLineShadowResults((prev) => ({
+          ...prev,
+          [line.id]: { spoken, diff },
+        }));
+      },
+      onError: (msg) => {
+        setShadowError(msg);
+        setShadowingLineId(null);
+      },
+      onEnd: () => {
+        setShadowingLineId(null);
+        speechHandleRef.current = null;
+      },
+    });
+    if (handle) {
+      speechHandleRef.current = handle;
+      setShadowingLineId(line.id);
     }
   };
 
@@ -557,9 +683,47 @@ export const DialogueReaderView: React.FC = () => {
           </button>
 
           <span className="ml-auto text-xs font-bold text-slate-400 hidden sm:inline">
-            Mẹo: Nhấn vào các chữ Hán có gạch chân xanh để tra nghĩa tức thì
+            Mẹo: Nhấn vào chữ gạch chân xanh để tra nghĩa
           </span>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-700">
+            <VolumeX size={14} />
+            <span>Đóng vai đọc nhại (tắt tiếng 1 vai khi phát cả bài):</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setMutedSpeaker(null)}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-extrabold cursor-pointer ${
+              mutedSpeaker === null
+                ? 'bg-teal-600 text-white border-teal-700'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            Nghe đủ cả hai vai
+          </button>
+          {speakerList.map((spk) => (
+            <button
+              key={spk}
+              type="button"
+              onClick={() => setMutedSpeaker((prev) => (prev === spk ? null : spk))}
+              className={`px-2.5 py-1 rounded-lg border text-xs font-extrabold cursor-pointer ${
+                mutedSpeaker === spk
+                  ? 'bg-amber-500 text-white border-amber-700'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Bạn đóng vai: {spk}
+            </button>
+          ))}
+        </div>
+
+        {shadowError && (
+          <div className="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 text-xs font-bold text-rose-700">
+            {shadowError}
+          </div>
+        )}
 
         {justCompleted && (
           <div className="bg-emerald-50 border-2 border-emerald-300 rounded-xl px-4 py-3 text-sm font-extrabold text-emerald-800 flex items-center gap-2">
@@ -657,15 +821,37 @@ export const DialogueReaderView: React.FC = () => {
                         )}
                       </div>
                     </div>
-                    <AudioButton
-                      text={line.hanzi}
-                      audioPath={line.audioPath}
-                      size="sm"
-                      variant="subtle"
-                      speakerName={line.speaker}
-                      speakerRole={line.speakerRole}
-                      speakerSide={side}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      {mutedSpeaker === line.speaker && (
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-extrabold">
+                          Vai của bạn
+                        </span>
+                      )}
+                      {speechSupported && (
+                        <button
+                          type="button"
+                          onClick={() => handleShadowLine(line)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer ${
+                            shadowingLineId === line.id
+                              ? 'bg-rose-500 text-white border-rose-700 animate-pulse'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                          }`}
+                          title="Đọc nhại câu này để chấm khớp từng chữ"
+                        >
+                          {shadowingLineId === line.id ? <MicOff size={13} /> : <Mic size={13} />}
+                          <span>{shadowingLineId === line.id ? 'Đang nghe' : 'Đọc nhại'}</span>
+                        </button>
+                      )}
+                      <AudioButton
+                        text={line.hanzi}
+                        audioPath={line.audioPath}
+                        size="sm"
+                        variant="subtle"
+                        speakerName={line.speaker}
+                        speakerRole={line.speakerRole}
+                        speakerSide={side}
+                      />
+                    </div>
                   </div>
 
                   <p className="font-hanzi text-xl md:text-2xl font-bold text-slate-900 leading-loose">
@@ -705,6 +891,37 @@ export const DialogueReaderView: React.FC = () => {
 
                   {showTranslation && (
                     <p className="text-sm font-semibold text-slate-600 mt-1">{line.translation}</p>
+                  )}
+
+                  {lineShadowResults[line.id] && (
+                    <div className="mt-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                        <span className="text-emerald-800">
+                          Đọc nhại khớp {lineShadowResults[line.id].diff.accuracyPercent}% (
+                          {lineShadowResults[line.id].diff.matchedCount}/
+                          {lineShadowResults[line.id].diff.totalCount} chữ)
+                        </span>
+                        <span className="font-hanzi text-slate-500 font-semibold">
+                          Bạn nói: {lineShadowResults[line.id].spoken}
+                        </span>
+                      </div>
+                      <p className="font-hanzi text-base font-bold leading-relaxed">
+                        {lineShadowResults[line.id].diff.chars.map((c, cIdx) => (
+                          <span
+                            key={cIdx}
+                            className={
+                              c.isPunctuation
+                                ? 'text-slate-400'
+                                : c.matched
+                                  ? 'text-emerald-600'
+                                  : 'text-rose-500 underline decoration-wavy decoration-rose-400'
+                            }
+                          >
+                            {c.char}
+                          </span>
+                        ))}
+                      </p>
+                    </div>
                   )}
 
                   {line.contextTip && (

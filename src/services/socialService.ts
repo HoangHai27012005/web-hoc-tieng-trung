@@ -1045,7 +1045,7 @@ export async function syncMyProfile(
   const existing = existingData as SocialProfile | null;
   const nowIso = new Date().toISOString();
   const safeDisplayName =
-    params.displayName.trim() || existing?.display_name || 'Học viên HanziQuest';
+    params.displayName.trim() || existing?.display_name || 'Học viên Tiểu meo meo';
   const preferredCheck = params.preferredTagName
     ? validateTagName(params.preferredTagName)
     : null;

@@ -123,15 +123,75 @@ export interface RadicalExample {
   meaning: string;
 }
 
+export type RadicalGroupId =
+  | 'people'
+  | 'nature'
+  | 'action'
+  | 'life'
+  | 'plant-animal'
+  | 'abstract';
+
+export interface RadicalGroupMeta {
+  id: RadicalGroupId;
+  label: string;
+  badgeClass: string;
+}
+
 export interface CommonRadicalItem {
   id: string;
   symbol: string;
   viName: string;
   hanziName: string;
   pinyin: string;
+  group: RadicalGroupId;
+  strokes: number;
   originMeaning: string;
   tip: string;
   examples: RadicalExample[];
+}
+
+export interface BasicNumberItem {
+  value: number;
+  hanzi: string;
+  pinyin: string;
+  viName: string;
+  handGestureId: string;
+  handGestureDesc: string;
+  tip: string;
+}
+
+export interface LargeNumberUnit {
+  id: string;
+  valueLabel: string;
+  hanzi: string;
+  pinyin: string;
+  viName: string;
+  exampleHanzi: string;
+  examplePinyin: string;
+  exampleMeaning: string;
+  note: string;
+}
+
+export interface SpecialNumberRule {
+  id: string;
+  badge: string;
+  title: string;
+  summary: string;
+  examples: {
+    hanzi: string;
+    pinyin: string;
+    meaning: string;
+  }[];
+  tip: string;
+}
+
+export type NumberConvertMode = 'cardinal' | 'phone' | 'ordinal' | 'currency';
+
+export interface ConvertedChineseNumber {
+  hanzi: string;
+  pinyin: string;
+  explanationVi: string;
+  isValid: boolean;
 }
 
 export interface FoundationQuizQuestion {
@@ -1109,6 +1169,15 @@ export const STROKE_ORDER_RULES: StrokeOrderRule[] = [
   },
 ];
 
+export const RADICAL_GROUP_META: RadicalGroupMeta[] = [
+  { id: 'people', label: 'Con người & Cơ thể', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  { id: 'nature', label: 'Thiên nhiên & Địa lý', badgeClass: 'bg-sky-100 text-sky-800 border-sky-200' },
+  { id: 'action', label: 'Hành động & Giao tiếp', badgeClass: 'bg-amber-100 text-amber-900 border-amber-200' },
+  { id: 'life', label: 'Đời sống & Vật dụng', badgeClass: 'bg-violet-100 text-violet-800 border-violet-200' },
+  { id: 'plant-animal', label: 'Cây cối & Động vật', badgeClass: 'bg-teal-100 text-teal-800 border-teal-200' },
+  { id: 'abstract', label: 'Bao bọc & Trừu tượng', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200' },
+];
+
 export const COMMON_RADICALS: CommonRadicalItem[] = [
   {
     id: 'ren',
@@ -1116,12 +1185,14 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Nhân đứng',
     hanziName: '单人旁',
     pinyin: 'rén',
-    originMeaning: 'Con người, hành động liên quan đến người',
-    tip: 'Thường nằm ở bên trái chữ Hán; biến thể từ chữ 人.',
+    group: 'people',
+    strokes: 2,
+    originMeaning: 'Con người, hành động và trạng thái của con người',
+    tip: 'Biến thể thu gọn của chữ 人, hầu như luôn đứng ở bên trái.',
     examples: [
       { hanzi: '你', pinyin: 'nǐ', meaning: 'Bạn' },
       { hanzi: '他', pinyin: 'tā', meaning: 'Anh ấy' },
-      { hanzi: '们', pinyin: 'men', meaning: 'Các, bọn (số nhiều)' },
+      { hanzi: '休', pinyin: 'xiū', meaning: 'Nghỉ ngơi (người tựa gốc cây)' },
     ],
   },
   {
@@ -1130,8 +1201,10 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Khẩu',
     hanziName: '口字旁',
     pinyin: 'kǒu',
-    originMeaning: 'Cái miệng, lời nói, ăn uống, tiếng động',
-    tip: 'Nhìn thấy bộ 口 thường gợi ý đến phát âm, ăn uống hoặc từ cảm thán.',
+    group: 'people',
+    strokes: 3,
+    originMeaning: 'Cái miệng, lời nói, ăn uống, tiếng động, cửa ra vào',
+    tip: 'Gặp bộ 口 thường liên quan đến ăn uống, phát âm hoặc trợ từ ngữ khí.',
     examples: [
       { hanzi: '吃', pinyin: 'chī', meaning: 'Ăn' },
       { hanzi: '喝', pinyin: 'hē', meaning: 'Uống' },
@@ -1144,54 +1217,14 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Nữ',
     hanziName: '女字旁',
     pinyin: 'nǚ',
-    originMeaning: 'Phụ nữ, quan hệ gia đình phía nữ',
-    tip: 'Gặp bộ 女 thường liên quan đến mẹ, chị, em gái hoặc chữ 好.',
+    group: 'people',
+    strokes: 3,
+    originMeaning: 'Phụ nữ, quan hệ gia đình phía nữ, hôn nhân',
+    tip: 'Chữ có bộ 女 thường chỉ mẹ, chị, em gái, họ hàng hoặc sự tốt đẹp.',
     examples: [
       { hanzi: '妈', pinyin: 'mā', meaning: 'Mẹ' },
-      { hanzi: '她', pinyin: 'tā', meaning: 'Cô ấy' },
-      { hanzi: '好', pinyin: 'hǎo', meaning: 'Tốt, đẹp' },
-    ],
-  },
-  {
-    id: 'shui',
-    symbol: '氵',
-    viName: 'Ba chấm thủy',
-    hanziName: '三点水',
-    pinyin: 'shuǐ',
-    originMeaning: 'Nước, chất lỏng, sông biển, rửa ráy',
-    tip: 'Gồm 2 nét chấm trên và 1 nét hất từ dưới lên ở bên trái.',
-    examples: [
-      { hanzi: '没', pinyin: 'méi', meaning: 'Không có' },
-      { hanzi: '汉', pinyin: 'hàn', meaning: 'Hán (tiếng Hán)' },
-      { hanzi: '洗', pinyin: 'xǐ', meaning: 'Rửa, giặt' },
-    ],
-  },
-  {
-    id: 'mu',
-    symbol: '木',
-    viName: 'Mộc',
-    hanziName: '木字旁',
-    pinyin: 'mù',
-    originMeaning: 'Cây cối, gỗ, đồ vật làm bằng gỗ',
-    tip: 'Chữ có bộ 木 thường chỉ loại cây, quả hoặc bàn ghế bằng gỗ.',
-    examples: [
-      { hanzi: '本', pinyin: 'běn', meaning: 'Quyển (lượng từ)' },
-      { hanzi: '杯', pinyin: 'bēi', meaning: 'Cái cốc' },
-      { hanzi: '桌', pinyin: 'zhuō', meaning: 'Cái bàn' },
-    ],
-  },
-  {
-    id: 'huo',
-    symbol: '火',
-    viName: 'Hỏa',
-    hanziName: '火字旁',
-    pinyin: 'huǒ',
-    originMeaning: 'Lửa, nhiệt độ, nấu nướng, ánh sáng',
-    tip: 'Khi nằm dưới đáy chữ thường biến thành 4 nét chấm (灬).',
-    examples: [
-      { hanzi: '火', pinyin: 'huǒ', meaning: 'Lửa' },
-      { hanzi: '热', pinyin: 'rè', meaning: 'Nóng' },
-      { hanzi: '点', pinyin: 'diǎn', meaning: 'Giờ, chút ít' },
+      { hanzi: '姐', pinyin: 'jiě', meaning: 'Chị gái' },
+      { hanzi: '好', pinyin: 'hǎo', meaning: 'Tốt, đẹp (nữ + tử)' },
     ],
   },
   {
@@ -1200,12 +1233,302 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Tâm (đứng/nằm)',
     hanziName: '心字底 / 竖心旁',
     pinyin: 'xīn',
-    originMeaning: 'Trái tim, cảm xúc, suy nghĩ, tâm trạng',
-    tip: 'Nằm bên trái viết thành 忄, nằm bên dưới giữ nguyên dạng 心.',
+    group: 'people',
+    strokes: 3,
+    originMeaning: 'Trái tim, cảm xúc, suy nghĩ, tâm trạng, tính cách',
+    tip: 'Nằm bên trái viết thành 忄 (3 nét), nằm dưới đáy giữ dạng 心 (4 nét).',
     examples: [
       { hanzi: '想', pinyin: 'xiǎng', meaning: 'Muốn, nhớ, nghĩ' },
       { hanzi: '忙', pinyin: 'máng', meaning: 'Bận rộn' },
-      { hanzi: '您', pinyin: 'nín', meaning: 'Ngài, ông/bà' },
+      { hanzi: '情', pinyin: 'qíng', meaning: 'Tình cảm, sự việc' },
+    ],
+  },
+  {
+    id: 'mu-eye',
+    symbol: '目',
+    viName: 'Mục',
+    hanziName: '目字旁',
+    pinyin: 'mù',
+    group: 'people',
+    strokes: 5,
+    originMeaning: 'Đôi mắt, nhìn ngắm, ngủ nghỉ, ánh mắt',
+    tip: 'Bên trong khung có 2 nét ngang (khác chữ 日 chỉ có 1 nét ngang).',
+    examples: [
+      { hanzi: '眼', pinyin: 'yǎn', meaning: 'Mắt' },
+      { hanzi: '睡', pinyin: 'shuì', meaning: 'Ngủ' },
+      { hanzi: '看', pinyin: 'kàn', meaning: 'Nhìn, xem (tay che trên mắt)' },
+    ],
+  },
+  {
+    id: 'er',
+    symbol: '耳',
+    viName: 'Nhĩ',
+    hanziName: '耳字旁',
+    pinyin: 'ěr',
+    group: 'people',
+    strokes: 6,
+    originMeaning: 'Đôi tai, nghe ngóng, liên kết, thông minh',
+    tip: 'Gợi ý chữ liên quan đến thính giác, tiếp nhận âm thanh hoặc gắn kết.',
+    examples: [
+      { hanzi: '聪', pinyin: 'cōng', meaning: 'Thông minh' },
+      { hanzi: '联', pinyin: 'lián', meaning: 'Liên hệ, liên kết' },
+      { hanzi: '职', pinyin: 'zhí', meaning: 'Chức vụ, nghề nghiệp' },
+    ],
+  },
+  {
+    id: 'zu',
+    symbol: '足 / ⻊',
+    viName: 'Túc',
+    hanziName: '足字旁',
+    pinyin: 'zú',
+    group: 'people',
+    strokes: 7,
+    originMeaning: 'Bàn chân, chạy nhảy, bước đi, khoảng cách',
+    tip: 'Khi đứng bên trái thu gọn thành ⻊; hầu hết động từ dùng chân đều mang bộ này.',
+    examples: [
+      { hanzi: '跑', pinyin: 'pǎo', meaning: 'Chạy' },
+      { hanzi: '跳', pinyin: 'tiào', meaning: 'Nhảy' },
+      { hanzi: '路', pinyin: 'lù', meaning: 'Con đường' },
+    ],
+  },
+  {
+    id: 'shen',
+    symbol: '身',
+    viName: 'Thân',
+    hanziName: '身字旁',
+    pinyin: 'shēn',
+    group: 'people',
+    strokes: 7,
+    originMeaning: 'Thân thể, vóc dáng, né tránh, nằm nghỉ',
+    tip: 'Hình tượng người đứng nghiêng; hay gặp trong chữ chỉ tư thế cơ thể.',
+    examples: [
+      { hanzi: '体', pinyin: 'tǐ', meaning: 'Cơ thể (thân thể)' },
+      { hanzi: '躺', pinyin: 'tǎng', meaning: 'Nằm' },
+      { hanzi: '躲', pinyin: 'duǒ', meaning: 'Trốn, né tránh' },
+    ],
+  },
+  {
+    id: 'yue',
+    symbol: '月',
+    viName: 'Nguyệt / Nhục',
+    hanziName: '月字旁',
+    pinyin: 'yuè',
+    group: 'people',
+    strokes: 4,
+    originMeaning: 'Mặt trăng, tháng; khi đứng bên trái còn mang nghĩa thịt/cơ thể',
+    tip: 'Rất nhiều bộ phận cơ thể (mặt, bụng, chân, gan) mang bộ 月 biến thể từ chữ 肉.',
+    examples: [
+      { hanzi: '脸', pinyin: 'liǎn', meaning: 'Khuôn mặt' },
+      { hanzi: '脚', pinyin: 'jiǎo', meaning: 'Bàn chân' },
+      { hanzi: '朋', pinyin: 'péng', meaning: 'Bạn bè' },
+    ],
+  },
+  {
+    id: 'ye-head',
+    symbol: '页',
+    viName: 'Hiệt',
+    hanziName: '页字旁',
+    pinyin: 'yè',
+    group: 'people',
+    strokes: 6,
+    originMeaning: 'Cái đầu, khuôn mặt, thứ tự, trang sách',
+    tip: 'Thường nằm ở bên phải chữ Hán, gợi nghĩa liên quan tới đầu, cổ hoặc thứ tự.',
+    examples: [
+      { hanzi: '题', pinyin: 'tí', meaning: 'Đề bài, chủ đề' },
+      { hanzi: '顺', pinyin: 'shùn', meaning: 'Thuận lợi' },
+      { hanzi: '领', pinyin: 'lǐng', meaning: 'Cổ áo, dẫn dắt' },
+    ],
+  },
+  {
+    id: 'jian',
+    symbol: '见',
+    viName: 'Kiến',
+    hanziName: '见字旁',
+    pinyin: 'jiàn',
+    group: 'people',
+    strokes: 4,
+    originMeaning: 'Nhìn thấy, quan sát, nhận thức, gặp gỡ',
+    tip: 'Dạng giản thể của 見; chữ có 见 thường chỉ cảm nhận, quan sát hoặc quy tắc.',
+    examples: [
+      { hanzi: '觉', pinyin: 'jué', meaning: 'Cảm thấy' },
+      { hanzi: '观', pinyin: 'guān', meaning: 'Quan sát, cảnh quan' },
+      { hanzi: '规', pinyin: 'guī', meaning: 'Quy định, quy tắc' },
+    ],
+  },
+  {
+    id: 'zi',
+    symbol: '子',
+    viName: 'Tử',
+    hanziName: '子字旁',
+    pinyin: 'zǐ',
+    group: 'people',
+    strokes: 3,
+    originMeaning: 'Trẻ em, con cái, hạt giống, học tập',
+    tip: 'Hình em bé quấn tã dang tay; xuất hiện trong chữ liên quan đến con cái và học hành.',
+    examples: [
+      { hanzi: '孩', pinyin: 'hái', meaning: 'Đứa trẻ' },
+      { hanzi: '学', pinyin: 'xué', meaning: 'Học tập' },
+      { hanzi: '字', pinyin: 'zì', meaning: 'Chữ viết (con nhỏ dưới mái nhà)' },
+    ],
+  },
+  {
+    id: 'shui',
+    symbol: '氵',
+    viName: 'Ba chấm thủy',
+    hanziName: '三点水',
+    pinyin: 'shuǐ',
+    group: 'nature',
+    strokes: 3,
+    originMeaning: 'Nước, chất lỏng, sông biển, rửa ráy, chảy trôi',
+    tip: 'Gồm 2 nét chấm trên và 1 nét hất từ dưới lên ở bên trái.',
+    examples: [
+      { hanzi: '洗', pinyin: 'xǐ', meaning: 'Rửa, giặt' },
+      { hanzi: '海', pinyin: 'hǎi', meaning: 'Biển' },
+      { hanzi: '汉', pinyin: 'hàn', meaning: 'Hán (tiếng Hán)' },
+    ],
+  },
+  {
+    id: 'huo',
+    symbol: '火 / 灬',
+    viName: 'Hỏa',
+    hanziName: '火字旁 / 四点底',
+    pinyin: 'huǒ',
+    group: 'nature',
+    strokes: 4,
+    originMeaning: 'Lửa, nhiệt độ, nấu nướng, ánh sáng, đốt cháy',
+    tip: 'Đứng bên trái viết 火, nằm dưới đáy thường biến thành 4 chấm 灬.',
+    examples: [
+      { hanzi: '热', pinyin: 'rè', meaning: 'Nóng' },
+      { hanzi: '灯', pinyin: 'dēng', meaning: 'Cái đèn' },
+      { hanzi: '烧', pinyin: 'shāo', meaning: 'Đốt, đun sôi, sốt' },
+    ],
+  },
+  {
+    id: 'ri',
+    symbol: '日',
+    viName: 'Nhật',
+    hanziName: '日字旁',
+    pinyin: 'rì',
+    group: 'nature',
+    strokes: 4,
+    originMeaning: 'Mặt trời, ngày tháng, thời gian, ánh sáng, ấm áp',
+    tip: 'Dáng chữ hẹp cao, bên trong có 1 nét ngang; rất hay gặp ở từ chỉ thời gian.',
+    examples: [
+      { hanzi: '明', pinyin: 'míng', meaning: 'Sáng, ngày mai' },
+      { hanzi: '时', pinyin: 'shí', meaning: 'Thời gian' },
+      { hanzi: '暖', pinyin: 'nuǎn', meaning: 'Ấm áp' },
+    ],
+  },
+  {
+    id: 'tu',
+    symbol: '土',
+    viName: 'Thổ',
+    hanziName: '提土旁',
+    pinyin: 'tǔ',
+    group: 'nature',
+    strokes: 3,
+    originMeaning: 'Đất đai, địa điểm, tường thành, xây dựng',
+    tip: 'Khi nằm bên trái nét ngang dưới hất nhẹ lên; gợi ý nơi chốn, kiến trúc, đất đá.',
+    examples: [
+      { hanzi: '地', pinyin: 'dì', meaning: 'Đất, địa điểm' },
+      { hanzi: '城', pinyin: 'chéng', meaning: 'Thành phố, thành lũy' },
+      { hanzi: '坏', pinyin: 'huài', meaning: 'Hỏng, xấu' },
+    ],
+  },
+  {
+    id: 'shan',
+    symbol: '山',
+    viName: 'Sơn',
+    hanziName: '山字旁',
+    pinyin: 'shān',
+    group: 'nature',
+    strokes: 3,
+    originMeaning: 'Núi non, đồi dốc, hòn đảo, địa hình cao',
+    tip: 'Mô phỏng ba đỉnh núi nhấp nhô; đứng bên trái hoặc phía trên đầu chữ.',
+    examples: [
+      { hanzi: '岁', pinyin: 'suì', meaning: 'Tuổi' },
+      { hanzi: '岛', pinyin: 'dǎo', meaning: 'Hòn đảo' },
+      { hanzi: '峰', pinyin: 'fēng', meaning: 'Đỉnh núi' },
+    ],
+  },
+  {
+    id: 'yu-rain',
+    symbol: '雨',
+    viName: 'Vũ',
+    hanziName: '雨字头',
+    pinyin: 'yǔ',
+    group: 'nature',
+    strokes: 8,
+    originMeaning: 'Mưa gió, tuyết, mây sấm, hiện tượng thời tiết',
+    tip: 'Đội trên đầu chữ như bầu trời có bốn giọt mưa rơi xuống.',
+    examples: [
+      { hanzi: '雪', pinyin: 'xuě', meaning: 'Tuyết' },
+      { hanzi: '零', pinyin: 'líng', meaning: 'Số không, lẻ' },
+      { hanzi: '需', pinyin: 'xū', meaning: 'Cần thiết' },
+    ],
+  },
+  {
+    id: 'feng',
+    symbol: '风',
+    viName: 'Phong',
+    hanziName: '风字旁',
+    pinyin: 'fēng',
+    group: 'nature',
+    strokes: 4,
+    originMeaning: 'Gió, không khí chuyển động, phong cảnh, bay lượn',
+    tip: 'Thường xuất hiện trong các chữ chỉ gió bão, thổi bay hoặc phong cách.',
+    examples: [
+      { hanzi: '刮', pinyin: 'guā', meaning: 'Thổi (gió), cạo' },
+      { hanzi: '飘', pinyin: 'piāo', meaning: 'Bay phấp phới' },
+      { hanzi: '风', pinyin: 'fēng', meaning: 'Gió, phong tục' },
+    ],
+  },
+  {
+    id: 'shi-stone',
+    symbol: '石',
+    viName: 'Thạch',
+    hanziName: '石字旁',
+    pinyin: 'shí',
+    group: 'nature',
+    strokes: 5,
+    originMeaning: 'Đá, vật cứng chắc, vỡ nứt, nghiên cứu',
+    tip: 'Hình tảng đá dưới vách núi; hay gặp ở chữ chỉ độ cứng, vỡ hoặc khoa học.',
+    examples: [
+      { hanzi: '破', pinyin: 'pò', meaning: 'Vỡ, rách' },
+      { hanzi: '碗', pinyin: 'wǎn', meaning: 'Cái bát' },
+      { hanzi: '研', pinyin: 'yán', meaning: 'Nghiên cứu, mài' },
+    ],
+  },
+  {
+    id: 'bing',
+    symbol: '冫',
+    viName: 'Hai chấm băng',
+    hanziName: '两点水',
+    pinyin: 'bīng',
+    group: 'nature',
+    strokes: 2,
+    originMeaning: 'Băng tuyết, giá lạnh, đông cứng, thanh sạch',
+    tip: 'Chỉ có 2 nét (khác 氵 có 3 nét); phần lớn chữ có 冫 đều liên quan đến lạnh.',
+    examples: [
+      { hanzi: '冷', pinyin: 'lěng', meaning: 'Lạnh' },
+      { hanzi: '冰', pinyin: 'bīng', meaning: 'Nước đá, băng' },
+      { hanzi: '凉', pinyin: 'liáng', meaning: 'Mát mẻ, nguội' },
+    ],
+  },
+  {
+    id: 'tian',
+    symbol: '田',
+    viName: 'Điền',
+    hanziName: '田字旁',
+    pinyin: 'tián',
+    group: 'nature',
+    strokes: 5,
+    originMeaning: 'Ruộng đồng, ranh giới, lao động nông nghiệp',
+    tip: 'Mô phỏng thửa ruộng chia bốn ô; gợi nghĩa đất canh tác, ranh giới hoặc sức lực.',
+    examples: [
+      { hanzi: '男', pinyin: 'nán', meaning: 'Nam giới (lực trên đồng ruộng)' },
+      { hanzi: '界', pinyin: 'jiè', meaning: 'Thế giới, ranh giới' },
+      { hanzi: '留', pinyin: 'liú', meaning: 'Ở lại, lưu giữ' },
     ],
   },
   {
@@ -1214,11 +1537,13 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Ngôn',
     hanziName: '言字旁',
     pinyin: 'yán',
-    originMeaning: 'Lời nói, ngôn ngữ, giao tiếp',
-    tip: 'Dạng giản thể viết cực gọn ở bên trái với 2 nét.',
+    group: 'action',
+    strokes: 2,
+    originMeaning: 'Lời nói, ngôn ngữ, giao tiếp, đọc hiểu, thảo luận',
+    tip: 'Dạng giản thể cực gọn ở bên trái (chấm + ngang gập hất).',
     examples: [
       { hanzi: '说', pinyin: 'shuō', meaning: 'Nói' },
-      { hanzi: '话', pinyin: 'huà', meaning: 'Lời nói' },
+      { hanzi: '请', pinyin: 'qǐng', meaning: 'Mời, xin vui lòng' },
       { hanzi: '谢', pinyin: 'xiè', meaning: 'Cảm ơn' },
     ],
   },
@@ -1228,40 +1553,350 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Tài gẩy (Thủ)',
     hanziName: '提手旁',
     pinyin: 'shǒu',
-    originMeaning: 'Bàn tay, động tác cầm, nắm, đánh, đẩy',
-    tip: 'Gặp bộ 扌 gần như chắc chắn là động từ liên quan đến tay.',
+    group: 'action',
+    strokes: 3,
+    originMeaning: 'Bàn tay, động tác cầm, nắm, đánh, đẩy, kéo, tìm',
+    tip: 'Gặp bộ 扌 gần như chắc chắn là động từ thực hiện bằng tay.',
     examples: [
-      { hanzi: '打', pinyin: 'dǎ', meaning: 'Đánh, gọi (điện)' },
+      { hanzi: '打', pinyin: 'dǎ', meaning: 'Đánh, gọi điện' },
       { hanzi: '找', pinyin: 'zhǎo', meaning: 'Tìm kiếm' },
       { hanzi: '把', pinyin: 'bǎ', meaning: 'Cầm; giới từ 把' },
     ],
   },
   {
-    id: 'ri',
-    symbol: '日',
-    viName: 'Nhật',
-    hanziName: '日字旁',
-    pinyin: 'rì',
-    originMeaning: 'Mặt trời, ngày, thời gian, ánh sáng',
-    tip: 'Dáng chữ hẹp và cao, bên trong có 1 nét ngang (khác 目 có 2 nét).',
+    id: 'chuo',
+    symbol: '辶',
+    viName: 'Quai xước',
+    hanziName: '走之旁',
+    pinyin: 'chuò',
+    group: 'action',
+    strokes: 3,
+    originMeaning: 'Bước đi, di chuyển, xa gần, đuổi theo, gửi đi',
+    tip: 'Luôn ôm phía trái và đáy chữ; viết phần bên trong trước rồi mới viết 辶 sau cùng.',
     examples: [
-      { hanzi: '明', pinyin: 'míng', meaning: 'Sáng, ngày mai' },
-      { hanzi: '时', pinyin: 'shí', meaning: 'Thời gian' },
-      { hanzi: '早', pinyin: 'zǎo', meaning: 'Sớm' },
+      { hanzi: '进', pinyin: 'jìn', meaning: 'Đi vào, tiến lên' },
+      { hanzi: '远', pinyin: 'yuǎn', meaning: 'Xa' },
+      { hanzi: '送', pinyin: 'sòng', meaning: 'Tặng, tiễn, giao hàng' },
     ],
   },
   {
-    id: 'yue',
-    symbol: '月',
-    viName: 'Nguyệt',
-    hanziName: '月字旁',
-    pinyin: 'yuè',
-    originMeaning: 'Mặt trăng, tháng; khi làm bộ thủ còn nghĩa thịt/cơ thể',
-    tip: 'Nét đầu bên trái là nét phẩy dài, bên trong có 2 nét ngang.',
+    id: 'chi',
+    symbol: '彳',
+    viName: 'Nhân kép (Xích)',
+    hanziName: '双人旁',
+    pinyin: 'chì',
+    group: 'action',
+    strokes: 3,
+    originMeaning: 'Bước chân nhỏ, đường phố, đi lại, hành vi',
+    tip: 'Có 2 nét phẩy song song ở bên trái (khác 亻 chỉ có 1 nét phẩy).',
     examples: [
-      { hanzi: '月', pinyin: 'yuè', meaning: 'Tháng, trăng' },
-      { hanzi: '朋', pinyin: 'péng', meaning: 'Bạn bè' },
-      { hanzi: '服', pinyin: 'fú', meaning: 'Quần áo (yīfu)' },
+      { hanzi: '很', pinyin: 'hěn', meaning: 'Rất' },
+      { hanzi: '行', pinyin: 'xíng', meaning: 'Đi, được, ngành nghề' },
+      { hanzi: '街', pinyin: 'jiē', meaning: 'Đường phố' },
+    ],
+  },
+  {
+    id: 'zou',
+    symbol: '走',
+    viName: 'Tẩu',
+    hanziName: '走字底',
+    pinyin: 'zǒu',
+    group: 'action',
+    strokes: 7,
+    originMeaning: 'Đi nhanh, chạy, vượt qua, đứng dậy',
+    tip: 'Nét mác cuối vươn dài đỡ phần chữ bên phải.',
+    examples: [
+      { hanzi: '起', pinyin: 'qǐ', meaning: 'Đứng dậy, bắt đầu' },
+      { hanzi: '超', pinyin: 'chāo', meaning: 'Vượt qua, siêu' },
+      { hanzi: '越', pinyin: 'yuè', meaning: 'Càng, vượt qua' },
+    ],
+  },
+  {
+    id: 'pu',
+    symbol: '攵',
+    viName: 'Phộc',
+    hanziName: '反文旁',
+    pinyin: 'pū',
+    group: 'action',
+    strokes: 4,
+    originMeaning: 'Tay cầm gậy gõ nhẹ, sửa đổi, dạy dỗ, thả ra',
+    tip: 'Luôn đứng ở bên phải chữ Hán; thường mang nghĩa tác động, chỉnh sửa hoặc giáo dục.',
+    examples: [
+      { hanzi: '教', pinyin: 'jiāo', meaning: 'Dạy học' },
+      { hanzi: '改', pinyin: 'gǎi', meaning: 'Sửa đổi' },
+      { hanzi: '放', pinyin: 'fàng', meaning: 'Đặt, thả, nghỉ' },
+    ],
+  },
+  {
+    id: 'dao',
+    symbol: '刂',
+    viName: 'Đao đứng',
+    hanziName: '立刀旁',
+    pinyin: 'dāo',
+    group: 'action',
+    strokes: 2,
+    originMeaning: 'Con dao, cắt gọt, phân chia, đến nơi, chế tạo',
+    tip: 'Gồm 1 nét sổ ngắn và 1 nét sổ móc dài ở bên phải chữ.',
+    examples: [
+      { hanzi: '到', pinyin: 'dào', meaning: 'Đến nơi' },
+      { hanzi: '别', pinyin: 'bié', meaning: 'Đừng, khác biệt' },
+      { hanzi: '刻', pinyin: 'kè', meaning: 'Khắc, 15 phút' },
+    ],
+  },
+  {
+    id: 'li',
+    symbol: '力',
+    viName: 'Lực',
+    hanziName: '力字旁',
+    pinyin: 'lì',
+    group: 'action',
+    strokes: 2,
+    originMeaning: 'Sức lực, cố gắng, chuyển động, hỗ trợ',
+    tip: 'Hình chiếc cày cổ đại; chữ có bộ 力 thường chỉ hành động cần sức hoặc sự nỗ lực.',
+    examples: [
+      { hanzi: '动', pinyin: 'dòng', meaning: 'Chuyển động, hoạt động' },
+      { hanzi: '助', pinyin: 'zhù', meaning: 'Giúp đỡ' },
+      { hanzi: '办', pinyin: 'bàn', meaning: 'Làm, xử lý' },
+    ],
+  },
+  {
+    id: 'you',
+    symbol: '又',
+    viName: 'Hựu',
+    hanziName: '又字旁',
+    pinyin: 'yòu',
+    group: 'action',
+    strokes: 2,
+    originMeaning: 'Bàn tay phải, cầm lấy, lặp lại, đối xử',
+    tip: 'Chỉ 2 nét gọn gàng; gốc là hình bàn tay nên nhiều chữ liên quan đến cầm nắm, đón nhận.',
+    examples: [
+      { hanzi: '对', pinyin: 'duì', meaning: 'Đúng, đối với' },
+      { hanzi: '欢', pinyin: 'huān', meaning: 'Vui vẻ, hoan nghênh' },
+      { hanzi: '取', pinyin: 'qǔ', meaning: 'Lấy, rút' },
+    ],
+  },
+  {
+    id: 'qian',
+    symbol: '欠',
+    viName: 'Khiếm',
+    hanziName: '欠字旁',
+    pinyin: 'qiàn',
+    group: 'action',
+    strokes: 4,
+    originMeaning: 'Mở miệng thở ra, hát ca, thổi, thiếu hụt',
+    tip: 'Thường đứng bên phải, liên quan đến hơi thở, cảm xúc vui buồn hoặc ca hát.',
+    examples: [
+      { hanzi: '歌', pinyin: 'gē', meaning: 'Bài hát' },
+      { hanzi: '次', pinyin: 'cì', meaning: 'Lần, thứ tự' },
+      { hanzi: '欲', pinyin: 'yù', meaning: 'Mong muốn' },
+    ],
+  },
+  {
+    id: 'mian',
+    symbol: '宀',
+    viName: 'Miên (Mái nhà)',
+    hanziName: '宝盖头',
+    pinyin: 'mián',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Mái nhà, gia đình, sự che chở, bình an',
+    tip: 'Đội phía trên chữ giống mái nhà; nhớ ngay nhà cửa, khách khứa, an toàn.',
+    examples: [
+      { hanzi: '家', pinyin: 'jiā', meaning: 'Nhà, gia đình' },
+      { hanzi: '安', pinyin: 'ān', meaning: 'Bình an' },
+      { hanzi: '客', pinyin: 'kè', meaning: 'Khách' },
+    ],
+  },
+  {
+    id: 'guang',
+    symbol: '广',
+    viName: 'Nghiễm',
+    hanziName: '广字旁',
+    pinyin: 'guǎng',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Mái hiên rộng, cửa hàng, phòng ốc, không gian lớn',
+    tip: 'Có nét chấm trên đỉnh (khác bộ 厂 không có chấm); gợi ý tòa nhà, tiệm, phòng.',
+    examples: [
+      { hanzi: '店', pinyin: 'diàn', meaning: 'Cửa hàng, khách sạn' },
+      { hanzi: '床', pinyin: 'chuáng', meaning: 'Cái giường' },
+      { hanzi: '座', pinyin: 'zuò', meaning: 'Chỗ ngồi, tòa' },
+    ],
+  },
+  {
+    id: 'men',
+    symbol: '门',
+    viName: 'Môn',
+    hanziName: '门字框',
+    pinyin: 'mén',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Cánh cửa, cổng vào, không gian bên trong, đóng mở',
+    tip: 'Viết khung 门 trước rồi mới viết phần bên trong; gặp 门 liên tưởng ngay tới cửa.',
+    examples: [
+      { hanzi: '问', pinyin: 'wèn', meaning: 'Hỏi (miệng đặt ở cửa)' },
+      { hanzi: '间', pinyin: 'jiān', meaning: 'Gian phòng, khoảng thời gian' },
+      { hanzi: '闭', pinyin: 'bì', meaning: 'Đóng, khép lại' },
+    ],
+  },
+  {
+    id: 'shi-food',
+    symbol: '饣',
+    viName: 'Thực',
+    hanziName: '食字旁',
+    pinyin: 'shí',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Thức ăn, bữa cơm, đói no, đồ uống',
+    tip: 'Biến thể giản thể của 食; nhìn thấy 饣 ở bên trái là nhớ ngay đến ẩm thực.',
+    examples: [
+      { hanzi: '饭', pinyin: 'fàn', meaning: 'Cơm, bữa ăn' },
+      { hanzi: '饿', pinyin: 'è', meaning: 'Đói bụng' },
+      { hanzi: '饮', pinyin: 'yǐn', meaning: 'Uống, đồ uống' },
+    ],
+  },
+  {
+    id: 'yi-cloth',
+    symbol: '衤',
+    viName: 'Y (Quần áo)',
+    hanziName: '衣字旁',
+    pinyin: 'yī',
+    group: 'life',
+    strokes: 5,
+    originMeaning: 'Quần áo, trang phục, chăn màn, che phủ',
+    tip: 'Có 2 nét nhỏ bên phải (khác bộ 礻 chỉ có 1 nét chấm); chỉ đồ mặc và vải vóc.',
+    examples: [
+      { hanzi: '裤', pinyin: 'kù', meaning: 'Cái quần' },
+      { hanzi: '衬', pinyin: 'chèn', meaning: 'Áo sơ mi (lót)' },
+      { hanzi: '被', pinyin: 'bèi', meaning: 'Cái chăn; bị/được' },
+    ],
+  },
+  {
+    id: 'jin',
+    symbol: '钅',
+    viName: 'Kim',
+    hanziName: '金字旁',
+    pinyin: 'jīn',
+    group: 'life',
+    strokes: 5,
+    originMeaning: 'Kim loại, tiền bạc, đồng hồ, công cụ bằng sắt thép',
+    tip: 'Biến thể giản thể của 金; gặp 钅 thường là kim loại, tiền tệ hoặc vật dụng kim khí.',
+    examples: [
+      { hanzi: '钱', pinyin: 'qián', meaning: 'Tiền' },
+      { hanzi: '钟', pinyin: 'zhōng', meaning: 'Đồng hồ, chuông' },
+      { hanzi: '铁', pinyin: 'tiě', meaning: 'Sắt, tàu điện (地铁)' },
+    ],
+  },
+  {
+    id: 'che',
+    symbol: '车',
+    viName: 'Xa',
+    hanziName: '车字旁',
+    pinyin: 'chē',
+    group: 'life',
+    strokes: 4,
+    originMeaning: 'Xe cộ, bánh xe, vận chuyển, xoay chuyển',
+    tip: 'Khi đứng bên trái nét ngang dưới chuyển thành nét hất; chỉ phương tiện và sự quay vòng.',
+    examples: [
+      { hanzi: '辆', pinyin: 'liàng', meaning: 'Chiếc (lượng từ xe)' },
+      { hanzi: '轻', pinyin: 'qīng', meaning: 'Nhẹ nhàng' },
+      { hanzi: '转', pinyin: 'zhuǎn', meaning: 'Chuyển, rẽ, quay' },
+    ],
+  },
+  {
+    id: 'zhou',
+    symbol: '舟',
+    viName: 'Chu',
+    hanziName: '舟字旁',
+    pinyin: 'zhōu',
+    group: 'life',
+    strokes: 6,
+    originMeaning: 'Thuyền bè, tàu thủy, hàng hải, hành trình',
+    tip: 'Hình chiếc thuyền nhỏ; chữ mang bộ 舟 đều liên quan đến thuyền và đường hàng không/biển.',
+    examples: [
+      { hanzi: '船', pinyin: 'chuán', meaning: 'Con thuyền, tàu' },
+      { hanzi: '航', pinyin: 'háng', meaning: 'Hàng không, đi biển' },
+      { hanzi: '般', pinyin: 'bān', meaning: 'Thông thường (一般)' },
+    ],
+  },
+  {
+    id: 'min',
+    symbol: '皿',
+    viName: 'Mãnh',
+    hanziName: '皿字底',
+    pinyin: 'mǐn',
+    group: 'life',
+    strokes: 5,
+    originMeaning: 'Chén đĩa, đồ đựng, vật chứa, lợi ích đầy đủ',
+    tip: 'Luôn nằm ở đáy chữ như chiếc đĩa đặt bàn.',
+    examples: [
+      { hanzi: '盘', pinyin: 'pán', meaning: 'Cái đĩa, mâm' },
+      { hanzi: '盒', pinyin: 'hé', meaning: 'Cái hộp' },
+      { hanzi: '益', pinyin: 'yì', meaning: 'Lợi ích, có ích' },
+    ],
+  },
+  {
+    id: 'jin-cloth',
+    symbol: '巾',
+    viName: 'Cân',
+    hanziName: '巾字旁',
+    pinyin: 'jīn',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Khăn vải, mũ nón, rèm cửa, đồ dệt may',
+    tip: 'Hình mảnh khăn rủ xuống; xuất hiện trong chữ chỉ vải, mũ, rèm và chợ búa.',
+    examples: [
+      { hanzi: '帽', pinyin: 'mào', meaning: 'Cái mũ' },
+      { hanzi: '帮', pinyin: 'bāng', meaning: 'Giúp đỡ' },
+      { hanzi: '常', pinyin: 'cháng', meaning: 'Thường xuyên' },
+    ],
+  },
+  {
+    id: 'si-silk',
+    symbol: '纟',
+    viName: 'Mịch (Sợi tơ)',
+    hanziName: '绞丝旁',
+    pinyin: 'sī',
+    group: 'life',
+    strokes: 3,
+    originMeaning: 'Tơ lụa, sợi chỉ, kết nối, màu sắc nhuộm vải',
+    tip: 'Dạng giản thể 3 nét ở bên trái; rất nhiều từ chỉ màu sắc và liên kết dùng bộ này.',
+    examples: [
+      { hanzi: '红', pinyin: 'hóng', meaning: 'Màu đỏ' },
+      { hanzi: '绿', pinyin: 'lǜ', meaning: 'Màu xanh lá' },
+      { hanzi: '给', pinyin: 'gěi', meaning: 'Cho, đưa' },
+    ],
+  },
+  {
+    id: 'bei',
+    symbol: '贝',
+    viName: 'Bối (Vỏ sò / Tiền)',
+    hanziName: '贝字旁',
+    pinyin: 'bèi',
+    group: 'life',
+    strokes: 4,
+    originMeaning: 'Vỏ sò (tiền tệ cổ), tài sản, mua bán, giá trị',
+    tip: 'Xưa dùng vỏ sò làm tiền nên chữ có 贝 rất hay nói về đắt rẻ, chi phí, quà tặng.',
+    examples: [
+      { hanzi: '贵', pinyin: 'guì', meaning: 'Đắt, quý giá' },
+      { hanzi: '费', pinyin: 'fèi', meaning: 'Chi phí, tốn kém' },
+      { hanzi: '货', pinyin: 'huò', meaning: 'Hàng hóa' },
+    ],
+  },
+  {
+    id: 'mu',
+    symbol: '木',
+    viName: 'Mộc',
+    hanziName: '木字旁',
+    pinyin: 'mù',
+    group: 'plant-animal',
+    strokes: 4,
+    originMeaning: 'Cây cối, gỗ, hoa quả, đồ đạc làm bằng gỗ',
+    tip: 'Chữ có bộ 木 thường chỉ tên cây, trái cây hoặc bàn ghế, cốc chén xưa làm từ gỗ.',
+    examples: [
+      { hanzi: '杯', pinyin: 'bēi', meaning: 'Cái cốc' },
+      { hanzi: '桌', pinyin: 'zhuō', meaning: 'Cái bàn' },
+      { hanzi: '树', pinyin: 'shù', meaning: 'Cái cây' },
     ],
   },
   {
@@ -1270,13 +1905,486 @@ export const COMMON_RADICALS: CommonRadicalItem[] = [
     viName: 'Thảo đầu',
     hanziName: '草字头',
     pinyin: 'cǎo',
-    originMeaning: 'Cỏ cây, hoa lá, rau quả, thảo mộc',
-    tip: 'Luôn đội ở phía trên đầu chữ, giống hai chồi cỏ nhỏ.',
+    group: 'plant-animal',
+    strokes: 3,
+    originMeaning: 'Cỏ cây, hoa lá, rau củ, trà, thảo dược',
+    tip: 'Luôn đội phía trên đầu chữ như hai chồi non mọc lên từ mặt đất.',
     examples: [
       { hanzi: '茶', pinyin: 'chá', meaning: 'Trà' },
       { hanzi: '菜', pinyin: 'cài', meaning: 'Rau, món ăn' },
-      { hanzi: '花', pinyin: 'huā', meaning: 'Bông hoa' },
+      { hanzi: '药', pinyin: 'yào', meaning: 'Thuốc' },
     ],
+  },
+  {
+    id: 'zhu',
+    symbol: '竹 / ⺮',
+    viName: 'Trúc đầu',
+    hanziName: '竹字头',
+    pinyin: 'zhú',
+    group: 'plant-animal',
+    strokes: 6,
+    originMeaning: 'Tre trúc, sách vở, bút viết, đồ đan bằng tre',
+    tip: 'Xưa viết chữ trên thẻ tre nên nhiều từ học tập và đồ dùng (bút, hộp, sáo) mang bộ ⺮.',
+    examples: [
+      { hanzi: '笔', pinyin: 'bǐ', meaning: 'Cái bút' },
+      { hanzi: '笑', pinyin: 'xiào', meaning: 'Cười' },
+      { hanzi: '第', pinyin: 'dì', meaning: 'Thứ (số thứ tự)' },
+    ],
+  },
+  {
+    id: 'he',
+    symbol: '禾',
+    viName: 'Hòa (Cây lúa)',
+    hanziName: '禾木旁',
+    pinyin: 'hé',
+    group: 'plant-animal',
+    strokes: 5,
+    originMeaning: 'Cây lúa, ngũ cốc, mùa màng, lợi nhuận, khoa mục',
+    tip: 'Giống bộ 木 nhưng thêm một nét phẩy ngắn trên đỉnh như bông lúa trĩu hạt.',
+    examples: [
+      { hanzi: '秋', pinyin: 'qiū', meaning: 'Mùa thu' },
+      { hanzi: '种', pinyin: 'zhǒng', meaning: 'Loại, trồng trọt' },
+      { hanzi: '科', pinyin: 'kē', meaning: 'Khoa học, môn học' },
+    ],
+  },
+  {
+    id: 'mi',
+    symbol: '米',
+    viName: 'Mễ (Hạt gạo)',
+    hanziName: '米字旁',
+    pinyin: 'mǐ',
+    group: 'plant-animal',
+    strokes: 6,
+    originMeaning: 'Gạo, lương thực, tinh bột, nguyên liệu, tinh tế',
+    tip: 'Hình bông lúa và các hạt gạo rơi xung quanh; liên quan đến đồ ăn từ ngũ cốc và độ tinh khiết.',
+    examples: [
+      { hanzi: '糖', pinyin: 'táng', meaning: 'Đường, kẹo' },
+      { hanzi: '料', pinyin: 'liào', meaning: 'Nguyên liệu, tài liệu' },
+      { hanzi: '精', pinyin: 'jīng', meaning: 'Tinh hoa, tinh thần' },
+    ],
+  },
+  {
+    id: 'quan',
+    symbol: '犭',
+    viName: 'Khuyển (Thú)',
+    hanziName: '反犬旁',
+    pinyin: 'quǎn',
+    group: 'plant-animal',
+    strokes: 3,
+    originMeaning: 'Chó và các loài động vật bốn chân, sự hoang dã',
+    tip: 'Luôn đứng bên trái chữ; nhận diện ngay nhóm từ vựng về thú cưng và động vật.',
+    examples: [
+      { hanzi: '猫', pinyin: 'māo', meaning: 'Con mèo' },
+      { hanzi: '狗', pinyin: 'gǒu', meaning: 'Con chó' },
+      { hanzi: '猴', pinyin: 'hóu', meaning: 'Con khỉ' },
+    ],
+  },
+  {
+    id: 'chong',
+    symbol: '虫',
+    viName: 'Trùng',
+    hanziName: '虫字旁',
+    pinyin: 'chóng',
+    group: 'plant-animal',
+    strokes: 6,
+    originMeaning: 'Côn trùng, sâu bọ, bò sát, sinh vật nhỏ',
+    tip: 'Gặp bộ 虫 là nghĩ ngay tới ong, bướm, kiến, rắn, ếch và các loài sâu bọ.',
+    examples: [
+      { hanzi: '蛋', pinyin: 'dàn', meaning: 'Quả trứng' },
+      { hanzi: '蝴', pinyin: 'hú', meaning: 'Con bướm (蝴蝶)' },
+      { hanzi: '蚂', pinyin: 'mǎ', meaning: 'Con kiến (蚂蚁)' },
+    ],
+  },
+  {
+    id: 'niao',
+    symbol: '鸟',
+    viName: 'Điểu',
+    hanziName: '鸟字旁',
+    pinyin: 'niǎo',
+    group: 'plant-animal',
+    strokes: 5,
+    originMeaning: 'Chim chóc, gia cầm có cánh, tiếng hót',
+    tip: 'Hình chú chim có mỏ và mắt (chấm bên trong); hay đứng bên phải chữ.',
+    examples: [
+      { hanzi: '鸡', pinyin: 'jī', meaning: 'Con gà' },
+      { hanzi: '鸭', pinyin: 'yā', meaning: 'Con vịt' },
+      { hanzi: '鹅', pinyin: 'é', meaning: 'Con ngỗng' },
+    ],
+  },
+  {
+    id: 'ma',
+    symbol: '马',
+    viName: 'Mã',
+    hanziName: '马字旁',
+    pinyin: 'mǎ',
+    group: 'plant-animal',
+    strokes: 3,
+    originMeaning: 'Con ngựa, cưỡi ngựa, chạy nhanh, kiểm nghiệm',
+    tip: 'Chữ có bộ 马 thường chỉ hành động cưỡi, lái hoặc tốc độ và trải nghiệm.',
+    examples: [
+      { hanzi: '骑', pinyin: 'qí', meaning: 'Cưỡi, đạp (xe)' },
+      { hanzi: '验', pinyin: 'yàn', meaning: 'Kiểm nghiệm, kinh nghiệm' },
+      { hanzi: '骗', pinyin: 'piàn', meaning: 'Lừa dối' },
+    ],
+  },
+  {
+    id: 'yu-fish',
+    symbol: '鱼',
+    viName: 'Ngư',
+    hanziName: '鱼字旁',
+    pinyin: 'yú',
+    group: 'plant-animal',
+    strokes: 8,
+    originMeaning: 'Các loài cá, hải sản, vị tươi ngon',
+    tip: 'Chữ 鲜 (tươi ngon) ghép từ 鱼 (cá) và 羊 (cừu) — mẹo chiết tự cực dễ nhớ.',
+    examples: [
+      { hanzi: '鲜', pinyin: 'xiān', meaning: 'Tươi ngon' },
+      { hanzi: '鲤', pinyin: 'lǐ', meaning: 'Cá chép' },
+      { hanzi: '鲸', pinyin: 'jīng', meaning: 'Cá voi' },
+    ],
+  },
+  {
+    id: 'wei',
+    symbol: '囗',
+    viName: 'Vi (Khung bao)',
+    hanziName: '国字框',
+    pinyin: 'wéi',
+    group: 'abstract',
+    strokes: 3,
+    originMeaning: 'Bao bọc, phạm vi, ranh giới, quốc gia, khu vườn',
+    tip: 'Khung lớn bao trọn chữ (to hơn bộ 口); nhớ quy tắc "vào trước đóng sau".',
+    examples: [
+      { hanzi: '国', pinyin: 'guó', meaning: 'Đất nước' },
+      { hanzi: '园', pinyin: 'yuán', meaning: 'Công viên, khu vườn' },
+      { hanzi: '因', pinyin: 'yīn', meaning: 'Nguyên nhân, bởi vì' },
+    ],
+  },
+  {
+    id: 'fu-yi',
+    symbol: '阝',
+    viName: 'Phụ (trái) / Ấp (phải)',
+    hanziName: '左耳旁 / 右耳旁',
+    pinyin: 'fù / yì',
+    group: 'abstract',
+    strokes: 2,
+    originMeaning: 'Bên trái chỉ gò đất, bậc thang; bên phải chỉ thành ấp, địa danh',
+    tip: 'Cùng dáng chữ 阝 nhưng đứng trái là địa hình (院, 阳), đứng phải là vùng đất (都, 邮).',
+    examples: [
+      { hanzi: '院', pinyin: 'yuàn', meaning: 'Bệnh viện, học viện, sân' },
+      { hanzi: '阳', pinyin: 'yáng', meaning: 'Mặt trời, ánh nắng' },
+      { hanzi: '都', pinyin: 'dōu', meaning: 'Đều; thủ đô (dū)' },
+    ],
+  },
+  {
+    id: 'ne',
+    symbol: '疒',
+    viName: 'Nạch (Bệnh)',
+    hanziName: '病字旁',
+    pinyin: 'nè',
+    group: 'abstract',
+    strokes: 5,
+    originMeaning: 'Bệnh tật, đau nhức, mệt mỏi, chữa trị',
+    tip: 'Hình người nằm tựa giường bệnh; gần như mọi từ về triệu chứng y tế đều mang bộ 疒.',
+    examples: [
+      { hanzi: '病', pinyin: 'bìng', meaning: 'Bệnh, ốm' },
+      { hanzi: '疼', pinyin: 'téng', meaning: 'Đau nhức' },
+      { hanzi: '瘦', pinyin: 'shòu', meaning: 'Gầy' },
+    ],
+  },
+  {
+    id: 'shi-altar',
+    symbol: '礻',
+    viName: 'Thị (Lễ nghi)',
+    hanziName: '示字旁',
+    pinyin: 'shì',
+    group: 'abstract',
+    strokes: 4,
+    originMeaning: 'Cầu chúc, lễ nghĩa, phúc lộc, thần linh, tổ tiên',
+    tip: 'Chỉ có 1 chấm bên phải (khác 衤 có 2 nét); gợi ý chúc tụng, lễ tết, hạnh phúc.',
+    examples: [
+      { hanzi: '祝', pinyin: 'zhù', meaning: 'Chúc mừng' },
+      { hanzi: '礼', pinyin: 'lǐ', meaning: 'Lễ phép, quà tặng' },
+      { hanzi: '福', pinyin: 'fú', meaning: 'Phúc đức, hạnh phúc' },
+    ],
+  },
+  {
+    id: 'cun',
+    symbol: '寸',
+    viName: 'Thốn (Đo lường)',
+    hanziName: '寸字旁',
+    pinyin: 'cùn',
+    group: 'abstract',
+    strokes: 3,
+    originMeaning: 'Tấc, phép tắc, bàn tay đo đạc, tôn kính, dẫn dắt',
+    tip: 'Hình bàn tay chỉ vị trí bắt mạch cổ tay; xuất hiện ở nhiều chữ chỉ quy chuẩn và hướng dẫn.',
+    examples: [
+      { hanzi: '导', pinyin: 'dǎo', meaning: 'Hướng dẫn, lãnh đạo' },
+      { hanzi: '封', pinyin: 'fēng', meaning: 'Phong bì, niêm phong' },
+      { hanzi: '耐', pinyin: 'nài', meaning: 'Kiên nhẫn, chịu đựng' },
+    ],
+  },
+  {
+    id: 'yu-jade',
+    symbol: '王 / 玉',
+    viName: 'Ngọc (Vương)',
+    hanziName: '王字旁',
+    pinyin: 'yù',
+    group: 'abstract',
+    strokes: 4,
+    originMeaning: 'Ngọc quý, châu báu, đồ đẹp tinh xảo, quả cầu',
+    tip: 'Đứng bên trái viết bỏ dấu chấm thành 王 (nét đáy hất nhẹ), nghĩa gốc là ngọc 玉.',
+    examples: [
+      { hanzi: '玩', pinyin: 'wán', meaning: 'Chơi đùa' },
+      { hanzi: '现', pinyin: 'xiàn', meaning: 'Hiện tại, xuất hiện' },
+      { hanzi: '球', pinyin: 'qiú', meaning: 'Quả bóng, địa cầu' },
+    ],
+  },
+];
+
+export const BASIC_NUMBERS: BasicNumberItem[] = [
+  {
+    value: 0,
+    hanzi: '零',
+    pinyin: 'líng',
+    viName: 'Số 0',
+    handGestureId: 'num-0',
+    handGestureDesc: 'Chụm các đầu ngón tay thành hình tròn (chữ O) hoặc nắm gọn bàn tay.',
+    tip: 'Trong năm sinh hoặc số điện thoại hay viết gọn là 〇 hoặc 零, đều đọc líng.',
+  },
+  {
+    value: 1,
+    hanzi: '一',
+    pinyin: 'yī',
+    viName: 'Số 1',
+    handGestureId: 'num-1',
+    handGestureDesc: 'Giơ thẳng 1 ngón trỏ lên trên, các ngón còn lại nắm gọn.',
+    tip: 'Đọc số điện thoại/số phòng thường đọc là yāo (幺) để tránh nhầm với số 7 (qī).',
+  },
+  {
+    value: 2,
+    hanzi: '二',
+    pinyin: 'èr',
+    viName: 'Số 2',
+    handGestureId: 'num-2',
+    handGestureDesc: 'Giơ 2 ngón trỏ và ngón giữa hình chữ V.',
+    tip: 'Đếm số, số thứ tự dùng 二 (èr); đứng trước lượng từ ("hai cái") dùng 两 (liǎng).',
+  },
+  {
+    value: 3,
+    hanzi: '三',
+    pinyin: 'sān',
+    viName: 'Số 3',
+    handGestureId: 'num-3',
+    handGestureDesc: 'Giơ 3 ngón giữa, áp út và út (ngón cái chạm ngón trỏ — kiểu OK) hoặc giơ 3 ngón giữa.',
+    tip: 'Âm đầu lưỡi thẳng "s", không uốn lưỡi.',
+  },
+  {
+    value: 4,
+    hanzi: '四',
+    pinyin: 'sì',
+    viName: 'Số 4',
+    handGestureId: 'num-4',
+    handGestureDesc: 'Giơ 4 ngón tay thẳng lên, gập ngón cái vào lòng bàn tay.',
+    tip: 'Thanh 4 rơi dứt khoát (sì), cẩn thận phân biệt với số 10 (shí).',
+  },
+  {
+    value: 5,
+    hanzi: '五',
+    pinyin: 'wǔ',
+    viName: 'Số 5',
+    handGestureId: 'num-5',
+    handGestureDesc: 'Xòe rộng cả 5 ngón tay.',
+    tip: 'Đọc tròn môi thanh 3 trầm ấm (wǔ).',
+  },
+  {
+    value: 6,
+    hanzi: '六',
+    pinyin: 'liù',
+    viName: 'Số 6',
+    handGestureId: 'num-6',
+    handGestureDesc: 'Giơ ngón cái và ngón út, gập 3 ngón giữa lại (giống ký hiệu gọi điện thoại).',
+    tip: 'Số 6 mang nghĩa may mắn, suôn sẻ (六六大顺) trong văn hóa Trung Quốc.',
+  },
+  {
+    value: 7,
+    hanzi: '七',
+    pinyin: 'qī',
+    viName: 'Số 7',
+    handGestureId: 'num-7',
+    handGestureDesc: 'Chụm đầu ngón cái, ngón trỏ và ngón giữa hướng lên trên như mỏ chim.',
+    tip: 'Âm "q" bật hơi mạnh; đọc gọn cao ở thanh 1.',
+  },
+  {
+    value: 8,
+    hanzi: '八',
+    pinyin: 'bā',
+    viName: 'Số 8',
+    handGestureId: 'num-8',
+    handGestureDesc: 'Giơ ngón cái và ngón trỏ tạo góc vuông (hình khẩu súng ngắn).',
+    tip: 'Phát âm gần chữ 发 (fā — phát tài), nên số 8 được người Trung Quốc cực kỳ ưa chuộng.',
+  },
+  {
+    value: 9,
+    hanzi: '九',
+    pinyin: 'jiǔ',
+    viName: 'Số 9',
+    handGestureId: 'num-9',
+    handGestureDesc: 'Giơ ngón trỏ rồi cong đầu ngón lại thành hình móc câu.',
+    tip: 'Đồng âm với 久 (lâu dài), thường dùng chúc sức khỏe và tình bạn bền lâu.',
+  },
+  {
+    value: 10,
+    hanzi: '十',
+    pinyin: 'shí',
+    viName: 'Số 10',
+    handGestureId: 'num-10',
+    handGestureDesc: 'Nắm chặt bàn tay thành nắm đấm, hoặc bắt chéo 2 ngón trỏ thành dấu thập (+).',
+    tip: 'Uốn lưỡi rõ ràng và đi lên thanh 2 (shí), đối lập với 四 (sì).',
+  },
+];
+
+export const LARGE_NUMBER_UNITS: LargeNumberUnit[] = [
+  {
+    id: 'unit-shi',
+    valueLabel: '10',
+    hanzi: '十',
+    pinyin: 'shí',
+    viName: 'Mười (Chục)',
+    exampleHanzi: '二十五',
+    examplePinyin: 'èrshí wǔ',
+    exampleMeaning: '25 (hai mươi lăm)',
+    note: 'Số 10–19 đứng đầu bỏ chữ 一: 15 đọc 十五 (shíwǔ), nhưng 115 phải đọc 一百一十五.',
+  },
+  {
+    id: 'unit-bai',
+    valueLabel: '100',
+    hanzi: '百',
+    pinyin: 'bǎi',
+    viName: 'Trăm',
+    exampleHanzi: '三百零八',
+    examplePinyin: 'sānbǎi líng bā',
+    exampleMeaning: '308 (ba trăm linh tám)',
+    note: 'Nếu hàng chục bằng 0 và hàng đơn vị khác 0 thì đọc thêm 零.',
+  },
+  {
+    id: 'unit-qian',
+    valueLabel: '1.000',
+    hanzi: '千',
+    pinyin: 'qiān',
+    viName: 'Nghìn',
+    exampleHanzi: '两千五百',
+    examplePinyin: 'liǎngqiān wǔbǎi',
+    exampleMeaning: '2.500 (hai nghìn năm trăm)',
+    note: '2.000 đứng đầu thường đọc 两千 (liǎngqiān) tự nhiên hơn 二千.',
+  },
+  {
+    id: 'unit-wan',
+    valueLabel: '10.000',
+    hanzi: '万',
+    pinyin: 'wàn',
+    viName: 'Vạn (10 nghìn)',
+    exampleHanzi: '五万八千',
+    examplePinyin: 'wǔwàn bāqiān',
+    exampleMeaning: '58.000 (năm vạn tám nghìn)',
+    note: 'Tiếng Trung gom nhóm 4 chữ số (10.000 = 1 万), KHÔNG gom 3 chữ số như tiếng Việt/Anh!',
+  },
+  {
+    id: 'unit-yi',
+    valueLabel: '100.000.000',
+    hanzi: '亿',
+    pinyin: 'yì',
+    viName: 'Ức (100 triệu)',
+    exampleHanzi: '一亿四千万',
+    examplePinyin: 'yī yì sìqiān wàn',
+    exampleMeaning: '140.000.000 (140 triệu)',
+    note: '1 亿 = 10.000 万 = 100 triệu. Dân số Trung Quốc 1,4 tỷ đọc là 十四亿.',
+  },
+];
+
+export const SPECIAL_NUMBER_RULES: SpecialNumberRule[] = [
+  {
+    id: 'er-vs-liang',
+    badge: 'Cực hay nhầm',
+    title: 'Phân biệt 二 (èr) và 两 (liǎng)',
+    summary: 'Dùng 两 trước lượng từ (hai người, hai cái) và trước 千/万/亿. Dùng 二 khi đếm số, đọc số thứ tự, ngày tháng, số thập phân và trong hàng chục/đơn vị (12, 20, 22).',
+    examples: [
+      { hanzi: '两个人 / 两杯咖啡', pinyin: 'liǎng gè rén / liǎng bēi kāfēi', meaning: 'Hai người / Hai ly cà phê' },
+      { hanzi: '第二课 / 二十二', pinyin: 'dì èr kè / èrshí èr', meaning: 'Bài thứ hai / Số 22' },
+      { hanzi: '两百 (hoặc 二百)', pinyin: 'liǎngbǎi / èrbǎi', meaning: '200 (đều dùng được, 两百 phổ biến hơn)' },
+    ],
+    tip: 'Mẹo nhớ: "Hai cái gì đó" -> 两; "Số 2 / Thứ 2 / 20" -> 二.',
+  },
+  {
+    id: 'yi-yao-phone',
+    badge: 'Giao tiếp thực tế',
+    title: 'Số 1 đọc là yāo (幺) trong số điện thoại, số phòng, số xe',
+    summary: 'Khi đọc từng chữ số của số điện thoại, số phòng khách sạn, mã bưu điện hoặc biển số xe, người Trung Quốc đọc số 1 là yāo để không bị nghe nhầm với số 7 (qī).',
+    examples: [
+      { hanzi: '138-0013-8000', pinyin: 'yāo sān bā, líng líng yāo sān, bā líng líng líng', meaning: 'Đọc số điện thoại từng chữ số' },
+      { hanzi: '301 房间', pinyin: 'sān líng yāo fángjiān', meaning: 'Phòng số 301' },
+      { hanzi: '110 / 120', pinyin: 'yāo yāo líng / yāo èr líng', meaning: 'Số khẩn cấp cảnh sát / cấp cứu' },
+    ],
+    tip: 'Chữ 零 trong số điện thoại luôn đọc đầy đủ từng số 0 một.',
+  },
+  {
+    id: 'ordinal-di',
+    badge: 'Số thứ tự',
+    title: 'Thêm 第 (dì) trước số để tạo số thứ tự',
+    summary: 'Cấu trúc: 第 + Số đếm (+ Lượng từ + Danh từ). Không bao giờ dùng 两 sau 第 (luôn nói 第二, không nói 第两).',
+    examples: [
+      { hanzi: '第一次', pinyin: 'dì yī cì', meaning: 'Lần đầu tiên' },
+      { hanzi: '第三天', pinyin: 'dì sān tiān', meaning: 'Ngày thứ ba' },
+      { hanzi: '第二名', pinyin: 'dì èr míng', meaning: 'Hạng nhì' },
+    ],
+    tip: 'Một số cách gọi quen thuộc bỏ 第 như 一楼 (tầng 1), 三月 (tháng 3).',
+  },
+  {
+    id: 'middle-zero',
+    badge: 'Số lớn',
+    title: 'Quy tắc đọc 零 (líng) ở giữa các hàng số',
+    summary: 'Nếu ở giữa số có 1 hay nhiều chữ số 0 liên tiếp thì CHỈ đọc 1 chữ 零 duy nhất. Các số 0 nằm ở cuối cùng không đọc.',
+    examples: [
+      { hanzi: '105 → 一百零五', pinyin: 'yībǎi líng wǔ', meaning: 'Một trăm linh năm' },
+      { hanzi: '2008 → 两千零八', pinyin: 'liǎngqiān líng bā', meaning: 'Hai nghìn không trăm linh tám (chỉ 1 chữ 零)' },
+      { hanzi: '3050 → 三千零五十', pinyin: 'sānqiān líng wǔshí', meaning: 'Ba nghìn không trăm năm mươi (bỏ 0 cuối)' },
+    ],
+    tip: 'Giữa nhiều số 0 liên tiếp -> chỉ gom lại thành MỘT chữ 零.',
+  },
+  {
+    id: 'date-time',
+    badge: 'Thời gian',
+    title: 'Cách nói Ngày – Tháng – Năm & Giờ phút',
+    summary: 'Tiếng Trung luôn sắp xếp từ LỚN đến NHỎ: Năm (年) → Tháng (月) → Ngày (号/日) → Giờ (点) → Phút (分). Năm đọc từng chữ số một.',
+    examples: [
+      { hanzi: '2026年5月18号', pinyin: 'èr líng èr liù nián wǔ yuè shíbā hào', meaning: 'Ngày 18 tháng 5 năm 2026' },
+      { hanzi: '两点半 / 差十分三点', pinyin: 'liǎng diǎn bàn / chà shí fēn sān diǎn', meaning: '2 giờ rưỡi / 3 giờ kém 10' },
+      { hanzi: '八点一刻', pinyin: 'bā diǎn yī kè', meaning: '8 giờ 15 phút (一刻 = 15 phút)' },
+    ],
+    tip: '2 giờ luôn nói 两点 (liǎng diǎn), không nói 二点. Văn nói dùng 号, văn viết dùng 日.',
+  },
+  {
+    id: 'currency-money',
+    badge: 'Mua sắm',
+    title: 'Đơn vị tiền tệ Trung Quốc (Nhân dân tệ)',
+    summary: 'Văn viết trang trọng dùng 元 (yuán) – 角 (jiǎo) – 分 (fēn). Khẩu ngữ mua sắm hàng ngày dùng 块 (kuài) – 毛 (máo) – 分 (fēn).',
+    examples: [
+      { hanzi: '15.8元 → 十五块八(毛)', pinyin: 'shíwǔ kuài bā (máo)', meaning: '15 tệ 8 hào (khẩu ngữ hay lược bỏ đơn vị cuối)' },
+      { hanzi: '两块五', pinyin: 'liǎng kuài wǔ', meaning: '2 tệ rưỡi (2,5 tệ)' },
+      { hanzi: '一百二十元', pinyin: 'yībǎi èrshí yuán', meaning: '120 Nhân dân tệ (văn viết / hóa đơn)' },
+    ],
+    tip: 'Khi có hàng tệ và hào, khẩu ngữ thường nói gọn "12块5" (shí\'èr kuài wǔ).',
+  },
+  {
+    id: 'percent-fraction-decimal',
+    badge: 'Toán & Báo chí',
+    title: 'Phần trăm (百分之), Phân số (几分之几) & Số thập phân (点)',
+    summary: 'Tiếng Trung đọc MẪU SỐ trước rồi mới đọc TỬ SỐ! Phần trăm: 百分之 + số. Phân số: Mẫu số + 分之 + Tử số. Thập phân: phần nguyên + 点 (diǎn) + từng chữ số sau dấu phẩy.',
+    examples: [
+      { hanzi: '80% → 百分之八十', pinyin: 'bǎi fēn zhī bāshí', meaning: '80 phần trăm' },
+      { hanzi: '2/3 → 三分之二', pinyin: 'sān fēn zhī èr', meaning: 'Hai phần ba (đọc 3 trước, 2 sau!)' },
+      { hanzi: '3.14 → 三点一四', pinyin: 'sān diǎn yī sì', meaning: 'Ba phẩy mười bốn (đọc từng số sau 点)' },
+    ],
+    tip: 'Cẩn thận trật tự ngược với tiếng Việt: 1/4 = 四分之一 (bốn phần lấy một).',
   },
 ];
 
@@ -1344,6 +2452,43 @@ export const FOUNDATION_QUIZ: FoundationQuizQuestion[] = [
     options: ['Cỏ cây và hoa lá', 'Nước và chất lỏng', 'Lời nói và giao tiếp', 'Mặt trời và thời gian'],
     correctAnswer: 'Nước và chất lỏng',
     explanation: '氵 là biến thể của 水 (nước), thường xuất hiện trong các chữ như 汉, 没, 洗, 海.',
+  },
+  {
+    id: 'q-radical-sick',
+    topic: 'Bộ thủ mở rộng',
+    question: 'Bộ thủ 疒 (nạch) trong các chữ 病, 疼, 瘦 thường gợi ý ý nghĩa gì?',
+    options: ['Quần áo và vải vóc', 'Bệnh tật và sức khỏe', 'Xe cộ và đường đi', 'Thức ăn và đồ uống'],
+    correctAnswer: 'Bệnh tật và sức khỏe',
+    explanation: 'Bộ 疒 mô phỏng người nằm trên giường bệnh, nên xuất hiện trong hầu hết từ vựng liên quan đến bệnh lý và triệu chứng.',
+  },
+  {
+    id: 'q-radical-money',
+    topic: 'Bộ thủ mở rộng',
+    question: 'Chữ 贵 (đắt), 费 (chi phí), 货 (hàng hóa) đều có chung bộ thủ nào?',
+    options: ['贝 (Bối — vỏ sò/tiền tệ)', '宀 (Miên — mái nhà)', '扌 (Tài gẩy — bàn tay)', '艹 (Thảo — cỏ cây)'],
+    correctAnswer: '贝 (Bối — vỏ sò/tiền tệ)',
+    explanation: 'Thời cổ dùng vỏ sò (贝) làm tiền trao đổi nên các chữ mang bộ 贝 thường gắn với tiền bạc, giá cả và mua bán.',
+  },
+  {
+    id: 'q-number-er-liang',
+    topic: 'Con số & Số đếm',
+    question: 'Cách nói "hai ly trà sữa" tự nhiên nhất trong tiếng Trung là gì?',
+    options: ['二杯奶茶', '两杯奶茶', '第二杯奶茶', '俩杯奶茶'],
+    correctAnswer: '两杯奶茶',
+    explanation: 'Khi đứng trước lượng từ (như 杯, 个, 本) để chỉ số lượng 2, tiếng Trung bắt buộc dùng 两 (liǎng), không dùng 二.',
+  },
+  {
+    id: 'q-number-fraction',
+    topic: 'Con số & Số đếm',
+    question: 'Phân số 3/4 và số điện thoại chứa chữ số 1 được đọc chuẩn như thế nào?',
+    options: [
+      '四分之三 và số 1 đọc là yāo',
+      '三分之四 và số 1 đọc là yī',
+      '百分之三四 và số 1 đọc là èr',
+      '四点三 và số 1 đọc là liǎng',
+    ],
+    correctAnswer: '四分之三 và số 1 đọc là yāo',
+    explanation: 'Phân số tiếng Trung đọc mẫu số trước (四分之三 = 3/4), còn số 1 trong số điện thoại đọc là yāo để tránh nhầm với số 7 (qī).',
   },
 ];
 
@@ -1760,5 +2905,281 @@ export function combinePinyinSyllable(
     isValid,
     notes,
     sample,
+  };
+}
+
+const DIGIT_HANZI = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+const DIGIT_PINYIN = ['líng', 'yī', 'èr', 'sān', 'sì', 'wǔ', 'liù', 'qī', 'bā', 'jiǔ'];
+
+function convertSectionUnder10000(
+  num: number,
+  isTopSection: boolean,
+  allowLiangAtTwo: boolean,
+): { hanzi: string; pinyin: string } {
+  if (num === 0) {
+    return { hanzi: '', pinyin: '' };
+  }
+  const thousands = Math.floor(num / 1000);
+  const hundreds = Math.floor((num % 1000) / 100);
+  const tens = Math.floor((num % 100) / 10);
+  const ones = num % 10;
+
+  const hParts: string[] = [];
+  const pParts: string[] = [];
+  let needZero = false;
+
+  if (thousands > 0) {
+    const useLiang = allowLiangAtTwo && thousands === 2;
+    hParts.push(`${useLiang ? '两' : DIGIT_HANZI[thousands]}千`);
+    pParts.push(`${useLiang ? 'liǎng' : DIGIT_PINYIN[thousands]}qiān`);
+  } else if (!isTopSection) {
+    needZero = true;
+  }
+
+  if (hundreds > 0) {
+    if (needZero) {
+      hParts.push('零');
+      pParts.push('líng');
+      needZero = false;
+    }
+    const useLiang = allowLiangAtTwo && hundreds === 2 && thousands === 0 && isTopSection;
+    hParts.push(`${useLiang ? '两' : DIGIT_HANZI[hundreds]}百`);
+    pParts.push(`${useLiang ? 'liǎng' : DIGIT_PINYIN[hundreds]}bǎi`);
+  } else if (thousands > 0 && (tens > 0 || ones > 0)) {
+    needZero = true;
+  }
+
+  if (tens > 0) {
+    if (needZero) {
+      hParts.push('零');
+      pParts.push('líng');
+      needZero = false;
+    }
+    if (tens === 1 && thousands === 0 && hundreds === 0 && isTopSection) {
+      hParts.push('十');
+      pParts.push('shí');
+    } else {
+      hParts.push(`${DIGIT_HANZI[tens]}十`);
+      pParts.push(`${DIGIT_PINYIN[tens]}shí`);
+    }
+  } else if (hundreds > 0 && ones > 0) {
+    needZero = true;
+  }
+
+  if (ones > 0) {
+    if (needZero) {
+      hParts.push('零');
+      pParts.push('líng');
+    }
+    hParts.push(DIGIT_HANZI[ones]);
+    pParts.push(DIGIT_PINYIN[ones]);
+  }
+
+  return {
+    hanzi: hParts.join(''),
+    pinyin: pParts.join(' '),
+  };
+}
+
+function convertIntegerToChinese(
+  n: number,
+  allowLiangForLarge: boolean,
+): { hanzi: string; pinyin: string } {
+  if (n === 0) {
+    return { hanzi: '零', pinyin: 'líng' };
+  }
+  const yiPart = Math.floor(n / 100_000_000);
+  const wanPart = Math.floor((n % 100_000_000) / 10_000);
+  const restPart = n % 10_000;
+
+  const hParts: string[] = [];
+  const pParts: string[] = [];
+
+  if (yiPart > 0) {
+    const conv =
+      allowLiangForLarge && yiPart === 2
+        ? { hanzi: '两', pinyin: 'liǎng' }
+        : convertSectionUnder10000(yiPart, true, allowLiangForLarge);
+    hParts.push(`${conv.hanzi}亿`);
+    pParts.push(`${conv.pinyin} yì`);
+  }
+
+  if (wanPart > 0) {
+    const conv =
+      allowLiangForLarge && wanPart === 2 && yiPart === 0
+        ? { hanzi: '两', pinyin: 'liǎng' }
+        : convertSectionUnder10000(wanPart, yiPart === 0, allowLiangForLarge);
+    hParts.push(`${conv.hanzi}万`);
+    pParts.push(`${conv.pinyin} wàn`);
+  } else if (yiPart > 0 && restPart > 0 && restPart >= 1000) {
+    hParts.push('零');
+    pParts.push('líng');
+  }
+
+  if (restPart > 0) {
+    const isTop = yiPart === 0 && wanPart === 0;
+    const conv = convertSectionUnder10000(restPart, isTop, allowLiangForLarge);
+    hParts.push(conv.hanzi);
+    pParts.push(conv.pinyin);
+  }
+
+  return {
+    hanzi: hParts.join(''),
+    pinyin: pParts.join(' ').replace(/\s+/g, ' ').trim(),
+  };
+}
+
+export function convertNumberToChinese(
+  input: string,
+  mode: NumberConvertMode = 'cardinal',
+): ConvertedChineseNumber {
+  const cleaned = input.trim().replace(/,/g, '.').replace(/\s+/g, '');
+  if (!cleaned) {
+    return {
+      hanzi: '',
+      pinyin: '',
+      explanationVi: 'Nhập một con số bất kỳ (0 đến 999.999.999, số thập phân hoặc số điện thoại).',
+      isValid: false,
+    };
+  }
+
+  if (mode === 'phone') {
+    const digits = cleaned.replace(/[^0-9]/g, '');
+    if (!digits) {
+      return {
+        hanzi: '',
+        pinyin: '',
+        explanationVi: 'Vui lòng nhập các chữ số 0–9 cho số điện thoại hoặc số phòng.',
+        isValid: false,
+      };
+    }
+    const hanziChars: string[] = [];
+    const pinyinParts: string[] = [];
+    let hasOne = false;
+    for (const ch of digits) {
+      const d = Number(ch);
+      hanziChars.push(DIGIT_HANZI[d]);
+      if (d === 1) {
+        hasOne = true;
+        pinyinParts.push('yāo');
+      } else {
+        pinyinParts.push(DIGIT_PINYIN[d]);
+      }
+    }
+    return {
+      hanzi: hanziChars.join(''),
+      pinyin: pinyinParts.join(' '),
+      explanationVi: hasOne
+        ? 'Số điện thoại / số phòng đọc từng chữ số một; chữ số 1 đọc là yāo để tránh nhầm với số 7 (qī).'
+        : 'Số điện thoại / số phòng luôn đọc tách rời từng chữ số từ trái sang phải.',
+      isValid: true,
+    };
+  }
+
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) {
+    return {
+      hanzi: '',
+      pinyin: '',
+      explanationVi: 'Vui lòng chỉ nhập số nguyên hoặc số thập phân dương hợp lệ (ví dụ: 2026, 3.14, 15.8).',
+      isValid: false,
+    };
+  }
+
+  const [intStr, decStr] = cleaned.split('.');
+  const intVal = Number(intStr);
+  if (!Number.isFinite(intVal) || intVal > 999_999_999) {
+    return {
+      hanzi: '',
+      pinyin: '',
+      explanationVi: 'Hỗ trợ chuyển đổi chính xác từ 0 đến 999.999.999.',
+      isValid: false,
+    };
+  }
+
+  if (mode === 'ordinal') {
+    const conv = convertIntegerToChinese(intVal, false);
+    return {
+      hanzi: `第${conv.hanzi}`,
+      pinyin: `dì ${conv.pinyin}`,
+      explanationVi:
+        intVal === 2
+          ? 'Số thứ tự ghép 第 (dì) trước số đếm; riêng thứ hai luôn dùng 第二 (dì èr), không dùng 第两.'
+          : 'Số thứ tự trong tiếng Trung tạo bằng cách đặt tiền tố 第 (dì) ngay trước số đếm.',
+      isValid: true,
+    };
+  }
+
+  if (mode === 'currency') {
+    const yuanConv =
+      intVal === 2
+        ? { hanzi: '两', pinyin: 'liǎng' }
+        : convertIntegerToChinese(intVal, true);
+    const paddedDec = (decStr ?? '').slice(0, 2).padEnd(2, '0');
+    const jiao = Number(paddedDec[0] ?? '0');
+    const fen = Number(paddedDec[1] ?? '0');
+
+    const hParts = [`${yuanConv.hanzi}元`];
+    const pParts = [`${yuanConv.pinyin} yuán`];
+    const spokenParts = [`${yuanConv.hanzi}块`];
+
+    if (jiao > 0) {
+      hParts.push(`${DIGIT_HANZI[jiao]}角`);
+      pParts.push(`${DIGIT_PINYIN[jiao]} jiǎo`);
+      spokenParts.push(`${DIGIT_HANZI[jiao]}${fen > 0 ? '毛' : ''}`);
+    } else if (fen > 0) {
+      hParts.push('零');
+      pParts.push('líng');
+      spokenParts.push('零');
+    }
+
+    if (fen > 0) {
+      hParts.push(`${DIGIT_HANZI[fen]}分`);
+      pParts.push(`${DIGIT_PINYIN[fen]} fēn`);
+      spokenParts.push(`${DIGIT_HANZI[fen]}分`);
+    }
+
+    return {
+      hanzi: hParts.join(''),
+      pinyin: pParts.join(' '),
+      explanationVi: `Văn viết/hóa đơn dùng 元–角–分. Khẩu ngữ mua sắm hàng ngày thường nói: ${spokenParts.join('')}.`,
+      isValid: true,
+    };
+  }
+
+  const intConv = convertIntegerToChinese(intVal, !decStr);
+  if (decStr && decStr.length > 0) {
+    const decHanzi = decStr
+      .split('')
+      .map((ch) => DIGIT_HANZI[Number(ch)])
+      .join('');
+    const decPinyin = decStr
+      .split('')
+      .map((ch) => DIGIT_PINYIN[Number(ch)])
+      .join(' ');
+    return {
+      hanzi: `${intConv.hanzi}点${decHanzi}`,
+      pinyin: `${intConv.pinyin} diǎn ${decPinyin}`,
+      explanationVi: 'Số thập phân đọc phần nguyên bình thường, thêm 点 (diǎn), rồi đọc từng chữ số sau dấu chấm.',
+      isValid: true,
+    };
+  }
+
+  let explanationVi = 'Đọc theo quy tắc gom 4 chữ số của tiếng Trung (个 – 十 – 百 – 千 – 万 – 亿).';
+  if (intVal >= 10_000 && intVal < 100_000_000) {
+    const wan = Math.floor(intVal / 10_000);
+    const rem = intVal % 10_000;
+    explanationVi = `Tiếng Trung tách mốc 万 (10.000): ${wan} 万${rem > 0 ? ` + ${rem}` : ''}.`;
+  } else if (intVal >= 100_000_000) {
+    const yi = Math.floor(intVal / 100_000_000);
+    explanationVi = `Tiếng Trung tách mốc 亿 (100 triệu): ${yi} 亿 và phần còn lại theo mốc 万.`;
+  } else if (intVal >= 10 && intVal < 20) {
+    explanationVi = 'Số từ 10–19 đứng độc lập thường lược chữ 一 ở đầu (ví dụ 15 → 十五).';
+  }
+
+  return {
+    hanzi: intConv.hanzi,
+    pinyin: intConv.pinyin,
+    explanationVi,
+    isValid: true,
   };
 }

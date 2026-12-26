@@ -725,3 +725,85 @@ export async function generateRoadmapDayExpansionWithGemini(params: {
 
   return { extraExamples, extraQuiz, examTipVi };
 }
+
+export interface SpeakingEvaluationResult {
+  score: number;
+  naturalness: string;
+  corrections: string[];
+  suggestedHanzi: string;
+  suggestedPinyin: string;
+  encouragement: string;
+}
+
+export async function evaluateSpeakingWithAi(params: {
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
+  model?: string;
+  promptVi: string;
+  expectedHanzi?: string;
+  spokenText: string;
+  level: HskLevel;
+}): Promise<SpeakingEvaluationResult> {
+  const spoken = params.spokenText.trim();
+  if (!spoken) {
+    throw new Error('Vui lòng nói hoặc nhập câu tiếng Trung trước khi nhờ AI chấm điểm.');
+  }
+
+  const prompt = [
+    `Bạn là giáo viên luyện nói tiếng Trung HSKK / HSK 3.0 (trình độ ${params.level}) rất thân thiện, chấm bài cho học viên Việt Nam.`,
+    `Yêu cầu / tình huống nói: ${params.promptVi}`,
+    params.expectedHanzi ? `Câu mẫu tham khảo: ${params.expectedHanzi}` : '',
+    `Câu học viên vừa nói (từ nhận diện giọng nói): ${spoken}`,
+    'Hãy nhận xét ngắn gọn, sát thực tế và trả về DUY NHẤT một JSON object đúng cấu trúc sau:',
+    '{',
+    '  "score": 85,',
+    '  "naturalness": "Đánh giá 1-2 câu tiếng Việt về độ tự nhiên, từ vựng và ngữ pháp của câu nói.",',
+    '  "corrections": ["Góp ý sửa lỗi cụ thể 1 (nếu có)", "Góp ý 2 (hoặc cách nói tự nhiên hơn)"],',
+    '  "suggestedHanzi": "Câu tiếng Trung Giản thể hoàn chỉnh, tự nhiên nhất mà người bản xứ sẽ nói",',
+    '  "suggestedPinyin": "Pinyin có đầy đủ dấu thanh điệu của suggestedHanzi",',
+    '  "encouragement": "Một câu động viên ngắn gọn, ấm áp bằng tiếng Việt."',
+    '}',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
+    parts: [{ text: prompt }],
+    jsonMode: true,
+    temperature: 0.4,
+  });
+
+  const parsed = extractJsonPayload(raw) as Partial<SpeakingEvaluationResult>;
+  const rawScore = typeof parsed.score === 'number' && Number.isFinite(parsed.score) ? parsed.score : 75;
+  const score = Math.max(0, Math.min(100, Math.round(rawScore)));
+  const naturalness =
+    typeof parsed.naturalness === 'string' && parsed.naturalness.trim()
+      ? parsed.naturalness.trim()
+      : 'Câu nói truyền đạt được ý chính và khá rõ ràng.';
+  const corrections = Array.isArray(parsed.corrections)
+    ? parsed.corrections
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim())
+        .slice(0, 4)
+    : [];
+  const suggestedHanzi =
+    typeof parsed.suggestedHanzi === 'string' && parsed.suggestedHanzi.trim()
+      ? parsed.suggestedHanzi.trim()
+      : params.expectedHanzi?.trim() || spoken;
+  const suggestedPinyin =
+    typeof parsed.suggestedPinyin === 'string' ? parsed.suggestedPinyin.trim() : '';
+  const encouragement =
+    typeof parsed.encouragement === 'string' && parsed.encouragement.trim()
+      ? parsed.encouragement.trim()
+      : 'Bạn đang tiến bộ rất tốt, hãy tiếp tục luyện nói thành tiếng mỗi ngày nhé!';
+
+  return {
+    score,
+    naturalness,
+    corrections,
+    suggestedHanzi,
+    suggestedPinyin,
+    encouragement,
+  };
+}

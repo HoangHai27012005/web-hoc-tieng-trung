@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  Disc,
   Eye,
   EyeOff,
   FileText,
@@ -26,17 +27,28 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Square,
   Trash2,
   Upload,
+  Volume2,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildExamAiPrompt, parseExamAiJson } from '../../data/examBankTemplates';
+import {
+  isAudioRecordingSupported,
+  revokeRecordedAudioUrl,
+  startAudioRecording,
+  type AudioRecordingHandle,
+} from '../../services/audioRecorderService';
 import { stopChineseAudio } from '../../services/audioService';
 import {
+  evaluateSpeakingWithAi,
   generateMockExamWithGemini,
+  getAiProviderLabel,
   hasConfiguredAiKey,
   resolveActiveAiConfig,
+  type SpeakingEvaluationResult,
 } from '../../services/geminiService';
 import {
   isSpeechRecognitionSupported,
@@ -509,17 +521,30 @@ export const HskExamCenterView: React.FC = () => {
   const [showListeningTranscript, setShowListeningTranscript] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [isAudioClipRecording, setIsAudioClipRecording] = useState(false);
+  const [audioClipError, setAudioClipError] = useState<string | null>(null);
+  const [recordedAudioByQ, setRecordedAudioByQ] = useState<Record<string, string>>({});
+  const [aiSpeakingFeedbackByQ, setAiSpeakingFeedbackByQ] = useState<Record<string, SpeakingEvaluationResult>>({});
+  const [aiSpeakingLoadingId, setAiSpeakingLoadingId] = useState<string | null>(null);
+  const [aiSpeakingErrorByQ, setAiSpeakingErrorByQ] = useState<Record<string, string>>({});
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const speechSessionRef = useRef<SpeechSessionHandle | null>(null);
+  const audioRecorderRef = useRef<AudioRecordingHandle | null>(null);
+  const recordedAudioRef = useRef<Record<string, string>>({});
   const navBtnRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const submittedRef = useRef(false);
   const answersRef = useRef<Record<string, string>>({});
   const remainingRef = useRef(0);
 
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+  const audioRecordingSupported = useMemo(() => isAudioRecordingSupported(), []);
   const activeAiConfig = resolveActiveAiConfig(settings);
   const hasApiKey = hasConfiguredAiKey(settings);
+
+  useEffect(() => {
+    recordedAudioRef.current = recordedAudioByQ;
+  }, [recordedAudioByQ]);
 
   useEffect(() => {
     answersRef.current = answers;
@@ -534,7 +559,20 @@ export const HskExamCenterView: React.FC = () => {
       speechSessionRef.current.stop();
       speechSessionRef.current = null;
     }
+    if (audioRecorderRef.current) {
+      audioRecorderRef.current.cancel();
+      audioRecorderRef.current = null;
+    }
     setIsRecording(false);
+    setIsAudioClipRecording(false);
+  }, []);
+
+  const clearRecordedAudioClips = useCallback(() => {
+    for (const url of Object.values(recordedAudioRef.current)) {
+      revokeRecordedAudioUrl(url);
+    }
+    recordedAudioRef.current = {};
+    setRecordedAudioByQ({});
   }, []);
 
   useEffect(() => {
@@ -542,6 +580,13 @@ export const HskExamCenterView: React.FC = () => {
       if (speechSessionRef.current) {
         speechSessionRef.current.abort();
         speechSessionRef.current = null;
+      }
+      if (audioRecorderRef.current) {
+        audioRecorderRef.current.cancel();
+        audioRecorderRef.current = null;
+      }
+      for (const url of Object.values(recordedAudioRef.current)) {
+        revokeRecordedAudioUrl(url);
       }
       stopChineseAudio();
     };
@@ -605,6 +650,7 @@ export const HskExamCenterView: React.FC = () => {
   const handleStartExam = useCallback(
     (exam: MockExam) => {
       stopRecordingSafely();
+      clearRecordedAudioClips();
       const totalSec = Math.max(60, exam.durationMinutes * 60);
       setActiveExam(exam);
       setCurrentQIndex(0);
@@ -615,11 +661,15 @@ export const HskExamCenterView: React.FC = () => {
       setElapsedSeconds(0);
       setShowListeningTranscript(false);
       setSpeechError(null);
+      setAudioClipError(null);
+      setAiSpeakingFeedbackByQ({});
+      setAiSpeakingErrorByQ({});
+      setAiSpeakingLoadingId(null);
       submittedRef.current = false;
       setMode('exam');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [stopRecordingSafely]
+    [stopRecordingSafely, clearRecordedAudioClips]
   );
 
   const finalizeExam = useCallback(
@@ -723,6 +773,76 @@ export const HskExamCenterView: React.FC = () => {
       ...prev,
       [questionId]: value,
     }));
+  };
+
+  const handleToggleAudioClipRecord = async (questionId: string) => {
+    setAudioClipError(null);
+    if (isAudioClipRecording && audioRecorderRef.current) {
+      const clip = await audioRecorderRef.current.stop();
+      audioRecorderRef.current = null;
+      setIsAudioClipRecording(false);
+      if (clip) {
+        const oldUrl = recordedAudioRef.current[questionId];
+        if (oldUrl) {
+          revokeRecordedAudioUrl(oldUrl);
+        }
+        setRecordedAudioByQ((prev) => ({
+          ...prev,
+          [questionId]: clip.blobUrl,
+        }));
+      }
+      return;
+    }
+    try {
+      const handle = await startAudioRecording();
+      audioRecorderRef.current = handle;
+      setIsAudioClipRecording(true);
+    } catch (error) {
+      setAudioClipError(error instanceof Error ? error.message : 'Không thể bắt đầu thu âm.');
+    }
+  };
+
+  const handleEvaluateExamSpeakingWithAi = async (q: MockExamQuestion) => {
+    if (!activeExam || !hasApiKey) {
+      return;
+    }
+    const spoken = (answers[q.id] ?? '').trim();
+    if (!spoken) {
+      setAiSpeakingErrorByQ((prev) => ({
+        ...prev,
+        [q.id]: 'Vui lòng nói hoặc nhập nội dung câu nói trước khi nhờ AI chấm điểm.',
+      }));
+      return;
+    }
+    setAiSpeakingLoadingId(q.id);
+    setAiSpeakingErrorByQ((prev) => {
+      const next = { ...prev };
+      delete next[q.id];
+      return next;
+    });
+    try {
+      const res = await evaluateSpeakingWithAi({
+        aiConfig: activeAiConfig,
+        promptVi: q.speakingCueVi ? `${q.prompt} — ${q.speakingCueVi}` : q.prompt,
+        expectedHanzi: q.sampleAnswer || q.passageHanzi || q.correctAnswer,
+        spokenText: spoken,
+        level: activeExam.difficulty,
+      });
+      setAiSpeakingFeedbackByQ((prev) => ({
+        ...prev,
+        [q.id]: res,
+      }));
+    } catch (error) {
+      setAiSpeakingErrorByQ((prev) => ({
+        ...prev,
+        [q.id]:
+          error instanceof Error
+            ? error.message
+            : `Không thể chấm điểm bằng ${getAiProviderLabel(activeAiConfig.provider)}.`,
+      }));
+    } finally {
+      setAiSpeakingLoadingId(null);
+    }
   };
 
   const handleToggleRecording = (questionId: string) => {
@@ -1166,22 +1286,38 @@ export const HskExamCenterView: React.FC = () => {
                 )}
 
                 <div className="flex flex-col items-center gap-3 bg-gradient-to-b from-rose-50/70 to-white border-2 border-rose-200 rounded-2xl p-5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleRecording(currentQ.id)}
-                    className={`btn-gamified inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl font-black text-sm sm:text-base border-b-4 cursor-pointer transition-all ${
-                      isRecording
-                        ? 'bg-rose-600 text-white border-rose-800 ring-4 ring-rose-300 animate-pulse'
-                        : 'bg-rose-500 hover:bg-rose-400 text-white border-rose-700'
-                    }`}
-                  >
-                    {isRecording ? <MicOff size={20} /> : <Mic size={20} />}
-                    <span>
-                      {isRecording
-                        ? 'Đang nghe giọng nói... Nhấn để dừng'
-                        : 'Nhấn để nói tiếng Trung'}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleRecording(currentQ.id)}
+                      className={`btn-gamified inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl font-black text-sm sm:text-base border-b-4 cursor-pointer transition-all ${
+                        isRecording
+                          ? 'bg-rose-600 text-white border-rose-800 ring-4 ring-rose-300 animate-pulse'
+                          : 'bg-rose-500 hover:bg-rose-400 text-white border-rose-700'
+                      }`}
+                    >
+                      {isRecording ? <MicOff size={20} /> : <Mic size={20} />}
+                      <span>
+                        {isRecording
+                          ? 'Đang nghe giọng nói... Nhấn để dừng'
+                          : 'Nhấn để nói tiếng Trung'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!audioRecordingSupported}
+                      onClick={() => void handleToggleAudioClipRecord(currentQ.id)}
+                      className={`btn-gamified inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-black text-sm border-b-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isAudioClipRecording
+                          ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-700 animate-pulse'
+                          : 'bg-sky-500 hover:bg-sky-400 text-white border-sky-700'
+                      }`}
+                    >
+                      {isAudioClipRecording ? <Square size={16} className="fill-current" /> : <Disc size={18} />}
+                      <span>{isAudioClipRecording ? 'Dừng ghi âm' : 'Ghi âm nghe lại'}</span>
+                    </button>
+                  </div>
 
                   {!speechSupported && (
                     <p className="text-xs font-semibold text-slate-500 text-center">
@@ -1189,10 +1325,106 @@ export const HskExamCenterView: React.FC = () => {
                     </p>
                   )}
 
-                  {speechError && (
+                  {(speechError || audioClipError) && (
                     <div className="w-full bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-amber-800 flex items-center gap-2">
                       <AlertCircle size={15} className="shrink-0" />
-                      <span>{speechError}</span>
+                      <span>{speechError || audioClipError}</span>
+                    </div>
+                  )}
+
+                  {recordedAudioByQ[currentQ.id] && (
+                    <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-900">
+                        <Volume2 size={15} className="text-sky-600" />
+                        <span>Bản thu âm câu này của bạn:</span>
+                      </span>
+                      <audio controls src={recordedAudioByQ[currentQ.id]} className="w-full sm:w-64 h-9" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border-2 border-violet-200 bg-violet-50/70 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-800">
+                      <Sparkles size={14} />
+                      <span>AI chấm &amp; góp ý bài nói HSKK</span>
+                    </span>
+                    {hasApiKey ? (
+                      <button
+                        type="button"
+                        disabled={aiSpeakingLoadingId === currentQ.id || !currentAnswer.trim()}
+                        onClick={() => void handleEvaluateExamSpeakingWithAi(currentQ)}
+                        className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-extrabold border-b-4 border-violet-800 cursor-pointer"
+                      >
+                        {aiSpeakingLoadingId === currentQ.id ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>Đang chấm...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles size={14} />
+                            <span>AI chấm câu này</span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('settings')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-violet-100 text-violet-700 border border-violet-300 text-xs font-extrabold cursor-pointer"
+                      >
+                        <Settings size={13} />
+                        <span>Cài AI Key</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {!hasApiKey && (
+                    <p className="text-xs font-semibold text-violet-900">
+                      Bạn chưa cài AI Key nên có thể tự nghe lại bản ghi âm và đối chiếu với bài mẫu sau khi nộp bài. Cài AI Key trong Cài đặt để nhận điểm và góp ý tự động!
+                    </p>
+                  )}
+
+                  {aiSpeakingErrorByQ[currentQ.id] && (
+                    <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+                      {aiSpeakingErrorByQ[currentQ.id]}
+                    </div>
+                  )}
+
+                  {aiSpeakingFeedbackByQ[currentQ.id] && (
+                    <div className="rounded-xl bg-white border border-violet-200 p-3.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-black text-slate-900">
+                          Điểm AI: <span className="text-violet-700">{aiSpeakingFeedbackByQ[currentQ.id].score}/100</span>
+                        </span>
+                        <span className="text-xs font-bold text-emerald-700">
+                          {aiSpeakingFeedbackByQ[currentQ.id].encouragement}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-700">
+                        {aiSpeakingFeedbackByQ[currentQ.id].naturalness}
+                      </p>
+                      {aiSpeakingFeedbackByQ[currentQ.id].corrections.length > 0 && (
+                        <ul className="list-disc pl-5 space-y-1 text-xs font-semibold text-slate-700">
+                          {aiSpeakingFeedbackByQ[currentQ.id].corrections.map((c, idx) => (
+                            <li key={idx}>{c}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-hanzi text-sm font-bold text-slate-900">
+                            {aiSpeakingFeedbackByQ[currentQ.id].suggestedHanzi}
+                          </p>
+                          {aiSpeakingFeedbackByQ[currentQ.id].suggestedPinyin && (
+                            <p className="text-xs font-bold text-teal-700">
+                              {aiSpeakingFeedbackByQ[currentQ.id].suggestedPinyin}
+                            </p>
+                          )}
+                        </div>
+                        <AudioButton text={aiSpeakingFeedbackByQ[currentQ.id].suggestedHanzi} size="sm" variant="subtle" />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1423,6 +1655,81 @@ export const HskExamCenterView: React.FC = () => {
                         {modelText}
                       </p>
                     </div>
+                  </div>
+
+                  {recordedAudioByQ[q.id] && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-900">
+                        <Volume2 size={14} className="text-sky-600" />
+                        <span>Bản ghi âm của bạn:</span>
+                      </span>
+                      <audio controls src={recordedAudioByQ[q.id]} className="w-full sm:w-64 h-9" />
+                    </div>
+                  )}
+
+                  <div className="rounded-xl bg-violet-50/70 border border-violet-200 p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-violet-800">
+                        <Sparkles size={13} />
+                        <span>Nhận xét từ AI</span>
+                      </span>
+                      {hasApiKey ? (
+                        <button
+                          type="button"
+                          disabled={aiSpeakingLoadingId === q.id || !userSpoken}
+                          onClick={() => void handleEvaluateExamSpeakingWithAi(q)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+                        >
+                          {aiSpeakingLoadingId === q.id ? (
+                            <>
+                              <Loader2 size={13} className="animate-spin" />
+                              <span>Đang chấm...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={13} />
+                              <span>{aiSpeakingFeedbackByQ[q.id] ? 'Chấm lại bằng AI' : 'AI chấm & góp ý'}</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('settings')}
+                          className="inline-flex items-center gap-1 text-xs font-extrabold text-violet-700 hover:underline cursor-pointer"
+                        >
+                          <Settings size={13} />
+                          <span>Cài AI Key để mở khóa chấm tự động</span>
+                        </button>
+                      )}
+                    </div>
+                    {aiSpeakingErrorByQ[q.id] && (
+                      <p className="text-xs font-bold text-rose-700">{aiSpeakingErrorByQ[q.id]}</p>
+                    )}
+                    {aiSpeakingFeedbackByQ[q.id] && (
+                      <div className="bg-white rounded-xl border border-violet-200 p-3 space-y-1.5 text-xs">
+                        <div className="font-black text-slate-900">
+                          Điểm AI: <span className="text-violet-700">{aiSpeakingFeedbackByQ[q.id].score}/100</span> ·{' '}
+                          <span className="text-emerald-700">{aiSpeakingFeedbackByQ[q.id].encouragement}</span>
+                        </div>
+                        <p className="font-semibold text-slate-700">{aiSpeakingFeedbackByQ[q.id].naturalness}</p>
+                        {aiSpeakingFeedbackByQ[q.id].corrections.length > 0 && (
+                          <ul className="list-disc pl-4 space-y-0.5 font-semibold text-slate-700">
+                            {aiSpeakingFeedbackByQ[q.id].corrections.map((c, cIdx) => (
+                              <li key={cIdx}>{c}</li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="font-hanzi text-sm font-bold text-emerald-900">
+                          Gợi ý: {aiSpeakingFeedbackByQ[q.id].suggestedHanzi}{' '}
+                          {aiSpeakingFeedbackByQ[q.id].suggestedPinyin && (
+                            <span className="font-sans text-xs font-bold text-teal-700">
+                              ({aiSpeakingFeedbackByQ[q.id].suggestedPinyin})
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-xs font-semibold text-slate-700 leading-relaxed">

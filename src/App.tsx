@@ -16,6 +16,7 @@ import { DailyCheckInModal } from './components/common/DailyCheckInModal';
 import { CloudAuthModal } from './components/common/CloudAuthModal';
 import { AppTutorialModal } from './components/common/AppTutorialModal';
 import { AssistantWidget } from './components/common/AssistantWidget';
+import { CatMascotLogo } from './components/common/BrandMascots';
 import type { ActiveTab } from './types';
 
 const DashboardView = lazy(() =>
@@ -122,10 +123,10 @@ function MainContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-3xl font-hanzi font-bold shadow-lg animate-bounce">
-            汉
+          <div className="w-20 h-20 rounded-3xl bg-emerald-500 border-b-4 border-emerald-700 flex items-center justify-center shadow-lg mascot-float">
+            <CatMascotLogo size={62} mood="happy" />
           </div>
-          <p className="text-slate-600 font-bold text-lg">Đang tải HanziQuest...</p>
+          <p className="text-slate-600 font-bold text-lg">Đang tải Tiểu meo meo...</p>
         </div>
       </div>
     );

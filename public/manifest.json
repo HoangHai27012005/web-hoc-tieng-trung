@@ -1,6 +1,6 @@
 {
-  "name": "HanziQuest - Học Tiếng Trung Gamification",
-  "short_name": "HanziQuest",
+  "name": "Tiểu meo meo - Học Tiếng Trung",
+  "short_name": "Tiểu meo meo",
   "description": "Ứng dụng học tiếng Trung theo bối cảnh hội thoại, nhập vai hằng ngày, flashcard SRS và luyện viết chữ Hán.",
   "start_url": "./",
   "scope": "./",

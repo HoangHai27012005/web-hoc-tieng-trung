@@ -18,6 +18,14 @@ import type { HskLevel, SrsRating, VocabWord } from '../../types';
 
 type QueueMode = 'due' | 'weak' | 'remembered' | 'all';
 type LevelFilter = 'ALL' | HskLevel;
+type SessionLimitOption = 20 | 30 | 50 | 'ALL';
+
+const SESSION_LIMIT_OPTIONS: { value: SessionLimitOption; label: string }[] = [
+  { value: 20, label: '20 thẻ' },
+  { value: 30, label: '30 thẻ' },
+  { value: 50, label: '50 thẻ' },
+  { value: 'ALL', label: 'Tất cả' },
+];
 
 const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
@@ -62,6 +70,7 @@ export const FlashcardView: React.FC = () => {
   const [queueMode, setQueueMode] = useState<QueueMode>('due');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [sessionLimitChoice, setSessionLimitChoice] = useState<SessionLimitOption | 'AUTO'>('AUTO');
   const [sessionQueue, setSessionQueue] = useState<VocabWord[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -140,19 +149,33 @@ export const FlashcardView: React.FC = () => {
     return queueMode === 'weak' ? filtered.slice(0, 10) : filtered;
   }, [vocabularies, dueWords, queueMode, weakWords, rememberedWords, levelFilter, categoryFilter]);
 
+  const effectiveSessionLimit: SessionLimitOption =
+    sessionLimitChoice === 'AUTO'
+      ? filteredPool.length > 50
+        ? 30
+        : 'ALL'
+      : sessionLimitChoice;
+
+  const limitedPool = useMemo(() => {
+    if (effectiveSessionLimit === 'ALL') {
+      return filteredPool;
+    }
+    return filteredPool.slice(0, effectiveSessionLimit);
+  }, [filteredPool, effectiveSessionLimit]);
+
   useEffect(() => {
-    setSessionQueue(filteredPool);
+    setSessionQueue(limitedPool);
     setCurrentIndex(0);
     setIsFlipped(false);
     setShowHint(false);
     setReviewedCount(0);
     setSessionComplete(false);
-  }, [queueMode, levelFilter, categoryFilter, sessionKey]);
+  }, [queueMode, levelFilter, categoryFilter, effectiveSessionLimit, sessionKey]);
 
   useEffect(() => {
     if (sessionQueue.length === 0) {
-      if (!sessionComplete && filteredPool.length > 0) {
-        setSessionQueue(filteredPool);
+      if (!sessionComplete && limitedPool.length > 0) {
+        setSessionQueue(limitedPool);
         setCurrentIndex(0);
         setIsFlipped(false);
         setShowHint(false);
@@ -180,7 +203,7 @@ export const FlashcardView: React.FC = () => {
     }
 
     if (kept.length === 0 || kept.length < sessionQueue.length / 2) {
-      setSessionQueue(filteredPool);
+      setSessionQueue(limitedPool);
       setCurrentIndex(0);
       setIsFlipped(false);
       setShowHint(false);
@@ -197,7 +220,7 @@ export const FlashcardView: React.FC = () => {
     if (kept.length !== sessionQueue.length) {
       setCurrentIndex((prevIdx) => Math.min(prevIdx, kept.length - 1));
     }
-  }, [vocabularies, filteredPool]);
+  }, [vocabularies, limitedPool]);
 
   const currentCard = sessionQueue[currentIndex] ?? null;
 
@@ -457,11 +480,44 @@ export const FlashcardView: React.FC = () => {
           })}
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+              Mỗi phiên:
+            </span>
+            {SESSION_LIMIT_OPTIONS.map((opt) => {
+              const isActive = effectiveSessionLimit === opt.value;
+              return (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  onClick={() => setSessionLimitChoice(opt.value)}
+                  className={`px-3 py-1 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-emerald-500 text-white border-emerald-700 shadow-xs'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {filteredPool.length > sessionQueue.length && (
+            <span className="text-xs font-bold text-slate-500">
+              Đang học {sessionQueue.length} / {filteredPool.length} từ khớp bộ lọc
+            </span>
+          )}
+        </div>
+
         {sessionQueue.length > 0 && (
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
               <span>
                 Thẻ {Math.min(currentIndex + 1, sessionQueue.length)} / {sessionQueue.length}
+                {filteredPool.length > sessionQueue.length
+                  ? ` (tổng ${filteredPool.length} từ)`
+                  : ''}
               </span>
               <span className="text-violet-600">{progressPercent}% hoàn thành</span>
             </div>
@@ -553,7 +609,7 @@ export const FlashcardView: React.FC = () => {
           <div className="perspective-1000">
             <div
               onClick={() => setIsFlipped((prev) => !prev)}
-              className={`relative w-full min-h-[380px] md:min-h-[410px] transition-transform duration-500 transform-style-3d cursor-pointer ${
+              className={`relative w-full min-h-[460px] sm:min-h-[430px] transition-transform duration-500 transform-style-3d cursor-pointer ${
                 isFlipped ? 'rotate-y-180' : ''
               }`}
             >
@@ -614,19 +670,19 @@ export const FlashcardView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-white to-emerald-50/60 rounded-3xl border-2 border-emerald-300 border-b-4 shadow-sm p-6 md:p-8 flex flex-col justify-between overflow-y-auto">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-white to-emerald-50/60 rounded-3xl border-2 border-emerald-300 border-b-4 shadow-sm p-5 md:p-8 flex flex-col justify-between overflow-y-auto">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="whitespace-nowrap shrink-0 px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
                       {currentCard.hskLevel}
                     </span>
                     {currentCard.partOfSpeech && (
-                      <span className="px-3 py-1 rounded-xl text-xs font-bold bg-sky-100 text-sky-700 border border-sky-200">
+                      <span className="whitespace-nowrap shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-100 text-sky-700 border border-sky-200">
                         {currentCard.partOfSpeech}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <AudioButton
                       text={currentCard.hanzi}
                       audioPath={currentCard.audioPath}

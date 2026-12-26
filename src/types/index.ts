@@ -1,6 +1,6 @@
 export type HskLevel = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5' | 'HSK6' | 'Custom';
 
-export type ConversationMode = 'roleplay' | 'dialogues';
+export type ConversationMode = 'roleplay' | 'dialogues' | 'speaking';
 
 export type ActiveTab =
   | 'dashboard'
@@ -316,7 +316,7 @@ export interface CheckInResult {
   previousStreak: number;
 }
 
-export type RoadmapLevelId = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5';
+export type RoadmapLevelId = 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'HSK5' | 'HSK6';
 
 export interface RoadmapWordItem {
   id: string;

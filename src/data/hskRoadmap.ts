@@ -1,6 +1,7 @@
 import { HSK1_ROADMAP_TRACK, HSK2_ROADMAP_TRACK } from './roadmapHsk12';
 import { HSK3_ROADMAP_TRACK, HSK4_ROADMAP_TRACK } from './roadmapHsk34';
 import { HSK5_ROADMAP_TRACK } from './roadmapHsk5';
+import { HSK6_ROADMAP_TRACK } from './roadmapHsk6';
 import type {
   DialogueScenario,
   ExamGoalSetting,
@@ -21,6 +22,7 @@ export const ROADMAP_LEVEL_IDS: RoadmapLevelId[] = [
   'HSK3',
   'HSK4',
   'HSK5',
+  'HSK6',
 ];
 
 export const HSK_ROADMAP_TRACKS: RoadmapTrack[] = [
@@ -29,6 +31,7 @@ export const HSK_ROADMAP_TRACKS: RoadmapTrack[] = [
   HSK3_ROADMAP_TRACK,
   HSK4_ROADMAP_TRACK,
   HSK5_ROADMAP_TRACK,
+  HSK6_ROADMAP_TRACK,
 ];
 
 export function resolveRoadmapLevel(level?: HskLevel | null): RoadmapLevelId {
@@ -37,12 +40,10 @@ export function resolveRoadmapLevel(level?: HskLevel | null): RoadmapLevelId {
     level === 'HSK2' ||
     level === 'HSK3' ||
     level === 'HSK4' ||
-    level === 'HSK5'
+    level === 'HSK5' ||
+    level === 'HSK6'
   ) {
     return level;
-  }
-  if (level === 'HSK6') {
-    return 'HSK5';
   }
   return 'HSK1';
 }
@@ -485,16 +486,16 @@ export function buildDynamicRoadmapTrack(
           : cloneGrammarPointsForDay(sourceGrammarDay.grammarPoints, dayKey)
         : [];
       const fallbackPractice =
-        level === 'HSK5' && idx % 4 === 2
+        (level === 'HSK6' || level === 'HSK5') && idx % 4 === 2
           ? {
-              label: 'Luyện viết & chính tả HSK 5',
-              description: `Luyện viết chữ Hán và đặt câu văn viết chuẩn HSK 5 (3.0) cho ${group.category}.`,
+              label: `Luyện viết & chính tả ${level}`,
+              description: `Luyện viết chữ Hán và đặt câu văn viết chuẩn ${level} cho ${group.category}.`,
               targetTab: 'writing' as const,
             }
-          : level === 'HSK5' && idx % 4 === 3
+          : (level === 'HSK6' || level === 'HSK5') && idx % 4 === 3
             ? {
-                label: 'Luyện đề thi HSK 5 (3.0)',
-                description: 'Thực chiến đề thi chuẩn HSK 5 bản 3.0 gồm 72 câu Nghe – Đọc – Viết.',
+                label: `Luyện đề thi ${level}`,
+                description: `Thực chiến đề thi chuẩn ${level} gồm Nghe – Đọc – Viết trong Phòng thi HSK.`,
                 targetTab: 'exam' as const,
               }
             : level === 'HSK4' && idx % 3 === 1
@@ -543,8 +544,16 @@ export function buildDynamicRoadmapTrack(
         dynamicDays.slice(7, 10),
       );
     } else {
-      for (let i = 0; i < dynamicDays.length; i += 4) {
-        chunks.push(dynamicDays.slice(i, i + 4));
+      const chunkSize =
+        level === 'HSK6' || dynamicDays.length >= 20
+          ? 5
+          : level === 'HSK2' || level === 'HSK3'
+            ? dynamicDays.length >= 15
+              ? 5
+              : 4
+            : 4;
+      for (let i = 0; i < dynamicDays.length; i += chunkSize) {
+        chunks.push(dynamicDays.slice(i, i + chunkSize));
       }
       if (chunks.length >= 2 && chunks[chunks.length - 1].length === 1) {
         const tail = chunks.pop()!;
@@ -598,11 +607,15 @@ export function buildDynamicRoadmapTrack(
     return {
       ...baseTrack,
       subtitle:
-        level === 'HSK5'
-          ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng HSK 5 (3.0) thành ${groups.length} bài / ${milestones.length} chặng, kết hợp 12 cấu trúc văn viết trọng tâm.`
-          : level === 'HSK4'
-            ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại HSK 4 (3.0) Tập Thượng thành ${groups.length} bài / ${milestones.length} chặng.`
-            : `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
+        level === 'HSK6'
+          ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng HSK 6 thành ${groups.length} bài / ${milestones.length} chặng, kết hợp thành ngữ và văn viết học thuật.`
+          : level === 'HSK5'
+            ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng HSK 5 (3.0) thành ${groups.length} bài / ${milestones.length} chặng, kết hợp 12 cấu trúc văn viết trọng tâm.`
+            : level === 'HSK4'
+              ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại HSK 4 (3.0) Tập Thượng thành ${groups.length} bài / ${milestones.length} chặng.`
+              : level === 'HSK2' || level === 'HSK3'
+                ? `Đồng bộ trực tiếp ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} bài hội thoại ${level} (3.0) thành ${groups.length} bài / ${milestones.length} chặng.`
+                : `Đồng bộ trực tiếp từ ${adminLevelVocab.length} từ vựng và ${levelDialoguesCount} hội thoại ${level} chuẩn HSK 3.0.`,
       hsk30TargetVocab: `${levelVocab.length} từ trong kho`,
       isSyncedFromAdmin: true,
       syncedVocabCount: adminLevelVocab.length,

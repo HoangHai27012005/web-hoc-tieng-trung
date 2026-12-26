@@ -4,8 +4,42 @@
       <stop offset="0%" stop-color="#10b981" />
       <stop offset="100%" stop-color="#0d9488" />
     </linearGradient>
+    <linearGradient id="fur" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#fffdf9" />
+      <stop offset="100%" stop-color="#fef3c7" />
+    </linearGradient>
+    <linearGradient id="ear" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fda4af" />
+      <stop offset="100%" stop-color="#fb7185" />
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="12" />
-  <text x="256" y="330" text-anchor="middle" font-family="Noto Sans SC, PingFang SC, Microsoft YaHei, sans-serif" font-size="250" font-weight="900" fill="#ffffff">汉</text>
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <rect x="34" y="34" width="444" height="444" rx="88" fill="none" stroke="#ffffff" stroke-opacity="0.26" stroke-width="10" />
+  <path d="M126 238L114 108C112 90 132 78 148 88L234 142L126 238Z" fill="url(#fur)" stroke="#1e293b" stroke-width="14" stroke-linejoin="round" />
+  <path d="M146 202L140 128L200 164L146 202Z" fill="url(#ear)" />
+  <path d="M386 238L398 108C400 90 380 78 364 88L278 142L386 238Z" fill="url(#fur)" stroke="#1e293b" stroke-width="14" stroke-linejoin="round" />
+  <path d="M366 202L372 128L312 164L366 202Z" fill="url(#ear)" />
+  <ellipse cx="256" cy="284" rx="160" ry="140" fill="url(#fur)" stroke="#1e293b" stroke-width="14" />
+  <path d="M256 148V192M216 156L228 192M296 156L284 192" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" />
+  <ellipse cx="154" cy="316" rx="30" ry="18" fill="#fda4af" fill-opacity="0.78" />
+  <ellipse cx="358" cy="316" rx="30" ry="18" fill="#fda4af" fill-opacity="0.78" />
+  <circle cx="188" cy="274" r="24" fill="#1e293b" />
+  <circle cx="180" cy="264" r="9" fill="#ffffff" />
+  <circle cx="196" cy="283" r="4.5" fill="#ffffff" />
+  <circle cx="324" cy="274" r="24" fill="#1e293b" />
+  <circle cx="316" cy="264" r="9" fill="#ffffff" />
+  <circle cx="332" cy="283" r="4.5" fill="#ffffff" />
+  <path d="M242 300C242 294 248 290 256 290C264 290 270 294 270 300C270 307 262 314 256 314C250 314 242 307 242 300Z" fill="#fb7185" />
+  <path d="M220 330C230 344 246 343 256 330C266 343 282 344 292 330" fill="none" stroke="#1e293b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />
+  <g stroke="#334155" stroke-width="10" stroke-linecap="round">
+    <path d="M84 278L138 288" />
+    <path d="M76 312L134 312" />
+    <path d="M90 344L140 334" />
+    <path d="M428 278L374 288" />
+    <path d="M436 312L378 312" />
+    <path d="M422 344L372 334" />
+  </g>
+  <path d="M174 410C202 428 310 428 338 410" fill="none" stroke="#0f766e" stroke-width="24" stroke-linecap="round" />
+  <circle cx="256" cy="426" r="22" fill="#fbbf24" stroke="#b45309" stroke-width="8" />
+  <circle cx="256" cy="430" r="5" fill="#b45309" />
 </svg>

@@ -44,6 +44,20 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     color: '#3B82F6',
   },
   {
+    id: 'vocab-100',
+    title: '100 từ vững chắc',
+    description: 'Ghi nhớ vững 100 từ vựng qua ôn tập SRS',
+    icon: 'BookOpen',
+    color: '#2563EB',
+  },
+  {
+    id: 'vocab-300',
+    title: 'Bậc thầy 300 từ',
+    description: 'Ghi nhớ vững 300 từ vựng qua ôn tập SRS',
+    icon: 'Award',
+    color: '#7C3AED',
+  },
+  {
     id: 'quiz-ace',
     title: 'Điểm tuyệt đối',
     description: 'Đạt 100% câu trả lời đúng trong một bài Quiz',
@@ -56,6 +70,13 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     description: 'Sở hữu từ 50 từ vựng trở lên trong kho cá nhân',
     icon: 'Layers',
     color: '#EC4899',
+  },
+  {
+    id: 'collector-500',
+    title: 'Thư viện 500+ từ',
+    description: 'Sở hữu từ 500 từ vựng trở lên trong kho học tập',
+    icon: 'Layers',
+    color: '#DB2777',
   },
   {
     id: 'first-roadmap-day',
@@ -194,11 +215,20 @@ export function evaluateBadges(progress: UserProgress, totalWords: number): stri
   if (progress.masteredWordIds.length >= 10) {
     earned.add('vocab-10');
   }
+  if (progress.masteredWordIds.length >= 100) {
+    earned.add('vocab-100');
+  }
+  if (progress.masteredWordIds.length >= 300) {
+    earned.add('vocab-300');
+  }
   if (progress.quizHistory.some((record) => record.total > 0 && record.score === record.total)) {
     earned.add('quiz-ace');
   }
   if (totalWords >= 50) {
     earned.add('collector-50');
+  }
+  if (totalWords >= 500) {
+    earned.add('collector-500');
   }
   if (progress.completedRoadmapDayIds.length >= 1) {
     earned.add('first-roadmap-day');

@@ -222,7 +222,7 @@ export const FriendsView: React.FC = () => {
               preferredName ||
               currentProfile?.display_name ||
               activeDisplayName ||
-              'Học viên HanziQuest',
+              'Học viên Tiểu meo meo',
             streakDays: progress.streakDays,
             longestStreak: progress.longestStreak,
             lastCheckInDate: progress.lastCheckInDate,

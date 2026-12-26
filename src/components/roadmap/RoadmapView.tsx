@@ -84,6 +84,13 @@ const LEVEL_THEME: Record<
     softBg: 'bg-pink-50',
     border: 'border-pink-300',
   },
+  HSK6: {
+    chip: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+    chipActive: 'bg-indigo-500 text-white border-indigo-700',
+    bar: 'bg-indigo-500',
+    softBg: 'bg-indigo-50',
+    border: 'border-indigo-300',
+  },
 };
 
 export const RoadmapView: React.FC = () => {
@@ -278,7 +285,7 @@ export const RoadmapView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 text-xs font-extrabold uppercase tracking-wider">
                 <MapIcon className="w-3.5 h-3.5" />
-                Lộ trình HSK 3.0 (HSK 1 → HSK 5)
+                Lộ trình HSK 3.0 (HSK 1 → HSK 6)
               </div>
               {track.isSyncedFromAdmin && (
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
@@ -323,7 +330,7 @@ export const RoadmapView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           {dynamicTracks.map((item) => {
             const itemTheme = LEVEL_THEME[item.level];
             const itemStats = getTrackCompletionStats(
@@ -337,7 +344,7 @@ export const RoadmapView: React.FC = () => {
                 key={item.level}
                 type="button"
                 onClick={() => handleSelectLevel(item.level)}
-                className={`btn-gamified shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 font-extrabold text-sm cursor-pointer transition-all ${
+                className={`btn-gamified shrink-0 flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl border-2 font-extrabold text-xs sm:text-sm cursor-pointer transition-all ${
                   isSelected
                     ? `${itemTheme.chipActive} border-b-4 shadow-sm`
                     : `${itemTheme.chip} hover:brightness-95`

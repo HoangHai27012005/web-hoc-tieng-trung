@@ -611,3 +611,108 @@ html[data-theme="reading"] input::placeholder,
 html[data-theme="reading"] textarea::placeholder {
   color: #8c7963;
 }
+
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes crab-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-10deg) scale(1.08);
+  }
+  65% {
+    transform: rotate(10deg) scale(1.08);
+  }
+}
+
+@keyframes crab-bubble-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mascot-float {
+  animation: mascot-float 3.2s ease-in-out infinite;
+}
+
+.crab-corner-btn {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.crab-corner-btn:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.crab-corner-btn:active {
+  transform: scale(0.95);
+}
+
+.crab-wiggle-active {
+  animation: crab-wiggle 0.42s ease-in-out;
+}
+
+.crab-bubble {
+  animation: crab-bubble-pop 0.22s ease-out both;
+}
+
+html[data-theme="reading"] .crab-corner-btn {
+  background-color: #fbf6ec;
+  border-color: #e6b8ad;
+}
+
+html[data-theme="reading"] .crab-corner-btn:hover {
+  background-color: #f7eae1;
+  border-color: #e0998a;
+}
+
+html[data-theme="reading"] .crab-bubble {
+  background-color: #fbf6ec;
+  border-color: #e6b8ad;
+  color: #3a2e22;
+}
+
+html[data-theme="dark"] .crab-corner-btn {
+  background-color: #162238;
+  border-color: #8b3b53;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
+}
+
+html[data-theme="dark"] .crab-corner-btn:hover {
+  background-color: #212f4a;
+  border-color: #fb7185;
+}
+
+html[data-theme="dark"] .crab-bubble {
+  background-color: #162238;
+  border-color: #8b3b53;
+  color: #f1f5f9;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-float,
+  .crab-wiggle-active,
+  .crab-bubble {
+    animation: none;
+  }
+
+  .crab-corner-btn:hover,
+  .crab-corner-btn:active {
+    transform: none;
+  }
+}

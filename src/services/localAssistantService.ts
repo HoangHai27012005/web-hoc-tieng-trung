@@ -77,7 +77,7 @@ const ASSISTANT_INTENTS: AssistantIntent[] = [
       { phrase: 'giup duoc gi', weight: 5 },
     ],
     answer:
-      'Chào bạn! Mình là Trợ lý HanziQuest.\nBạn có thể hỏi mình bất cứ lúc nào về:\n• Cách bắt đầu từ số 0, phát âm, nét viết & biến điệu\n• Ngữ pháp HSK 1–4 và cấu trúc đề thi HSK 3.0\n• Tra nhanh nghĩa, cách đọc của chữ Hán đang có trong app\n• Cách dùng Flashcard SRS, Lộ trình, Hội thoại, Phòng thi & Đồng bộ.',
+      'Chào bạn! Mình là Trợ lý Tiểu meo meo.\nBạn có thể hỏi mình bất cứ lúc nào về:\n• Cách bắt đầu từ số 0, phát âm, nét viết & biến điệu\n• Ngữ pháp HSK 1–4 và cấu trúc đề thi HSK 3.0\n• Tra nhanh nghĩa, cách đọc của chữ Hán đang có trong app\n• Cách dùng Flashcard SRS, Lộ trình, Hội thoại, Phòng thi & Đồng bộ.',
     actions: [
       { label: 'Xem hướng dẫn từng bước', openTutorial: true },
       { label: 'Mở Quy tắc đọc', tab: 'rules' },
@@ -735,7 +735,7 @@ const ASSISTANT_INTENTS: AssistantIntent[] = [
       { phrase: 'them bai hoc', weight: 7 },
     ],
     answer:
-      'Bạn có thể đưa bài học hoặc sách giấy vào HanziQuest bằng mục Nhập liệu:\n• Tải ảnh chụp trang sách, tệp PDF hoặc dán đoạn văn tiếng Trung.\n• Chọn lại các từ muốn lưu rồi thêm thẳng vào kho ôn tập Flashcard.',
+      'Bạn có thể đưa bài học hoặc sách giấy vào Tiểu meo meo bằng mục Nhập liệu:\n• Tải ảnh chụp trang sách, tệp PDF hoặc dán đoạn văn tiếng Trung.\n• Chọn lại các từ muốn lưu rồi thêm thẳng vào kho ôn tập Flashcard.',
     actions: [{ label: 'Mở Nhập liệu', tab: 'import' }],
   },
   {
@@ -782,7 +782,7 @@ const ASSISTANT_INTENTS: AssistantIntent[] = [
       { phrase: 'nen giay', weight: 8 },
     ],
     answer:
-      'HanziQuest hỗ trợ 3 chế độ nhìn dịu mắt:\n• Sáng: rõ nét cho ban ngày.\n• Đọc sách: nền giấy ấm áp, rất êm mắt khi đọc chữ Hán lâu.\n• Màu tối: dịu nhẹ khi ôn bài buổi tối.\nBạn có thể đổi ngay trong mục Cài đặt.',
+      'Tiểu meo meo hỗ trợ 3 chế độ nhìn dịu mắt:\n• Sáng: rõ nét cho ban ngày.\n• Đọc sách: nền giấy ấm áp, rất êm mắt khi đọc chữ Hán lâu.\n• Màu tối: dịu nhẹ khi ôn bài buổi tối.\nBạn có thể đổi ngay trong mục Cài đặt.',
     actions: [{ label: 'Mở Cài đặt giao diện', tab: 'settings' }],
   },
   {
@@ -811,7 +811,7 @@ const ASSISTANT_INTENTS: AssistantIntent[] = [
       { phrase: 'tour', weight: 7 },
     ],
     answer:
-      'Bạn có thể mở lại phần hướng dẫn từng bước bất cứ lúc nào để nắm nhanh tất cả khu vực học trong HanziQuest. Bấm nút bên dưới để xem ngay nhé!',
+      'Bạn có thể mở lại phần hướng dẫn từng bước bất cứ lúc nào để nắm nhanh tất cả khu vực học trong Tiểu meo meo. Bấm nút bên dưới để xem ngay nhé!',
     actions: [
       { label: 'Mở hướng dẫn từng bước', openTutorial: true },
       { label: 'Mở Cài đặt', tab: 'settings' },
@@ -830,7 +830,7 @@ const ASSISTANT_INTENTS: AssistantIntent[] = [
       { phrase: 'cap do', weight: 7 },
     ],
     answer:
-      'HanziQuest tập trung vào thói quen thực chất nên không dùng điểm XP hay thanh Level.\nThay vào đó, app ghi nhận:\n• Chuỗi điểm danh hằng ngày khi bạn vào học đều đặn.\n• Huy hiệu thành tích khi hoàn thành hội thoại, nhập vai, lộ trình hoặc cột mốc từ vựng.',
+      'Tiểu meo meo tập trung vào thói quen thực chất nên không dùng điểm XP hay thanh Level.\nThay vào đó, app ghi nhận:\n• Chuỗi điểm danh hằng ngày khi bạn vào học đều đặn.\n• Huy hiệu thành tích khi hoàn thành hội thoại, nhập vai, lộ trình hoặc cột mốc từ vựng.',
     actions: [{ label: 'Xem Tổng quan', tab: 'dashboard' }],
   },
   {
@@ -1205,8 +1205,8 @@ export async function askAssistantWithAi(params: {
       : 'Không có thẻ từ trùng khớp trực tiếp trong kho từ hiện tại.';
 
   const systemInstructionText = [
-    'Bạn là Trợ lý học tiếng Trung HanziQuest thân thiện, trả lời bằng tiếng Việt ngắn gọn, rõ ràng, dễ hiểu cho người Việt học tiếng Trung.',
-    'Thông tin đúng về HanziQuest:',
+    'Bạn là Trợ lý học tiếng Trung Tiểu meo meo thân thiện, trả lời bằng tiếng Việt ngắn gọn, rõ ràng, dễ hiểu cho người Việt học tiếng Trung.',
+    'Thông tin đúng về Tiểu meo meo:',
     '- Bao gồm 7 khu vực: Tổng quan (có Ôn nhanh 5 phút và đặt ngày thi mục tiêu), Học tập (Lộ trình HSK 3.0 & Nền tảng/Quy tắc đọc), Giao tiếp (nhập vai và hội thoại), Luyện tập (Flashcard SRS 2 nút Quên/Nhớ, Viết & Chính tả, Trắc nghiệm, Nghe), Phòng thi HSK 3.0, Bạn bè & Đồng bộ giữa 2 thiết bị, Kho của tôi (Quản lý nội dung & Nhập liệu ảnh/PDF), và Cài đặt (3 giao diện Sáng / Đọc sách / Màu tối, chọn linh động Gemini / GPT / GLM / API tùy chỉnh).',
     '- Ứng dụng KHÔNG dùng XP hay Level; chỉ dùng chuỗi điểm danh hằng ngày và huy hiệu.',
     '- Không dùng thuật ngữ lập trình hay kỹ thuật khi giải thích cho người học.',

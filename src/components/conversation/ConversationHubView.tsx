@@ -1,9 +1,10 @@
 import React from 'react';
-import { Gamepad2, MessageSquareText, Sparkles } from 'lucide-react';
+import { Gamepad2, MessageSquareText, Mic, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { DialogueListView } from '../dialogues/DialogueListView';
 import { DialogueReaderView } from '../dialogues/DialogueReaderView';
 import { RoleplayView } from '../roleplay/RoleplayView';
+import { SpeakingStudioView } from './SpeakingStudioView';
 
 export const ConversationHubView: React.FC = () => {
   const {
@@ -34,14 +35,14 @@ export const ConversationHubView: React.FC = () => {
             </p>
           </div>
 
-          <div className="inline-flex p-1 rounded-2xl bg-slate-100 border-2 border-slate-200 shrink-0 self-start sm:self-center">
+          <div className="flex flex-wrap sm:inline-flex gap-1 p-1 rounded-2xl bg-slate-100 border-2 border-slate-200 w-full sm:w-auto sm:shrink-0 self-start sm:self-center">
             <button
               type="button"
               onClick={() => {
                 setConversationMode('roleplay');
                 setSelectedScenarioId(null);
               }}
-              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                 conversationMode === 'roleplay'
                   ? 'bg-fuchsia-500 text-white shadow-sm border-b-2 border-fuchsia-700'
                   : 'text-slate-600 hover:text-slate-900'
@@ -66,7 +67,7 @@ export const ConversationHubView: React.FC = () => {
                 setConversationMode('dialogues');
                 setSelectedScenarioId(null);
               }}
-              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                 conversationMode === 'dialogues'
                   ? 'bg-sky-500 text-white shadow-sm border-b-2 border-sky-700'
                   : 'text-slate-600 hover:text-slate-900'
@@ -84,12 +85,30 @@ export const ConversationHubView: React.FC = () => {
                 {dialogues.length}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setConversationMode('speaking');
+                setSelectedScenarioId(null);
+              }}
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                conversationMode === 'speaking'
+                  ? 'bg-emerald-500 text-white shadow-sm border-b-2 border-emerald-700'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Mic className="w-4 h-4 shrink-0" />
+              <span>Luyện nói</span>
+            </button>
           </div>
         </div>
       )}
 
       {conversationMode === 'roleplay' ? (
         <RoleplayView />
+      ) : conversationMode === 'speaking' ? (
+        <SpeakingStudioView />
       ) : selectedScenarioId ? (
         <DialogueReaderView />
       ) : (

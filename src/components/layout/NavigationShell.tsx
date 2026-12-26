@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { ActiveTab, AppTheme } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { CatMascotLogo, CrabCornerLogo } from '../common/BrandMascots';
 
 interface NavigationShellProps {
   children: React.ReactNode;
@@ -217,22 +218,34 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
             className="flex items-center gap-2.5 min-w-0 shrink-0 text-left cursor-pointer"
           >
             <div
-              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border-b-2 sm:border-b-4 flex items-center justify-center text-white shadow-xs shrink-0 ${
+              className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl border-b-2 sm:border-b-4 flex items-center justify-center shadow-xs shrink-0 ${
                 isAdminWorkspace
                   ? 'bg-indigo-600 border-indigo-800'
                   : 'bg-emerald-500 border-emerald-700'
               }`}
             >
-              {isAdminWorkspace ? (
-                <ShieldCheck className="w-5 h-5" />
-              ) : (
-                <span className="font-hanzi text-lg sm:text-xl font-bold leading-none">汉</span>
+              <CatMascotLogo
+                size={34}
+                mood={isAdminWorkspace ? 'study' : 'happy'}
+                className="shrink-0"
+              />
+              {isAdminWorkspace && (
+                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-indigo-900 border border-white text-white flex items-center justify-center shadow-xs">
+                  <ShieldCheck className="w-2.5 h-2.5" />
+                </span>
               )}
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 truncate leading-tight">
-                HanziQuest
-              </h1>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 truncate leading-tight">
+                  Tiểu meo meo
+                </h1>
+                {isAdminWorkspace && (
+                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black leading-none shrink-0">
+                    Admin
+                  </span>
+                )}
+              </div>
               {isAdminWorkspace && (
                 <p className="sm:hidden text-[10px] font-bold text-indigo-600 leading-none">
                   Quản trị viên
@@ -243,7 +256,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                   isAdminWorkspace ? 'text-indigo-600' : 'text-emerald-600'
                 }`}
               >
-                {isAdminWorkspace ? 'Bảng điều khiển Admin' : 'Chinh phục Tiếng Trung'}
+                {isAdminWorkspace ? 'Bảng điều khiển Admin' : 'Cùng mèo nhỏ chinh phục tiếng Trung'}
               </p>
             </div>
           </button>
@@ -514,6 +527,8 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
           })}
         </div>
       </nav>
+
+      <CrabCornerLogo />
     </div>
   );
 };
