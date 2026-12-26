@@ -196,9 +196,20 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
 
   const masteredCount = vocabularies.filter((w) => w.srs.repetitions >= 1).length;
   const totalVocab = vocabularies.length;
+  const nowMs = Date.now();
+  const dueCount = vocabularies.filter((w) => {
+    const reviewMs = Date.parse(w.srs.nextReviewAt);
+    return Number.isNaN(reviewMs) || reviewMs <= nowMs;
+  }).length;
   const isTodayRoleplayDone = todayRoleplay
     ? progress.completedRoleplayIds.includes(todayRoleplay.id)
     : false;
+  const catMood: 'happy' | 'study' | 'celebrate' =
+    isTodayRoleplayDone || (progress.streakDays >= 3 && dueCount === 0)
+      ? 'celebrate'
+      : ['roadmap', 'exam', 'writing', 'flashcards', 'rules'].includes(activeTab)
+        ? 'study'
+        : 'happy';
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -226,7 +237,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
             >
               <CatMascotLogo
                 size={34}
-                mood={isAdminWorkspace ? 'study' : 'happy'}
+                mood={isAdminWorkspace ? 'study' : catMood}
                 className="shrink-0"
               />
               {isAdminWorkspace && (

@@ -396,3 +396,110 @@ export function fileToBase64(file: File): Promise<{ base64Data: string; mimeType
     reader.readAsDataURL(file);
   });
 }
+
+export interface CompressedImageResult {
+  file: File;
+  originalBytes: number;
+  compressedBytes: number;
+  savedPercent: number;
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+export async function compressImageFileToWebp(
+  file: File,
+  options?: { maxDimension?: number; quality?: number }
+): Promise<CompressedImageResult> {
+  const originalBytes = file.size;
+  const fallback: CompressedImageResult = {
+    file,
+    originalBytes,
+    compressedBytes: originalBytes,
+    savedPercent: 0,
+  };
+
+  if (
+    typeof document === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/svg+xml' ||
+    file.type === 'image/gif'
+  ) {
+    return fallback;
+  }
+
+  const maxDimension = options?.maxDimension ?? 1600;
+  const quality = options?.quality ?? 0.82;
+  const objectUrl = URL.createObjectURL(file);
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Không thể giải mã hình ảnh.'));
+      image.src = objectUrl;
+    });
+
+    const naturalW = img.naturalWidth || img.width;
+    const naturalH = img.naturalHeight || img.height;
+    if (naturalW <= 0 || naturalH <= 0) {
+      return fallback;
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(naturalW, naturalH));
+    const targetW = Math.max(1, Math.round(naturalW * scale));
+    const targetH = Math.max(1, Math.round(naturalH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return fallback;
+    }
+
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    let blob = await canvasToBlob(canvas, 'image/webp', quality);
+    let ext = '.webp';
+    let outMime = 'image/webp';
+
+    if (!blob || blob.type !== 'image/webp') {
+      blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+      ext = '.jpg';
+      outMime = 'image/jpeg';
+    }
+
+    if (!blob || blob.size >= originalBytes) {
+      return fallback;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+    const compressedFile = new File([blob], `${baseName}${ext}`, {
+      type: outMime,
+      lastModified: file.lastModified,
+    });
+    const savedPercent = Math.max(
+      0,
+      Math.round(((originalBytes - compressedFile.size) / originalBytes) * 100)
+    );
+
+    return {
+      file: compressedFile,
+      originalBytes,
+      compressedBytes: compressedFile.size,
+      savedPercent,
+    };
+  } catch {
+    return fallback;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}

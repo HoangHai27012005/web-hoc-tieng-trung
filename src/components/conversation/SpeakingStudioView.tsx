@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   CheckCircle2,
   ChevronLeft,
@@ -36,6 +37,12 @@ import {
   type SpeechSessionHandle,
 } from '../../services/speechRecognitionService';
 import { compareChineseWithLcs } from '../../utils/speakingLcs';
+import {
+  buildExpectedToneCurve,
+  evaluateToneContour,
+  extractPitchContourFromAudioBlob,
+  extractToneSequenceFromPinyin,
+} from '../../utils/pitchAnalysis';
 import { AudioButton } from '../common/AudioButton';
 import type { HskLevel } from '../../types';
 
@@ -340,6 +347,9 @@ export const SpeakingStudioView: React.FC = () => {
   const [isShadowRecording, setIsShadowRecording] = useState<boolean>(false);
   const [shadowAudioUrl, setShadowAudioUrl] = useState<string | null>(null);
   const [shadowRecordError, setShadowRecordError] = useState<string | null>(null);
+  const [userPitchCurve, setUserPitchCurve] = useState<number[] | null>(null);
+  const [pitchAnalyzing, setPitchAnalyzing] = useState<boolean>(false);
+  const [pitchInsufficient, setPitchInsufficient] = useState<boolean>(false);
 
   const [talkLevel, setTalkLevel] = useState<MiniTalkPrompt['level']>('HSK2');
   const [talkTranscript, setTalkTranscript] = useState<string>('');
@@ -359,6 +369,7 @@ export const SpeakingStudioView: React.FC = () => {
   const recorderHandleRef = useRef<AudioRecordingHandle | null>(null);
   const shadowAudioRef = useRef<string | null>(null);
   const talkAudioRef = useRef<string | null>(null);
+  const pitchRequestIdRef = useRef<number>(0);
 
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
   const recordingSupported = useMemo(() => isAudioRecordingSupported(), []);
@@ -428,6 +439,62 @@ export const SpeakingStudioView: React.FC = () => {
     return compareChineseWithLcs(currentShadowItem.hanzi, shadowTranscript);
   }, [currentShadowItem, shadowTranscript]);
 
+  const expectedTones = useMemo(
+    () => (currentShadowItem ? extractToneSequenceFromPinyin(currentShadowItem.pinyin) : []),
+    [currentShadowItem],
+  );
+
+  const expectedPitchCurve = useMemo(
+    () => buildExpectedToneCurve(expectedTones, 32),
+    [expectedTones],
+  );
+
+  const toneEvaluation = useMemo(() => {
+    if (!userPitchCurve || expectedTones.length === 0) {
+      return null;
+    }
+    return evaluateToneContour(expectedTones, userPitchCurve);
+  }, [expectedTones, userPitchCurve]);
+
+  const pitchChartMetrics = useMemo(() => {
+    const svgWidth = Math.max(560, expectedTones.length * 46);
+    const svgHeight = 196;
+    const padLeft = 42;
+    const padRight = 18;
+    const padTop = 32;
+    const padBottom = 26;
+    const plotW = svgWidth - padLeft - padRight;
+    const plotH = svgHeight - padTop - padBottom;
+
+    const toPoint = (val: number, index: number, total: number) => {
+      const x = total <= 1 ? padLeft + plotW / 2 : padLeft + (index / (total - 1)) * plotW;
+      const y = padTop + ((5 - Math.max(1, Math.min(5, val))) / 4) * plotH;
+      return { x, y };
+    };
+
+    const buildPath = (values: number[]) =>
+      values
+        .map((v, i) => {
+          const p = toPoint(v, i, values.length);
+          return `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+        })
+        .join(' ');
+
+    return {
+      svgWidth,
+      svgHeight,
+      padLeft,
+      padRight,
+      padTop,
+      padBottom,
+      plotW,
+      plotH,
+      expectedPath: buildPath(expectedPitchCurve),
+      userPath: userPitchCurve ? buildPath(userPitchCurve) : '',
+      valueToY: (val: number) => padTop + ((5 - val) / 4) * plotH,
+    };
+  }, [expectedTones.length, expectedPitchCurve, userPitchCurve]);
+
   const currentTalkPrompt = useMemo(
     () => MINI_TALK_PROMPTS.find((item) => item.level === talkLevel) ?? MINI_TALK_PROMPTS[0],
     [talkLevel],
@@ -464,11 +531,15 @@ export const SpeakingStudioView: React.FC = () => {
       recorderHandleRef.current = null;
       setIsShadowRecording(false);
     }
+    pitchRequestIdRef.current += 1;
     revokeRecordedAudioUrl(shadowAudioRef.current);
     setShadowAudioUrl(null);
     setShadowTranscript('');
     setShadowSpeechError(null);
     setShadowRecordError(null);
+    setUserPitchCurve(null);
+    setPitchAnalyzing(false);
+    setPitchInsufficient(false);
   };
 
   const resetTalkState = () => {
@@ -521,6 +592,24 @@ export const SpeakingStudioView: React.FC = () => {
       if (clip) {
         revokeRecordedAudioUrl(shadowAudioRef.current);
         setShadowAudioUrl(clip.blobUrl);
+        const requestId = pitchRequestIdRef.current + 1;
+        pitchRequestIdRef.current = requestId;
+        setPitchAnalyzing(true);
+        setPitchInsufficient(false);
+        setUserPitchCurve(null);
+        void extractPitchContourFromAudioBlob(clip.blob).then((curve) => {
+          if (pitchRequestIdRef.current !== requestId) {
+            return;
+          }
+          setPitchAnalyzing(false);
+          if (curve && curve.length >= 4) {
+            setUserPitchCurve(curve);
+            setPitchInsufficient(false);
+          } else {
+            setUserPitchCurve(null);
+            setPitchInsufficient(true);
+          }
+        });
       }
       return;
     }
@@ -939,6 +1028,204 @@ export const SpeakingStudioView: React.FC = () => {
                     <span>Bản thu âm giọng của bạn (so sánh với giọng mẫu):</span>
                   </div>
                   <audio controls src={shadowAudioUrl} className="w-full sm:w-72 h-10" />
+                </div>
+              )}
+
+              {expectedTones.length > 0 && (
+                <div className="rounded-2xl bg-slate-50 border-2 border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-teal-600 shrink-0" />
+                      <h4 className="text-sm font-black text-slate-900">
+                        Đường cong cao độ thanh điệu
+                      </h4>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-extrabold text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-block w-5 border-t-2 border-dashed border-teal-600" />
+                        <span>Chuẩn (nét đứt)</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-block w-5 border-t-[3px] border-amber-500 rounded-full" />
+                        <span>Giọng bạn (nét liền)</span>
+                      </span>
+                      {toneEvaluation && (
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full border text-xs font-black ${
+                            toneEvaluation.overallScore >= 70
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                              : toneEvaluation.overallScore >= 45
+                                ? 'bg-amber-50 border-amber-300 text-amber-800'
+                                : 'bg-rose-50 border-rose-300 text-rose-700'
+                          }`}
+                        >
+                          Điểm thanh điệu: {toneEvaluation.overallScore}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-white border border-slate-200 p-2 overflow-x-auto">
+                    <svg
+                      viewBox={`0 0 ${pitchChartMetrics.svgWidth} ${pitchChartMetrics.svgHeight}`}
+                      className="w-full h-auto min-w-[460px]"
+                      role="img"
+                      aria-label="Biểu đồ đường cong cao độ thanh điệu"
+                    >
+                      {[5, 4, 3, 2, 1].map((level) => {
+                        const y = pitchChartMetrics.valueToY(level);
+                        return (
+                          <g key={level}>
+                            <line
+                              x1={pitchChartMetrics.padLeft}
+                              y1={y}
+                              x2={pitchChartMetrics.svgWidth - pitchChartMetrics.padRight}
+                              y2={y}
+                              stroke="#94a3b8"
+                              strokeOpacity={level === 1 || level === 5 ? 0.38 : 0.2}
+                              strokeWidth={1}
+                              strokeDasharray={level === 3 ? '3 3' : undefined}
+                            />
+                            <text
+                              x={pitchChartMetrics.padLeft - 10}
+                              y={y + 4}
+                              textAnchor="end"
+                              fontSize="11"
+                              fontWeight="700"
+                              fill="#64748b"
+                            >
+                              {level}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {expectedTones.map((item, idx) => {
+                        const segW = pitchChartMetrics.plotW / expectedTones.length;
+                        const xCenter = pitchChartMetrics.padLeft + segW * (idx + 0.5);
+                        const xStart = pitchChartMetrics.padLeft + segW * idx;
+                        const toneLabel = item.tone === 0 ? 'nhẹ' : `T${item.tone}`;
+                        const chipStatus = toneEvaluation?.syllableScores[idx]?.status;
+                        const toneColor =
+                          chipStatus === 'good'
+                            ? '#059669'
+                            : chipStatus === 'close'
+                              ? '#d97706'
+                              : chipStatus === 'off'
+                                ? '#e11d48'
+                                : '#0d9488';
+                        return (
+                          <g key={`${item.syllable}-${idx}`}>
+                            {idx > 0 && (
+                              <line
+                                x1={xStart}
+                                y1={pitchChartMetrics.padTop}
+                                x2={xStart}
+                                y2={pitchChartMetrics.svgHeight - pitchChartMetrics.padBottom}
+                                stroke="#94a3b8"
+                                strokeOpacity={0.28}
+                                strokeDasharray="3 4"
+                                strokeWidth={1}
+                              />
+                            )}
+                            <text
+                              x={xCenter}
+                              y={18}
+                              textAnchor="middle"
+                              fontSize="11"
+                              fontWeight="800"
+                              fill={toneColor}
+                            >
+                              {toneLabel}
+                            </text>
+                            <text
+                              x={xCenter}
+                              y={pitchChartMetrics.svgHeight - 8}
+                              textAnchor="middle"
+                              fontSize="11"
+                              fontWeight="700"
+                              fill="#64748b"
+                            >
+                              {item.syllable.length > 7 ? `${item.syllable.slice(0, 6)}…` : item.syllable}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {pitchChartMetrics.expectedPath && (
+                        <path
+                          d={pitchChartMetrics.expectedPath}
+                          fill="none"
+                          stroke="#0d9488"
+                          strokeWidth={3}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeDasharray="7 5"
+                        />
+                      )}
+
+                      {pitchChartMetrics.userPath && (
+                        <path
+                          d={pitchChartMetrics.userPath}
+                          fill="none"
+                          stroke="#f59e0b"
+                          strokeWidth={3.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      )}
+                    </svg>
+                  </div>
+
+                  {pitchAnalyzing && (
+                    <div className="inline-flex items-center gap-2 text-xs font-bold text-teal-700">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang phân tích đường cong cao độ từ bản thu âm...</span>
+                    </div>
+                  )}
+
+                  {pitchInsufficient && !pitchAnalyzing && (
+                    <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2">
+                      Chưa đủ tín hiệu giọng rõ để vẽ biểu đồ cao độ — hãy nói gần micro hơn.
+                    </p>
+                  )}
+
+                  {!userPitchCurve && !pitchAnalyzing && !pitchInsufficient && (
+                    <p className="text-xs font-semibold text-slate-500">
+                      Bấm &ldquo;Thu âm nghe lại giọng mình&rdquo; để hệ thống vẽ đè đường cong cao độ giọng nói thật của bạn lên đường chuẩn.
+                    </p>
+                  )}
+
+                  {toneEvaluation && toneEvaluation.syllableScores.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {toneEvaluation.syllableScores.map((s, idx) => {
+                        const toneText = s.tone === 0 ? 'nhẹ' : `T${s.tone}`;
+                        const statusStyle =
+                          s.status === 'good'
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                            : s.status === 'close'
+                              ? 'bg-amber-50 border-amber-300 text-amber-800'
+                              : 'bg-rose-50 border-rose-300 text-rose-800';
+                        const statusText =
+                          s.status === 'good'
+                            ? 'Chuẩn'
+                            : s.status === 'close'
+                              ? 'Gần đúng'
+                              : 'Lệch';
+                        return (
+                          <span
+                            key={`${s.syllable}-${idx}`}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-extrabold ${statusStyle}`}
+                          >
+                            <span>{s.syllable}</span>
+                            <span className="opacity-75">({toneText})</span>
+                            <span>· {statusText}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

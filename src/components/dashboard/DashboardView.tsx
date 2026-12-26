@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Flame,
   Layers,
@@ -20,6 +20,9 @@ import {
   Pencil,
   Zap,
   Map as MapIcon,
+  Share2,
+  Download,
+  X,
 } from 'lucide-react';
 import type { HskLevel } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -33,6 +36,7 @@ import { BADGE_DEFINITIONS } from '../../services/gamificationService';
 import { getSrsStats, getWeakWords } from '../../services/srsService';
 import { ScenarioIcon } from '../common/ScenarioIcon';
 import { CatMascotLogo, CatPawAccent } from '../common/BrandMascots';
+import { generateAchievementCardDataUrl } from '../../utils/achievementCardGenerator';
 
 const EXAM_LEVEL_OPTIONS: { value: HskLevel; label: string }[] = [
   { value: 'HSK1', label: 'HSK 1' },
@@ -132,6 +136,7 @@ export const DashboardView: React.FC = () => {
     todayRoleplay,
     progress,
     settings,
+    cloudUser,
     updateSettings,
     showNotice,
     setActiveTab,
@@ -143,6 +148,21 @@ export const DashboardView: React.FC = () => {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalLevel, setGoalLevel] = useState<HskLevel>(existingGoal?.targetLevel ?? 'HSK3');
   const [goalDate, setGoalDate] = useState<string>(existingGoal?.examDate ?? getDefaultExamDate());
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareCardUrl, setShareCardUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!shareModalOpen) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShareModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [shareModalOpen]);
 
   const handleOpenEditGoal = () => {
     setGoalLevel(existingGoal?.targetLevel ?? 'HSK3');
@@ -183,6 +203,85 @@ export const DashboardView: React.FC = () => {
   const isTodayRoleplayDone = todayRoleplay
     ? progress.completedRoleplayIds.includes(todayRoleplay.id)
     : false;
+  const bannerCatMood: 'happy' | 'study' | 'celebrate' =
+    isTodayRoleplayDone || (progress.streakDays >= 3 && srsStats.dueCount === 0)
+      ? 'celebrate'
+      : 'happy';
+
+  const formatTodayVi = (): string => {
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    return `${day}/${month}/${now.getFullYear()}`;
+  };
+
+  const handleOpenShareCard = () => {
+    const url = generateAchievementCardDataUrl({
+      displayName: cloudUser?.displayName || 'Bạn học Tiểu meo meo',
+      streakDays: progress.streakDays,
+      longestStreak: progress.longestStreak,
+      rememberedCount: srsStats.rememberedCount,
+      masteredCount: srsStats.masteredCount,
+      totalVocab: srsStats.total,
+      badgeCount: progress.badges.length,
+      dateLabel: formatTodayVi(),
+      theme: settings.theme,
+    });
+    if (!url) {
+      showNotice('Không thể tạo ảnh thiệp thành tích trên trình duyệt này.');
+      return;
+    }
+    setShareCardUrl(url);
+    setShareModalOpen(true);
+  };
+
+  const handleDownloadShareCard = () => {
+    if (!shareCardUrl) {
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = shareCardUrl;
+    link.download = `tieu-meo-meo-streak-${progress.streakDays}-ngay.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showNotice('Đã tải thiệp thành tích PNG!');
+  };
+
+  const handleQuickShareCard = async () => {
+    if (!shareCardUrl) {
+      return;
+    }
+    try {
+      const parts = shareCardUrl.split(',');
+      const binary = atob(parts[1] ?? '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const file = new File([bytes], `tieu-meo-meo-streak-${progress.streakDays}-ngay.png`, {
+        type: 'image/png',
+      });
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          title: 'Thành tích Tiểu meo meo',
+          text: `Mình đã duy trì chuỗi ${progress.streakDays} ngày học tiếng Trung trên Tiểu meo meo!`,
+          files: [file],
+        });
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+    }
+    handleDownloadShareCard();
+  };
 
   const recommendedScenarios = useMemo(() => dialogues.slice(0, 6), [dialogues]);
 
@@ -218,7 +317,7 @@ export const DashboardView: React.FC = () => {
           <div className="space-y-3 max-w-xl">
             <div className="flex items-center gap-3.5">
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/20 border-2 border-white/35 flex items-center justify-center shrink-0 shadow-xs backdrop-blur-xs">
-                <CatMascotLogo size={52} mood="happy" className="mascot-float" />
+                <CatMascotLogo size={52} mood={bannerCatMood} className="mascot-float" />
               </div>
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/25 text-xs font-extrabold uppercase tracking-wider">
@@ -258,6 +357,14 @@ export const DashboardView: React.FC = () => {
               >
                 <Layers className="w-4 h-4" />
                 Ôn SRS ngay ({srsStats.dueCount})
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenShareCard}
+                className="btn-gamified inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-extrabold text-sm border-2 border-white/35 cursor-pointer backdrop-blur-xs"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Chia sẻ thành tích</span>
               </button>
             </div>
           </div>
@@ -834,6 +941,67 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {shareModalOpen && shareCardUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem trước thiệp thành tích"
+          onClick={() => setShareModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-white rounded-3xl border-2 border-slate-200 shadow-2xl p-5 space-y-4"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">
+                  Thiệp thành tích Tiểu meo meo
+                </h3>
+                <p className="text-xs font-semibold text-slate-500">
+                  Ảnh PNG sắc nét 1080×1080 — sẵn sàng lưu hoặc khoe cùng bạn bè
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(false)}
+                aria-label="Đóng"
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-50">
+              <img
+                src={shareCardUrl}
+                alt="Thiệp chia sẻ thành tích Tiểu meo meo"
+                className="w-full h-auto block"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={handleDownloadShareCard}
+                className="btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm border-b-4 border-slate-300 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Tải ảnh PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleQuickShareCard()}
+                className="btn-gamified inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Chia sẻ nhanh</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

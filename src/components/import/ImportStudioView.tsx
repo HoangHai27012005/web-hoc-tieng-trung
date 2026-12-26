@@ -22,6 +22,8 @@ import {
   readDocumentFile,
   runImageOcrLocal,
   fileToBase64,
+  compressImageFileToWebp,
+  type CompressedImageResult,
 } from '../../services/extractionService';
 import {
   extractVocabFromTextWithGemini,
@@ -45,6 +47,8 @@ export const ImportStudioView: React.FC = () => {
   const [loadedFileName, setLoadedFileName] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [compressionInfo, setCompressionInfo] = useState<Omit<CompressedImageResult, 'file'> | null>(null);
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [useAiMode, setUseAiMode] = useState<boolean>(hasConfiguredAiKey(settings));
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -181,27 +185,50 @@ export const ImportStudioView: React.FC = () => {
     }
   };
 
-  const handleImageSelect = (file: File) => {
+  const formatKb = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+  const handleImageSelect = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       setErrorMsg('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).');
       return;
     }
     setErrorMsg(null);
     setSuccessMsg(null);
-    setSelectedImageFile(file);
+    setCompressionInfo(null);
+    setIsCompressingImage(true);
+
+    let fileToUse = file;
+    try {
+      const compressed = await compressImageFileToWebp(file, {
+        maxDimension: 1600,
+        quality: 0.82,
+      });
+      fileToUse = compressed.file;
+      if (compressed.savedPercent > 0) {
+        setCompressionInfo({
+          originalBytes: compressed.originalBytes,
+          compressedBytes: compressed.compressedBytes,
+          savedPercent: compressed.savedPercent,
+        });
+      }
+    } finally {
+      setIsCompressingImage(false);
+    }
+
+    setSelectedImageFile(fileToUse);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setImagePreviewUrl(reader.result);
       }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(fileToUse);
   };
 
   const handleImageInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      handleImageSelect(file);
+      void handleImageSelect(file);
     }
   };
 
@@ -209,7 +236,7 @@ export const ImportStudioView: React.FC = () => {
     event.preventDefault();
     const file = event.dataTransfer.files?.[0];
     if (file) {
-      handleImageSelect(file);
+      void handleImageSelect(file);
     }
   };
 
@@ -568,6 +595,17 @@ export const ImportStudioView: React.FC = () => {
                     alt="Xem trước ảnh OCR"
                     className="max-h-64 mx-auto rounded-xl border-2 border-slate-200 object-contain bg-white"
                   />
+                  {compressionInfo && compressionInfo.savedPercent > 0 && (
+                    <div className="flex justify-center">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Đã nén WebP: {formatKb(compressionInfo.originalBytes)} →{' '}
+                          {formatKb(compressionInfo.compressedBytes)} (-{compressionInfo.savedPercent}%)
+                        </span>
+                      </span>
+                    </div>
+                  )}
                   <p className="text-xs font-bold text-violet-700">
                     Bấm để chọn hình ảnh khác
                   </p>
@@ -615,16 +653,22 @@ export const ImportStudioView: React.FC = () => {
               </p>
               <button
                 type="button"
-                disabled={isProcessing || !selectedImageFile}
+                disabled={isProcessing || isCompressingImage || !selectedImageFile}
                 onClick={handleRunImageOcr}
                 className="btn-gamified inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-violet-500 hover:bg-violet-600 disabled:opacity-50 text-white font-extrabold text-sm border-b-4 border-violet-700 cursor-pointer"
               >
-                {isProcessing ? (
+                {isProcessing || isCompressingImage ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <ScanText className="w-4 h-4" />
                 )}
-                <span>{isProcessing ? 'Đang quét ảnh...' : 'Quét ảnh ngay'}</span>
+                <span>
+                  {isCompressingImage
+                    ? 'Đang nén ảnh...'
+                    : isProcessing
+                      ? 'Đang quét ảnh...'
+                      : 'Quét ảnh ngay'}
+                </span>
               </button>
             </div>
           </div>

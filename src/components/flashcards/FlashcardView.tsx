@@ -14,6 +14,7 @@ import { useApp } from '../../context/AppContext';
 import { getDueWords, getSrsStats, getWeakWords } from '../../services/srsService';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { AudioButton } from '../common/AudioButton';
+import { RadicalInsightPanel } from '../common/RadicalInsightPanel';
 import type { HskLevel, SrsRating, VocabWord } from '../../types';
 
 type QueueMode = 'due' | 'weak' | 'remembered' | 'all';
@@ -748,6 +749,14 @@ export const FlashcardView: React.FC = () => {
                       {currentCard.contextNotes}
                     </div>
                   )}
+
+                  <RadicalInsightPanel
+                    hanzi={currentCard.hanzi}
+                    vocabularies={vocabularies}
+                    defaultExpanded={false}
+                    compact
+                    stopPropagation
+                  />
                 </div>
 
                 <div className="text-center text-[11px] font-bold text-slate-400">

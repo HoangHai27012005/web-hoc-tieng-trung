@@ -10,15 +10,18 @@ import {
   Keyboard,
   Volume2,
   Filter,
+  Radio,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { generateListeningExercises } from '../../services/quizGeneratorService';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { AudioButton } from '../common/AudioButton';
 import { getScenarioEmoji } from '../common/ScenarioIcon';
+import { PassiveListeningPanel } from './PassiveListeningPanel';
 import type { HskLevel, ListeningExercise } from '../../types';
 
 type ListeningLevelFilter = 'ALL' | HskLevel;
+type ListeningMode = 'cloze' | 'passive';
 
 const LISTENING_LEVELS: { value: ListeningLevelFilter; label: string }[] = [
   { value: 'ALL', label: 'Tất cả' },
@@ -33,6 +36,7 @@ const LISTENING_LEVELS: { value: ListeningLevelFilter; label: string }[] = [
 
 export const ListeningView: React.FC = () => {
   const { dialogues, vocabularies, settings } = useApp();
+  const [listeningMode, setListeningMode] = useState<ListeningMode>('cloze');
   const [levelFilter, setLevelFilter] = useState<ListeningLevelFilter>('ALL');
   const [scenarioFilter, setScenarioFilter] = useState<string>('ALL');
   const [exercises, setExercises] = useState<ListeningExercise[]>([]);
@@ -98,7 +102,7 @@ export const ListeningView: React.FC = () => {
   const activeAnswer = (typedInput.trim() || selectedWord).trim();
 
   useEffect(() => {
-    if (!settings.autoPlayAudio || !currentExercise || sessionDone) {
+    if (listeningMode !== 'cloze' || !settings.autoPlayAudio || !currentExercise || sessionDone) {
       return;
     }
     void playChineseAudio({
@@ -113,6 +117,7 @@ export const ListeningView: React.FC = () => {
       stopChineseAudio();
     };
   }, [
+    listeningMode,
     settings.autoPlayAudio,
     settings.audioBasePath,
     settings.speechRate,
@@ -212,6 +217,43 @@ export const ListeningView: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
+      <div className="flex flex-wrap items-center gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            stopChineseAudio();
+            setListeningMode('cloze');
+          }}
+          className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+            listeningMode === 'cloze'
+              ? 'bg-sky-500 text-white border-b-4 border-sky-700 shadow-xs'
+              : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <Headphones size={16} />
+          <span>Nghe &amp; Điền từ</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            stopChineseAudio();
+            setListeningMode('passive');
+          }}
+          className={`btn-gamified flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black cursor-pointer ${
+            listeningMode === 'passive'
+              ? 'bg-emerald-500 text-white border-b-4 border-emerald-700 shadow-xs'
+              : 'bg-slate-50 text-slate-600 border-2 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <Radio size={16} />
+          <span>Nghe thụ động</span>
+        </button>
+      </div>
+
+      {listeningMode === 'passive' ? (
+        <PassiveListeningPanel />
+      ) : (
+        <>
       <div className="bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 rounded-2xl p-6 text-white shadow-md border-b-4 border-sky-700">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
@@ -532,6 +574,8 @@ export const ListeningView: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

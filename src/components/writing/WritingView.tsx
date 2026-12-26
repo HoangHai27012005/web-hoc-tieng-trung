@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AudioButton } from '../common/AudioButton';
+import { RadicalInsightPanel } from '../common/RadicalInsightPanel';
 import { DictationPanel } from './DictationPanel';
 import type { HskLevel, VocabWord } from '../../types';
 
@@ -994,6 +995,12 @@ export const WritingView: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              <RadicalInsightPanel
+                hanzi={activeWord.hanzi}
+                vocabularies={vocabularies}
+                defaultExpanded
+              />
             </>
           )}
         </div>
