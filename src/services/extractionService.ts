@@ -1,14 +1,13 @@
-import mammoth from 'mammoth';
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { recognize } from 'tesseract.js';
 import { MINI_DICTIONARY } from '../data/miniDictionary';
 import type { ExtractedVocabCandidate, HskLevel } from '../types';
 
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-
 const HANZI_SEQUENCE_REGEX = /[\u4e00-\u9fff]+/g;
 const MAX_DICT_WORD_LEN = 4;
+const MAX_TEXT_CHARS = 200000;
+const MAX_PDF_PAGES = 50;
+export const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_DOC_FILE_BYTES = 15 * 1024 * 1024;
+export const MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024;
 
 interface PdfTextItem {
   str?: string;
@@ -167,22 +166,19 @@ function extractStructuredVocabLines(raw: string): ExtractedVocabCandidate[] {
   return results;
 }
 
-function findSurroundingSentence(text: string, target: string): string | undefined {
-  const sentences = text
-    .split(/[。！？!?\n\r]+/)
+export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate[] {
+  const boundedText = text.length > MAX_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) : text;
+  const structured = extractStructuredVocabLines(boundedText);
+  const cleanedText = sanitizeMarkdownText(boundedText);
+  const matches = cleanedText.match(HANZI_SEQUENCE_REGEX);
+  const sentenceList = cleanedText
+    .split(/[\n。！？!?；;]+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-  const found = sentences.find((s) => s.includes(target));
-  if (!found) {
-    return undefined;
-  }
-  return found.length > 80 ? `${found.slice(0, 80)}...` : found;
-}
-
-export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate[] {
-  const structured = extractStructuredVocabLines(text);
-  const cleanedText = sanitizeMarkdownText(text);
-  const matches = cleanedText.match(HANZI_SEQUENCE_REGEX);
+  const lookupSentence = (word: string): string | undefined => {
+    const found = sentenceList.find((s) => s.includes(word));
+    return found ? found.slice(0, 120) : undefined;
+  };
 
   const candidates: ExtractedVocabCandidate[] = [...structured];
   const seen = new Set<string>(structured.map((item) => item.hanzi));
@@ -220,7 +216,7 @@ export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate
               hanzi: matchedWord,
               pinyin: entry.pinyin,
               meaning: entry.meaning,
-              exampleSentence: findSurroundingSentence(cleanedText, matchedWord),
+              exampleSentence: lookupSentence(matchedWord),
               hskLevel: entry.hskLevel,
               category: entry.category,
               selected: true,
@@ -261,7 +257,7 @@ export function extractVocabFromTextLocal(text: string): ExtractedVocabCandidate
       hanzi: rawWord,
       pinyin: '',
       meaning: 'Cần bổ sung nghĩa tiếng Việt',
-      exampleSentence: findSurroundingSentence(cleanedText, rawWord),
+      exampleSentence: lookupSentence(rawWord),
       hskLevel: defaultLevel,
       category: 'Tài liệu',
       selected: candidates.length < 15,
@@ -275,10 +271,18 @@ export async function readPdfFile(
   file: File,
   onProgress?: (percent: number) => void
 ): Promise<string> {
+  if (file.size > MAX_DOC_FILE_BYTES) {
+    throw new Error('File PDF quá lớn (tối đa 15 MB mỗi lần tải).');
+  }
+  const [{ getDocument, GlobalWorkerOptions }, workerModule] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  GlobalWorkerOptions.workerSrc = workerModule.default;
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = getDocument({ data: new Uint8Array(arrayBuffer) });
   const pdf = await loadingTask.promise;
-  const totalPages = pdf.numPages;
+  const totalPages = Math.min(pdf.numPages, MAX_PDF_PAGES);
   const pageTexts: string[] = [];
 
   for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
@@ -326,8 +330,12 @@ export async function readDocumentFile(
   }
 
   if (lowerName.endsWith('.docx')) {
+    if (file.size > MAX_DOC_FILE_BYTES) {
+      throw new Error('File DOCX quá lớn (tối đa 15 MB mỗi lần tải).');
+    }
+    const mammothModule = await import('mammoth');
     const arrayBuffer = await file.arrayBuffer();
-    const result = await mammoth.extractRawText({ arrayBuffer });
+    const result = await mammothModule.default.extractRawText({ arrayBuffer });
     return stripBomAndNormalize(result.value).trim();
   }
 
@@ -339,6 +347,9 @@ export async function readDocumentFile(
     lowerName.endsWith('.json') ||
     file.type.startsWith('text/')
   ) {
+    if (file.size > MAX_TEXT_FILE_BYTES) {
+      throw new Error('File văn bản quá lớn (tối đa 5 MB mỗi lần tải).');
+    }
     const raw = await file.text();
     return stripBomAndNormalize(raw).trim();
   }
@@ -352,6 +363,10 @@ export async function runImageOcrLocal(
   file: File,
   onProgress?: (percent: number) => void
 ): Promise<string> {
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    throw new Error('Ảnh quá lớn (tối đa 10 MB mỗi lần quét).');
+  }
+  const { recognize } = await import('tesseract.js');
   const result = await recognize(file, 'chi_sim+eng', {
     logger: (info) => {
       if (onProgress && typeof info.progress === 'number') {

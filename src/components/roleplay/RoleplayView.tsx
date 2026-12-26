@@ -138,7 +138,7 @@ const DIFFICULTY_FILTERS: { value: DifficultyFilter; label: string }[] = [
   { value: 'Custom', label: 'Custom' },
 ];
 
-const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'Custom'];
+const HSK_OPTIONS: HskLevel[] = ['HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6', 'Custom'];
 
 const LEVEL_BADGE_STYLES: Record<HskLevel, string> = {
   HSK1: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -765,6 +765,12 @@ export const RoleplayView: React.FC = () => {
     scenario: RoleplayScenario,
   ) => {
     event.stopPropagation();
+    const confirmText = isAdmin && scenario.isAdminPublished
+      ? `Xóa kịch bản "${scenario.title}" khỏi máy chủ chung của mọi học viên?`
+      : `Bạn có chắc muốn xóa kịch bản "${scenario.title}"?`;
+    if (!window.confirm(confirmText)) {
+      return;
+    }
     try {
       await deleteRoleplay(scenario.id);
       showNotice(`Đã xóa kịch bản "${scenario.title}".`);
@@ -1279,6 +1285,8 @@ export const RoleplayView: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-extrabold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
                       <img
+              loading="lazy"
+              decoding="async"
                         src={activeVisuals.partnerAvatar}
                         alt={activeScenario.partnerName}
                         className="w-6 h-6 rounded-lg object-cover border border-white shadow-xs"
@@ -1715,6 +1723,8 @@ export const RoleplayView: React.FC = () => {
             <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-xs">
               <div className="relative h-40 sm:h-48 w-full overflow-hidden bg-slate-900">
                 <img
+              loading="lazy"
+              decoding="async"
                   src={todayVisuals.sceneImage}
                   alt={todayVisuals.sceneLabel}
                   className="w-full h-full object-cover"
@@ -1723,6 +1733,8 @@ export const RoleplayView: React.FC = () => {
                 <div className="absolute bottom-3 left-5 right-5 flex items-end justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <img
+              loading="lazy"
+              decoding="async"
                       src={todayVisuals.partnerAvatar}
                       alt={todayRoleplay.partnerName}
                       className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white shadow-md"
@@ -1913,6 +1925,8 @@ export const RoleplayView: React.FC = () => {
                     <div>
                       <div className="relative h-28 w-full overflow-hidden bg-slate-100">
                         <img
+              loading="lazy"
+              decoding="async"
                           src={cardVisuals.sceneImage}
                           alt={cardVisuals.sceneLabel}
                           className="w-full h-full object-cover"
@@ -1921,6 +1935,8 @@ export const RoleplayView: React.FC = () => {
                         <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <img
+              loading="lazy"
+              decoding="async"
                               src={cardVisuals.partnerAvatar}
                               alt={scenario.partnerName}
                               className="w-8 h-8 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"

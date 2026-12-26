@@ -1360,7 +1360,7 @@ export const ContentManagerView: React.FC = () => {
                             Đăng cho mọi người
                           </button>
                         ))}
-                      {exam.isCustom && (
+                      {(exam.isCustom || (isAdmin && isPublished)) && (
                         <button
                           type="button"
                           disabled={busyDeleteId === exam.id}
@@ -1557,6 +1557,22 @@ export const ContentManagerView: React.FC = () => {
                       }))
                     }
                     className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none font-hanzi text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-600 mb-1">
+                    Pinyin câu ví dụ
+                  </label>
+                  <input
+                    type="text"
+                    value={vocabForm.examplePinyin}
+                    onChange={(e) =>
+                      setVocabForm((prev) => ({
+                        ...prev,
+                        examplePinyin: e.target.value,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold"
                   />
                 </div>
                 <div>

@@ -11,15 +11,21 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
-  askGeminiAssistant,
+  askAssistantWithAi,
   askLocalAssistant,
   type AssistantAction,
   type AssistantVocabMatch,
 } from '../../services/localAssistantService';
+import {
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+} from '../../services/geminiService';
 import { AudioButton } from './AudioButton';
 import { OPEN_TUTORIAL_EVENT } from './AppTutorialModal';
 
 type AssistantMode = 'local' | 'gemini';
+const CHAT_STORAGE_KEY = 'hq_assistant_chat_v1';
 
 interface ChatMessage {
   id: string;
@@ -53,15 +59,36 @@ function createWelcomeMessage(isAdminView: boolean): ChatMessage {
 export const AssistantWidget: React.FC = () => {
   const { vocabularies, settings, setActiveTab, isAdmin, adminPreviewLearnerMode } = useApp();
   const isAdminView = isAdmin && !adminPreviewLearnerMode;
-  const hasGeminiKey = Boolean(settings.geminiApiKey.trim());
+  const activeAiConfig = resolveActiveAiConfig(settings);
+  const activeProviderLabel = getAiProviderLabel(activeAiConfig.provider);
+  const hasGeminiKey = hasConfiguredAiKey(settings);
 
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<AssistantMode>('local');
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    createWelcomeMessage(isAdminView),
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(CHAT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ChatMessage[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.slice(-30);
+        }
+      }
+    } catch {
+      void 0;
+    }
+    return [createWelcomeMessage(isAdminView)];
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-30)));
+    } catch {
+      void 0;
+    }
+  }, [messages]);
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -138,7 +165,7 @@ export const AssistantWidget: React.FC = () => {
         role: 'assistant',
         text:
           mode === 'gemini' && !hasGeminiKey
-            ? `${localReply.text}\n\n(Mẹo: Nhập Gemini API Key trong Cài đặt để dùng chế độ Gemini AI nhé.)`
+            ? `${localReply.text}\n\n(Mẹo: Cấu hình ${activeProviderLabel} trong Cài đặt để bật chế độ AI nâng cao nhé.)`
             : localReply.text,
         source: 'local',
         vocabMatches: localReply.vocabMatches,
@@ -150,9 +177,8 @@ export const AssistantWidget: React.FC = () => {
 
     setIsSending(true);
     try {
-      const reply = await askGeminiAssistant({
-        apiKey: settings.geminiApiKey,
-        model: settings.geminiModel,
+      const reply = await askAssistantWithAi({
+        aiConfig: activeAiConfig,
         question: trimmed,
         vocabMatches: localReply.vocabMatches ?? [],
         history: historyForGemini,
@@ -220,7 +246,7 @@ export const AssistantWidget: React.FC = () => {
             </h3>
             <p className="text-[11px] font-semibold text-white/85 truncate">
               {mode === 'gemini' && hasGeminiKey
-                ? 'Đang bật Gemini AI'
+                ? `Đang bật ${activeProviderLabel}`
                 : 'Nhanh · Dùng cả offline'}
             </p>
           </div>
@@ -270,14 +296,14 @@ export const AssistantWidget: React.FC = () => {
           }`}
         >
           <Sparkles className="w-3 h-3" />
-          <span>Gemini AI</span>
+          <span className="truncate">{activeProviderLabel}</span>
         </button>
       </div>
 
       {mode === 'gemini' && !hasGeminiKey && (
         <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2 shrink-0">
           <p className="text-[11px] font-bold text-amber-800 leading-snug">
-            Bạn chưa nhập khóa Gemini AI. Tạm thời vẫn dùng tốt Trợ lý nhanh miễn phí.
+            Bạn chưa cấu hình {activeProviderLabel}. Tạm thời vẫn dùng tốt Trợ lý nhanh miễn phí.
           </p>
           <button
             type="button"

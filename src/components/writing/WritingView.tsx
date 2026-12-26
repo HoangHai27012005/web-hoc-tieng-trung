@@ -173,7 +173,28 @@ export const WritingView: React.FC = () => {
   const [customInput, setCustomInput] = useState('');
   const [selectedWord, setSelectedWord] = useState<ActivePracticeWord | null>(null);
   const [activeCharIndex, setActiveCharIndex] = useState(0);
-  const [practicedChars, setPracticedChars] = useState<string[]>([]);
+  const [practicedChars, setPracticedChars] = useState<string[]>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('hq_practiced_chars_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string');
+        }
+      }
+    } catch {
+      void 0;
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('hq_practiced_chars_v1', JSON.stringify(practicedChars));
+    } catch {
+      void 0;
+    }
+  }, [practicedChars]);
 
   const [showOutline, setShowOutline] = useState(true);
   const [studioMode, setStudioMode] = useState<StudioMode>('idle');
@@ -964,12 +985,12 @@ export const WritingView: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={handleStartQuiz}
+                    onClick={handleAnimate}
                     disabled={isLoadingChar || loadError}
                     className="btn-gamified inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 border-2 border-slate-300 border-b-4 text-xs sm:text-sm font-extrabold cursor-pointer"
                   >
                     <RotateCcw size={15} />
-                    <span>Xóa & viết lại</span>
+                    <span>Gợi ý nét lại</span>
                   </button>
                 </div>
               </div>

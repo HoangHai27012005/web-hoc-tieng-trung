@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles,
   CheckCircle2,
@@ -60,7 +60,28 @@ export const PreHskFoundationSection: React.FC = () => {
   const [selectedInitial, setSelectedInitial] = useState<string>('l');
   const [selectedFinal, setSelectedFinal] = useState<string>('iu');
   const [selectedTone, setSelectedTone] = useState<1 | 2 | 3 | 4>(2);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('hq_foundation_quiz_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (parsed && typeof parsed === 'object') {
+          return parsed as Record<string, string>;
+        }
+      }
+    } catch {
+      void 0;
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('hq_foundation_quiz_v1', JSON.stringify(quizAnswers));
+    } catch {
+      void 0;
+    }
+  }, [quizAnswers]);
 
   const combineResult = useMemo(
     () => combinePinyinSyllable(selectedInitial, selectedFinal, selectedTone),

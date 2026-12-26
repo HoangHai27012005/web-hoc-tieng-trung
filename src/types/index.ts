@@ -155,9 +155,19 @@ export type VoiceGenderPreference = 'auto' | 'female' | 'male';
 
 export type AppTheme = 'light' | 'dark' | 'reading';
 
+export type AiProvider = 'gemini' | 'openai' | 'glm' | 'openai_compatible';
+
 export interface AppSettings {
+  aiProvider: AiProvider;
   geminiApiKey: string;
   geminiModel: string;
+  openaiApiKey: string;
+  openaiModel: string;
+  glmApiKey: string;
+  glmModel: string;
+  customAiBaseUrl: string;
+  customAiApiKey: string;
+  customAiModel: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
   audioBasePath: string;
@@ -269,7 +279,35 @@ export interface ExportBundle {
   roleplays?: RoleplayScenario[];
   exams?: MockExam[];
   progress: UserProgress;
-  settings: Omit<AppSettings, 'geminiApiKey' | 'supabaseUrl' | 'supabaseAnonKey'>;
+  settings: Omit<
+    AppSettings,
+    'geminiApiKey' | 'openaiApiKey' | 'glmApiKey' | 'customAiApiKey' | 'supabaseUrl' | 'supabaseAnonKey'
+  >;
+}
+
+export interface CloudSyncPayload {
+  version: 4;
+  exportedAt: string;
+  progress: UserProgress;
+  settings: Omit<
+    AppSettings,
+    'geminiApiKey' | 'openaiApiKey' | 'glmApiKey' | 'customAiApiKey' | 'supabaseUrl' | 'supabaseAnonKey'
+  >;
+  srsByWordId: Record<string, SrsState>;
+  srsByHanzi?: Record<string, SrsState>;
+  customVocabularies: VocabWord[];
+  customDialogues: DialogueScenario[];
+  customRoleplays: RoleplayScenario[];
+  customExams: MockExam[];
+}
+
+export type StoredCloudBackup = ExportBundle | CloudSyncPayload;
+
+export interface NavigationContextPayload {
+  flashcardQueue?: 'due' | 'weak' | 'all';
+  focusWordId?: string;
+  quizMode?: 'weak' | 'mixed';
+  timestamp: number;
 }
 
 export interface CheckInResult {

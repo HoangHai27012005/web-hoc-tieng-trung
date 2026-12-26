@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles,
   Heart,
@@ -16,7 +16,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { generateLocalQuiz } from '../../services/quizGeneratorService';
-import { generateAiQuizWithGemini } from '../../services/geminiService';
+import {
+  generateAiQuizWithGemini,
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+} from '../../services/geminiService';
 import { getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
 import type { HskLevel, QuizMode, QuizQuestion } from '../../types';
@@ -94,7 +99,17 @@ const QUIZ_MODES: {
 const QUESTION_COUNTS = [5, 10, 15] as const;
 
 export const QuizView: React.FC = () => {
-  const { vocabularies, dialogues, progress, settings, recordQuizResult, recordMissedWord, setActiveTab } = useApp();
+  const {
+    vocabularies,
+    dialogues,
+    progress,
+    settings,
+    recordQuizResult,
+    recordMissedWord,
+    setActiveTab,
+    navigationContext,
+    clearNavigationContext,
+  } = useApp();
   const [phase, setPhase] = useState<QuizPhase>('setup');
   const [selectedLevel, setSelectedLevel] = useState<QuizLevelFilter>('ALL');
   const [onlyWeakWords, setOnlyWeakWords] = useState(false);
@@ -112,7 +127,20 @@ export const QuizView: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const hasApiKey = settings.geminiApiKey.trim().length > 0;
+  const activeAiConfig = resolveActiveAiConfig(settings);
+  const aiProviderLabel = getAiProviderLabel(activeAiConfig.provider);
+  const hasApiKey = hasConfiguredAiKey(settings);
+
+  useEffect(() => {
+    if (!navigationContext) {
+      return;
+    }
+    if (navigationContext.quizMode === 'weak') {
+      setOnlyWeakWords(true);
+      setSelectedMode('mixed');
+      clearNavigationContext();
+    }
+  }, [navigationContext, clearNavigationContext]);
 
   const weakWords = useMemo(
     () => getWeakWords(vocabularies, progress.missedWordIds),
@@ -169,26 +197,25 @@ export const QuizView: React.FC = () => {
 
     if (selectedMode === 'ai-custom') {
       if (!hasApiKey) {
-        setErrorMessage('Vui lòng nhập Gemini API Key trong phần Cài đặt để tạo đề bằng AI.');
+        setErrorMessage(`Vui lòng cấu hình ${aiProviderLabel} trong phần Cài đặt để tạo đề bằng AI.`);
         return;
       }
       setIsGenerating(true);
       try {
         const aiQuestions = await generateAiQuizWithGemini({
-          apiKey: settings.geminiApiKey.trim(),
-          model: settings.geminiModel,
+          aiConfig: activeAiConfig,
           vocabularies: filteredVocabularies,
           count: Math.min(questionCount, Math.max(filteredVocabularies.length, 3)),
         });
         if (aiQuestions.length === 0) {
-          setErrorMessage('Gemini AI không trả về câu hỏi hợp lệ. Vui lòng thử lại.');
+          setErrorMessage(`${aiProviderLabel} không trả về câu hỏi hợp lệ. Vui lòng thử lại.`);
           setIsGenerating(false);
           return;
         }
         startSessionWithQuestions(aiQuestions);
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : 'Lỗi khi tạo đề bằng Gemini AI.';
+          error instanceof Error ? error.message : `Lỗi khi tạo đề bằng ${aiProviderLabel}.`;
         setErrorMessage(message);
       } finally {
         setIsGenerating(false);
@@ -419,7 +446,7 @@ export const QuizView: React.FC = () => {
               <div className="flex items-start gap-2.5 text-sm font-semibold text-violet-900">
                 <Sparkles size={18} className="text-violet-600 shrink-0 mt-0.5" />
                 <span>
-                  Chế độ Đề kiểm tra AI Gemini cần API Key. Vào Cài đặt để thêm khóa API miễn phí.
+                  Chế độ Đề kiểm tra AI cần cấu hình {aiProviderLabel} (hoặc GPT / GLM) trong Cài đặt.
                 </span>
               </div>
               <button
@@ -544,14 +571,25 @@ export const QuizView: React.FC = () => {
             </div>
           </div>
 
+          {errorMessage && (
+            <div className="rounded-xl bg-rose-50 border-2 border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 max-w-md mx-auto">
+              {errorMessage}
+            </div>
+          )}
+
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
               type="button"
+              disabled={isGenerating}
               onClick={handleStartQuiz}
-              className="btn-gamified inline-flex items-center gap-2 px-7 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black border-b-4 border-emerald-700 cursor-pointer"
+              className="btn-gamified inline-flex items-center gap-2 px-7 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-white font-black border-b-4 border-emerald-700 cursor-pointer"
             >
-              <RotateCcw size={18} />
-              <span>Chơi lại ngay</span>
+              {isGenerating ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <RotateCcw size={18} />
+              )}
+              <span>{isGenerating ? 'Đang tạo đề...' : 'Chơi lại ngay'}</span>
             </button>
             <button
               type="button"

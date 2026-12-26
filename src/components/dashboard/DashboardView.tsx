@@ -134,6 +134,7 @@ export const DashboardView: React.FC = () => {
     updateSettings,
     showNotice,
     setActiveTab,
+    navigateWithContext,
     openConversation,
   } = useApp();
 
@@ -304,6 +305,55 @@ export const DashboardView: React.FC = () => {
               </button>
             </div>
           )}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 via-white to-emerald-50 p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/25 border border-amber-300 text-amber-800 text-[11px] font-extrabold uppercase tracking-wider">
+              <Zap className="w-3.5 h-3.5" />
+              <span>Ôn nhanh 5 phút hôm nay</span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">
+              {srsStats.dueCount > 0
+                ? `Còn ${srsStats.dueCount} thẻ đến hạn · ${weakWords.length} từ hay quên`
+                : weakWords.length > 0
+                  ? `Đã hết thẻ đến hạn · Còn ${weakWords.length} từ hay quên nên ôn lại`
+                  : 'Tuyệt vời! Bạn đã ôn hết thẻ hôm nay'}
+            </h3>
+            <p className="text-xs sm:text-sm font-semibold text-slate-600">
+              {!isTodayRoleplayDone && todayRoleplay
+                ? `Gợi ý nhanh: Ôn SRS → làm 1 lượt nhập vai "${todayRoleplay.title}" để giữ chuỗi.`
+                : 'Chọn một lối tắt bên phải để duy trì phản xạ tiếng Trung mỗi ngày.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                navigateWithContext('flashcards', {
+                  flashcardQueue: srsStats.dueCount > 0 ? 'due' : weakWords.length > 0 ? 'weak' : 'all',
+                })
+              }
+              className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm border-b-4 border-amber-700 cursor-pointer"
+            >
+              <Layers className="w-4 h-4" />
+              <span>{srsStats.dueCount > 0 ? 'Ôn thẻ đến hạn' : 'Ôn Flashcard'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                navigateWithContext('quiz', {
+                  quizMode: weakWords.length > 0 ? 'weak' : 'mixed',
+                })
+              }
+              className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 font-extrabold text-xs sm:text-sm border-2 border-emerald-200 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{weakWords.length > 0 ? 'Quiz từ yếu' : 'Quiz nhanh'}</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -527,7 +577,8 @@ export const DashboardView: React.FC = () => {
               {srsStats.dueCount}
             </p>
             <p className="text-xs font-semibold text-emerald-600">
-              Đã thuộc: {srsStats.masteredCount} / {srsStats.total} từ
+              Đã nhớ: {srsStats.rememberedCount} / {srsStats.total} từ
+              {srsStats.masteredCount > 0 ? ` · Thuộc vững: ${srsStats.masteredCount}` : ''}
             </p>
           </div>
         </div>
@@ -592,7 +643,7 @@ export const DashboardView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('flashcards')}
+              onClick={() => navigateWithContext('flashcards', { flashcardQueue: 'weak' })}
               className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-sm border-b-4 border-rose-700 cursor-pointer"
             >
               <span>Ôn Flashcard nhanh</span>
@@ -600,7 +651,7 @@ export const DashboardView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('quiz')}
+              onClick={() => navigateWithContext('quiz', { quizMode: 'weak' })}
               className="btn-gamified inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-extrabold text-sm border-2 border-rose-200 cursor-pointer"
             >
               <span>Làm Quiz từ yếu</span>

@@ -20,13 +20,19 @@ import {
   Moon,
   Compass,
 } from 'lucide-react';
-import type { AppTheme, ExportBundle, VoiceGenderPreference } from '../../types';
+import type { AiProvider, AppTheme, ExportBundle, VoiceGenderPreference } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
   subscribeChineseVoices,
   type ChineseVoiceInfo,
 } from '../../services/audioService';
-import { testGeminiConnection } from '../../services/geminiService';
+import {
+  AI_MODEL_SUGGESTIONS,
+  AI_PROVIDER_LABELS,
+  getAiProviderLabel,
+  resolveActiveAiConfig,
+  testAiConnection,
+} from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
 
 const THEME_CARDS: Array<{
@@ -73,22 +79,30 @@ const VOICE_MODE_OPTIONS: Array<{ id: VoiceGenderPreference; label: string }> = 
   { id: 'male', label: 'Giọng Nam' },
 ];
 
-const GEMINI_MODELS = [
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Khuyên dùng · Nhanh)' },
-  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Thông minh hơn)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Phân tích sâu)' },
+const AI_PROVIDER_OPTIONS: Array<{ id: AiProvider; label: string; hint: string }> = [
+  { id: 'gemini', label: 'Google Gemini', hint: 'Miễn phí khởi đầu' },
+  { id: 'openai', label: 'OpenAI (GPT)', hint: 'GPT-4o / GPT-4.1' },
+  { id: 'glm', label: 'Zhipu GLM', hint: 'GLM-4-Flash / Plus' },
+  { id: 'openai_compatible', label: 'API tùy chỉnh', hint: 'DeepSeek, OpenRouter, Groq, Ollama...' },
 ];
 
+const MAX_IMPORT_JSON_BYTES = 10 * 1024 * 1024;
+
 export const SettingsView: React.FC = () => {
-  const { settings, updateSettings, exportAllData, importAllData, resetAllData, isAdmin } =
+  const { settings, updateSettings, exportAllData, importAllData, resetAllData, isAdmin, cloudUser } =
     useApp();
 
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showAdvancedAudio, setShowAdvancedAudio] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [dataMessage, setDataMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [chineseVoices, setChineseVoices] = useState<ChineseVoiceInfo[]>([]);
+
+  const activeAiConfig = resolveActiveAiConfig(settings);
+  const activeProvider = activeAiConfig.provider;
+  const activeSuggestions = AI_MODEL_SUGGESTIONS[activeProvider];
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -101,24 +115,36 @@ export const SettingsView: React.FC = () => {
   const naturalVoiceCount = chineseVoices.filter((voice) => voice.isNatural).length;
 
   const handleTestConnection = async () => {
-    if (!settings.geminiApiKey.trim()) {
-      setTestResult({ ok: false, message: 'Vui lòng nhập Gemini API Key trước khi kiểm tra.' });
+    const cfg = resolveActiveAiConfig(settings);
+    const isLocal = Boolean(cfg.baseUrl && /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.baseUrl));
+    if (!cfg.apiKey && !(cfg.provider === 'openai_compatible' && isLocal)) {
+      setTestResult({
+        ok: false,
+        message: `Vui lòng nhập API Key cho ${getAiProviderLabel(cfg.provider)} trước khi kiểm tra.`,
+      });
+      return;
+    }
+    if (cfg.provider === 'openai_compatible' && (!cfg.baseUrl || !cfg.model)) {
+      setTestResult({
+        ok: false,
+        message: 'Vui lòng nhập đủ Base URL và tên Model cho API tùy chỉnh.',
+      });
       return;
     }
 
     setIsTestingKey(true);
     setTestResult(null);
     try {
-      const result = await testGeminiConnection(
-        settings.geminiApiKey.trim(),
-        settings.geminiModel
-      );
+      const result = await testAiConnection(cfg);
       setTestResult({
         ok: result.ok,
         message: result.message,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Không thể kết nối tới Gemini API.';
+      const message =
+        err instanceof Error
+          ? err.message
+          : `Không thể kết nối tới ${getAiProviderLabel(cfg.provider)}.`;
       setTestResult({ ok: false, message });
     } finally {
       setIsTestingKey(false);
@@ -148,6 +174,13 @@ export const SettingsView: React.FC = () => {
   const handleImportJson = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
+      return;
+    }
+    if (file.size > MAX_IMPORT_JSON_BYTES) {
+      setDataMessage({ ok: false, text: 'Tệp sao lưu JSON quá lớn (tối đa 10 MB).' });
+      if (importInputRef.current) {
+        importInputRef.current.value = '';
+      }
       return;
     }
     try {
@@ -300,25 +333,90 @@ export const SettingsView: React.FC = () => {
           </div>
           <div>
             <h3 className="text-base font-extrabold text-slate-900">
-              Cấu hình Gemini AI (Tùy chọn)
+              Cấu hình AI linh động (Tùy chọn)
             </h3>
             <p className="text-xs font-semibold text-slate-500">
-              Hỗ trợ quét ảnh thông minh, trích xuất từ vựng kèm Pinyin và tạo câu hỏi Quiz AI
+              Chọn Google Gemini, OpenAI (GPT), Zhipu GLM hoặc bất kỳ API tương thích OpenAI nào (DeepSeek, OpenRouter, Groq, Ollama...)
             </p>
           </div>
         </div>
 
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {AI_PROVIDER_OPTIONS.map((opt) => {
+            const isActive = activeProvider === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateSettings({ aiProvider: opt.id });
+                  setTestResult(null);
+                }}
+                aria-pressed={isActive}
+                className={`btn-gamified text-left px-3 py-2.5 rounded-xl border-2 cursor-pointer transition-colors ${
+                  isActive
+                    ? 'bg-violet-50 border-violet-500 border-b-4 text-violet-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <p className="text-xs sm:text-sm font-extrabold truncate">{opt.label}</p>
+                <p className="text-[11px] font-semibold text-slate-500 truncate">{opt.hint}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeProvider === 'openai_compatible' && (
+          <div>
+            <label className="block text-xs font-extrabold text-slate-600 mb-1.5">
+              Base URL (Endpoint tương thích OpenAI)
+            </label>
+            <input
+              type="text"
+              value={settings.customAiBaseUrl}
+              onChange={(e) => updateSettings({ customAiBaseUrl: e.target.value })}
+              placeholder="Ví dụ: https://api.deepseek.com/v1 hoặc https://openrouter.ai/api/v1"
+              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-violet-500 focus:outline-none font-mono text-sm"
+            />
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-7">
             <label className="block text-xs font-extrabold text-slate-600 mb-1.5">
-              Gemini API Key
+              {AI_PROVIDER_LABELS[activeProvider]} API Key
             </label>
             <div className="relative">
               <input
                 type={showApiKey ? 'text' : 'password'}
-                value={settings.geminiApiKey}
-                onChange={(e) => updateSettings({ geminiApiKey: e.target.value })}
-                placeholder="AIzaSy..."
+                value={
+                  activeProvider === 'gemini'
+                    ? settings.geminiApiKey
+                    : activeProvider === 'openai'
+                      ? settings.openaiApiKey
+                      : activeProvider === 'glm'
+                        ? settings.glmApiKey
+                        : settings.customAiApiKey
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (activeProvider === 'gemini') {
+                    updateSettings({ geminiApiKey: val });
+                  } else if (activeProvider === 'openai') {
+                    updateSettings({ openaiApiKey: val });
+                  } else if (activeProvider === 'glm') {
+                    updateSettings({ glmApiKey: val });
+                  } else {
+                    updateSettings({ customAiApiKey: val });
+                  }
+                }}
+                placeholder={
+                  activeProvider === 'gemini'
+                    ? 'AIzaSy...'
+                    : activeProvider === 'openai'
+                      ? 'sk-...'
+                      : 'Nhập API Key...'
+                }
                 className="w-full pl-3.5 pr-11 py-2.5 rounded-xl border-2 border-slate-200 focus:border-violet-500 focus:outline-none font-mono text-sm"
               />
               <button
@@ -334,19 +432,48 @@ export const SettingsView: React.FC = () => {
 
           <div className="md:col-span-5">
             <label className="block text-xs font-extrabold text-slate-600 mb-1.5">
-              Mô hình AI
+              Tên Model (chọn gợi ý hoặc tự nhập)
             </label>
-            <select
-              value={settings.geminiModel}
-              onChange={(e) => updateSettings({ geminiModel: e.target.value })}
+            <input
+              type="text"
+              list={`ai-models-${activeProvider}`}
+              value={
+                activeProvider === 'gemini'
+                  ? settings.geminiModel
+                  : activeProvider === 'openai'
+                    ? settings.openaiModel
+                    : activeProvider === 'glm'
+                      ? settings.glmModel
+                      : settings.customAiModel
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (activeProvider === 'gemini') {
+                  updateSettings({ geminiModel: val });
+                } else if (activeProvider === 'openai') {
+                  updateSettings({ openaiModel: val });
+                } else if (activeProvider === 'glm') {
+                  updateSettings({ glmModel: val });
+                } else {
+                  updateSettings({ customAiModel: val });
+                }
+              }}
+              placeholder={
+                activeProvider === 'openai_compatible'
+                  ? 'VD: deepseek-chat'
+                  : activeSuggestions[0]?.id ?? 'Nhập mã model...'
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-violet-500 focus:outline-none text-sm font-bold bg-white"
-            >
-              {GEMINI_MODELS.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.label}
-                </option>
-              ))}
-            </select>
+            />
+            {activeSuggestions.length > 0 && (
+              <datalist id={`ai-models-${activeProvider}`}>
+                {activeSuggestions.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.label}
+                  </option>
+                ))}
+              </datalist>
+            )}
           </div>
         </div>
 
@@ -354,7 +481,7 @@ export const SettingsView: React.FC = () => {
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
-              API Key chỉ được lưu cục bộ trên trình duyệt của bạn (localStorage), không bao giờ gửi về máy chủ trung gian.
+              API Key chỉ lưu cục bộ trên trình duyệt của bạn, tự động xóa khi đăng xuất và không bao giờ gửi về máy chủ trung gian.
             </span>
           </div>
 
@@ -579,21 +706,32 @@ export const SettingsView: React.FC = () => {
         </div>
 
         <div className="rounded-2xl bg-sky-50/70 border-2 border-sky-200 p-4 space-y-2.5">
-          <div className="flex items-center gap-2 text-sky-800 font-extrabold text-sm">
-            <FolderTree className="w-4 h-4" />
-            <span>Quy ước thư mục tệp âm thanh .mp3 chuẩn</span>
-          </div>
-          <pre className="text-xs font-mono text-slate-700 bg-white rounded-xl p-3 border border-sky-200 overflow-x-auto leading-relaxed">
+          <button
+            type="button"
+            onClick={() => setShowAdvancedAudio((prev) => !prev)}
+            className="w-full flex items-center justify-between text-sky-800 font-extrabold text-sm cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <FolderTree className="w-4 h-4" />
+              <span>Cấu hình nâng cao (tệp âm thanh nội bộ)</span>
+            </span>
+            <span className="text-xs font-bold">{showAdvancedAudio ? 'Thu gọn' : 'Mở rộng'}</span>
+          </button>
+          {showAdvancedAudio && (
+            <div className="space-y-2.5 pt-2">
+              <pre className="text-xs font-mono text-slate-700 bg-white rounded-xl p-3 border border-sky-200 overflow-x-auto leading-relaxed">
 {`public/audio/
 ├── words/
-│   └── <id>.mp3                         (Ví dụ: words/w-nihao.mp3)
+│   └── <id>.mp3
 └── dialogues/
     └── <scenarioId>/
-        └── <lineId>.mp3                 (Ví dụ: dialogues/cafe/line-1.mp3)`}
-          </pre>
-          <p className="text-xs font-semibold text-sky-700">
-            Mẹo: Bạn chỉ cần thả tệp .mp3 đúng tên vào thư mục trên, ứng dụng sẽ tự phát ngay lập tức. Nếu không tìm thấy tệp .mp3, hệ thống tự động dùng giọng đọc <span className="font-mono font-extrabold">zh-CN</span> của trình duyệt.
-          </p>
+        └── <lineId>.mp3`}
+              </pre>
+              <p className="text-xs font-semibold text-sky-700">
+                Ứng dụng ưu tiên phát tệp nội bộ trong thư mục trên và tự chuyển sang giọng đọc trình duyệt nếu chưa có tệp.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -674,9 +812,11 @@ export const SettingsView: React.FC = () => {
                 <span className="block text-xs font-extrabold text-rose-700">
                   Xác nhận xóa tiến độ & đặt lại?
                 </span>
-                {isAdmin && (
+                {(isAdmin || cloudUser) && (
                   <span className="block text-[11px] font-semibold text-rose-600">
-                    Chỉ đặt lại bộ nhớ đệm trên trình duyệt này, không xóa tài liệu đã phát hành trên máy chủ hay tài khoản học viên.
+                    {isAdmin
+                      ? 'Chỉ đặt lại bộ nhớ đệm trên trình duyệt này, không xóa tài liệu đã phát hành trên máy chủ hay tài khoản học viên.'
+                      : 'Chỉ đặt lại dữ liệu trên trình duyệt này (tạm dừng tự ghi đè Cloud) để tránh mất tiến độ đã sao lưu trên máy khác.'}
                   </span>
                 )}
               </div>

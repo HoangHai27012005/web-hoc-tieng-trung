@@ -307,7 +307,6 @@ export const AppTutorialModal: React.FC = () => {
   };
 
   const handleTryTab = () => {
-    markTutorialSeen();
     setIsOpen(false);
     setActiveTab(currentStep.targetTab);
   };

@@ -80,39 +80,60 @@ function extractHanziChars(text: string): string[] {
 function gradeTypingInput(expectedHanzi: string, userInput: string): TypingGradeResult {
   const expectedChars = extractHanziChars(expectedHanzi);
   const actualChars = extractHanziChars(userInput);
-  const tokens: DiffToken[] = [];
-  let matchedCount = 0;
+  const m = expectedChars.length;
+  const n = actualChars.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
 
-  for (let i = 0; i < expectedChars.length; i += 1) {
-    const exp = expectedChars[i];
-    const act = actualChars[i] ?? null;
-    if (act === exp) {
-      matchedCount += 1;
-      tokens.push({ expected: exp, actual: act, status: 'correct' });
-    } else if (act === null) {
-      tokens.push({ expected: exp, actual: null, status: 'missing' });
-    } else {
-      tokens.push({ expected: exp, actual: act, status: 'wrong' });
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      if (expectedChars[i] === actualChars[j]) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
     }
   }
 
-  for (let i = expectedChars.length; i < actualChars.length; i += 1) {
-    tokens.push({ expected: '', actual: actualChars[i], status: 'extra' });
+  const tokens: DiffToken[] = [];
+  let matchedCount = 0;
+  let i = 0;
+  let j = 0;
+
+  while (i < m && j < n) {
+    if (expectedChars[i] === actualChars[j]) {
+      matchedCount += 1;
+      tokens.push({ expected: expectedChars[i], actual: actualChars[j], status: 'correct' });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      tokens.push({ expected: expectedChars[i], actual: null, status: 'missing' });
+      i += 1;
+    } else {
+      tokens.push({ expected: '', actual: actualChars[j], status: 'extra' });
+      j += 1;
+    }
   }
 
-  const denominator = Math.max(expectedChars.length, actualChars.length, 1);
+  while (i < m) {
+    tokens.push({ expected: expectedChars[i], actual: null, status: 'missing' });
+    i += 1;
+  }
+
+  while (j < n) {
+    tokens.push({ expected: '', actual: actualChars[j], status: 'extra' });
+    j += 1;
+  }
+
+  const denominator = Math.max(m, n, 1);
   const accuracy = Math.round((matchedCount / denominator) * 100);
-  const isPerfect =
-    expectedChars.length > 0 &&
-    matchedCount === expectedChars.length &&
-    actualChars.length === expectedChars.length;
+  const isPerfect = m > 0 && matchedCount === m && n === m;
 
   return {
     tokens,
     accuracy,
     isPerfect,
     matchedCount,
-    totalExpected: expectedChars.length,
+    totalExpected: m,
   };
 }
 

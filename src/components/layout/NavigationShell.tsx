@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   LayoutDashboard,
   Map,
@@ -7,9 +7,6 @@ import {
   BookOpen,
   GraduationCap,
   Layers,
-  PenTool,
-  CheckCircle2,
-  Headphones,
   Users,
   ScanText,
   FolderKanban,
@@ -25,8 +22,8 @@ import {
   Sun,
   Moon,
   HelpCircle,
-  ChevronLeft,
-  ChevronRight,
+  CheckCircle2,
+  Dumbbell,
 } from 'lucide-react';
 import type { ActiveTab, AppTheme } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -35,111 +32,87 @@ interface NavigationShellProps {
   children: React.ReactNode;
 }
 
-interface NavItem {
-  id: ActiveTab;
+interface NavHubItem {
+  id: string;
+  targetTab: ActiveTab;
+  matchTabs: ActiveTab[];
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   activeColor: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const LEARNER_HUB_ITEMS: NavHubItem[] = [
   {
     id: 'dashboard',
+    targetTab: 'dashboard',
+    matchTabs: ['dashboard'],
     label: 'Tổng quan',
-    shortLabel: 'Tổng quan',
+    shortLabel: 'Hôm nay',
     icon: LayoutDashboard,
     activeColor: 'bg-emerald-50 text-emerald-700 border-emerald-300',
   },
   {
-    id: 'roadmap',
-    label: 'Lộ trình HSK',
-    shortLabel: 'Lộ trình',
+    id: 'learn',
+    targetTab: 'roadmap',
+    matchTabs: ['roadmap', 'rules'],
+    label: 'Học tập',
+    shortLabel: 'Học tập',
     icon: Map,
     activeColor: 'bg-teal-50 text-teal-700 border-teal-300',
   },
   {
     id: 'conversation',
+    targetTab: 'conversation',
+    matchTabs: ['conversation'],
     label: 'Giao tiếp',
     shortLabel: 'Giao tiếp',
     icon: MessageSquareText,
     activeColor: 'bg-sky-50 text-sky-700 border-sky-300',
   },
   {
-    id: 'rules',
-    label: 'Đọc & Quy tắc',
-    shortLabel: 'Quy tắc',
-    icon: BookOpen,
-    activeColor: 'bg-lime-50 text-lime-700 border-lime-300',
+    id: 'practice',
+    targetTab: 'flashcards',
+    matchTabs: ['flashcards', 'writing', 'quiz', 'listening'],
+    label: 'Luyện tập',
+    shortLabel: 'Luyện',
+    icon: Dumbbell,
+    activeColor: 'bg-amber-50 text-amber-700 border-amber-300',
   },
   {
     id: 'exam',
+    targetTab: 'exam',
+    matchTabs: ['exam'],
     label: 'Phòng thi HSK',
-    shortLabel: 'Thi HSK',
+    shortLabel: 'Thi',
     icon: GraduationCap,
     activeColor: 'bg-rose-50 text-rose-700 border-rose-300',
   },
   {
-    id: 'flashcards',
-    label: 'Flashcard SRS',
-    shortLabel: 'SRS',
-    icon: Layers,
-    activeColor: 'bg-amber-50 text-amber-700 border-amber-300',
-  },
-  {
-    id: 'writing',
-    label: 'Viết & Chính tả',
-    shortLabel: 'Viết',
-    icon: PenTool,
-    activeColor: 'bg-orange-50 text-orange-700 border-orange-300',
-  },
-  {
-    id: 'quiz',
-    label: 'Trắc nghiệm',
-    shortLabel: 'Quiz',
-    icon: CheckCircle2,
-    activeColor: 'bg-violet-50 text-violet-700 border-violet-300',
-  },
-  {
-    id: 'listening',
-    label: 'Nghe & Điền từ',
-    shortLabel: 'Nghe',
-    icon: Headphones,
-    activeColor: 'bg-rose-50 text-rose-700 border-rose-300',
-  },
-  {
     id: 'friends',
-    label: 'Bạn bè & Nhóm học',
+    targetTab: 'friends',
+    matchTabs: ['friends'],
+    label: 'Bạn bè',
     shortLabel: 'Bạn bè',
     icon: Users,
     activeColor: 'bg-cyan-50 text-cyan-700 border-cyan-300',
   },
   {
-    id: 'import',
-    label: 'Nhập liệu & OCR',
-    shortLabel: 'OCR',
-    icon: ScanText,
-    activeColor: 'bg-teal-50 text-teal-700 border-teal-300',
-  },
-  {
-    id: 'manager',
-    label: 'Quản lý nội dung',
-    shortLabel: 'Quản lý',
-    icon: FolderKanban,
+    id: 'library',
+    targetTab: 'manager',
+    matchTabs: ['manager', 'import'],
+    label: 'Kho của tôi',
+    shortLabel: 'Kho',
+    icon: Layers,
     activeColor: 'bg-indigo-50 text-indigo-700 border-indigo-300',
-  },
-  {
-    id: 'settings',
-    label: 'Cài đặt',
-    shortLabel: 'Cài đặt',
-    icon: Settings,
-    activeColor: 'bg-slate-100 text-slate-800 border-slate-300',
   },
 ];
 
-const ADMIN_NAV_ITEMS: NavItem[] = [
+const ADMIN_NAV_ITEMS: NavHubItem[] = [
   {
     id: 'manager',
+    targetTab: 'manager',
+    matchTabs: ['manager'],
     label: 'Kho tài liệu mặc định',
     shortLabel: 'Tài liệu',
     icon: FolderKanban,
@@ -147,6 +120,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'import',
+    targetTab: 'import',
+    matchTabs: ['import'],
     label: 'Nhập liệu & OCR',
     shortLabel: 'OCR',
     icon: ScanText,
@@ -154,6 +129,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'accounts',
+    targetTab: 'accounts',
+    matchTabs: ['accounts'],
     label: 'Quản lý tài khoản',
     shortLabel: 'Tài khoản',
     icon: Users,
@@ -161,6 +138,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'settings',
+    targetTab: 'settings',
+    matchTabs: ['settings'],
     label: 'Cài đặt hệ thống',
     shortLabel: 'Cài đặt',
     icon: Settings,
@@ -212,78 +191,17 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
   };
 
   const isAdminWorkspace = isAdmin && !adminPreviewLearnerMode;
-  const visibleNavItems = isAdminWorkspace ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const visibleNavItems = isAdminWorkspace ? ADMIN_NAV_ITEMS : LEARNER_HUB_ITEMS;
 
-  const masteredCount = progress.masteredWordIds.length;
+  const masteredCount = vocabularies.filter((w) => w.srs.repetitions >= 1).length;
   const totalVocab = vocabularies.length;
   const isTodayRoleplayDone = todayRoleplay
     ? progress.completedRoleplayIds.includes(todayRoleplay.id)
     : false;
 
-  const desktopNavRef = useRef<HTMLElement | null>(null);
-  const desktopTabRefs = useRef<Partial<Record<ActiveTab, HTMLButtonElement | null>>>({});
-  const mobileTabRefs = useRef<Partial<Record<ActiveTab, HTMLButtonElement | null>>>({});
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const updateNavScrollState = useCallback(() => {
-    const el = desktopNavRef.current;
-    if (!el) {
-      setCanScrollLeft(false);
-      setCanScrollRight(false);
-      return;
-    }
-    const hasOverflow = el.scrollWidth > el.clientWidth + 1;
-    setCanScrollLeft(hasOverflow && el.scrollLeft > 2);
-    setCanScrollRight(hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
-  }, []);
-
-  useEffect(() => {
+  React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab]);
-
-  useEffect(() => {
-    const desktopBtn = desktopTabRefs.current[activeTab];
-    if (desktopBtn && desktopBtn.offsetParent !== null) {
-      desktopBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    const mobileBtn = mobileTabRefs.current[activeTab];
-    if (mobileBtn && mobileBtn.offsetParent !== null) {
-      mobileBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    const timer = window.setTimeout(updateNavScrollState, 180);
-    return () => window.clearTimeout(timer);
-  }, [activeTab, isAdminWorkspace, updateNavScrollState]);
-
-  useEffect(() => {
-    const el = desktopNavRef.current;
-    if (!el) {
-      return;
-    }
-    updateNavScrollState();
-    const handleScroll = () => updateNavScrollState();
-    el.addEventListener('scroll', handleScroll, { passive: true });
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => updateNavScrollState());
-      resizeObserver.observe(el);
-    }
-    window.addEventListener('resize', updateNavScrollState);
-    return () => {
-      el.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', updateNavScrollState);
-      resizeObserver?.disconnect();
-    };
-  }, [visibleNavItems.length, updateNavScrollState]);
-
-  const handleScrollDesktopNav = (direction: 'left' | 'right') => {
-    const el = desktopNavRef.current;
-    if (!el) {
-      return;
-    }
-    const offset = Math.max(240, Math.round(el.clientWidth * 0.6));
-    el.scrollBy({ left: direction === 'left' ? -offset : offset, behavior: 'smooth' });
-  };
 
   const handleOpenTutorial = () => {
     window.dispatchEvent(new CustomEvent('hanziquest:open-tutorial'));
@@ -293,7 +211,11 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col overflow-x-clip">
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-slate-200">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab(isAdminWorkspace ? 'manager' : 'dashboard')}
+            className="flex items-center gap-2.5 min-w-0 shrink-0 text-left cursor-pointer"
+          >
             <div
               className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl border-b-2 sm:border-b-4 flex items-center justify-center text-white shadow-xs shrink-0 ${
                 isAdminWorkspace
@@ -324,9 +246,9 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 {isAdminWorkspace ? 'Bảng điều khiển Admin' : 'Chinh phục Tiếng Trung'}
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {isAdminWorkspace ? (
               <>
                 <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-indigo-200 text-indigo-700 font-extrabold text-xs sm:text-sm whitespace-nowrap shrink-0">
@@ -360,7 +282,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
 
                 <div
                   className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border-2 border-emerald-200 text-emerald-700 font-extrabold text-xs sm:text-sm whitespace-nowrap shrink-0"
-                  title="Số từ đã thành thạo"
+                  title="Số từ đã nhớ trong Flashcard SRS"
                 >
                   <BookOpenCheck className="w-4 h-4 shrink-0" />
                   <span>
@@ -372,6 +294,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                   <button
                     type="button"
                     onClick={() => openConversation('roleplay')}
+                    title={`Nhập vai hôm nay: ${todayRoleplay.title}`}
                     className={`hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isTodayRoleplayDone
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
@@ -379,9 +302,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                     }`}
                   >
                     <Gamepad2 className="w-4 h-4 shrink-0" />
-                    <span className="max-w-[160px] truncate">
-                      Nhập vai: {todayRoleplay.title}
-                    </span>
+                    <span>{isTodayRoleplayDone ? 'Đã nhập vai' : 'Nhập vai hôm nay'}</span>
                     {isTodayRoleplayDone && (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     )}
@@ -444,6 +365,23 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
               <span className="hidden xl:inline">Hướng dẫn</span>
             </button>
 
+            {!isAdminWorkspace && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                aria-label="Cài đặt"
+                title="Cài đặt"
+                aria-current={activeTab === 'settings' ? 'page' : undefined}
+                className={`btn-gamified flex items-center justify-center w-9 h-9 rounded-xl border-2 cursor-pointer shrink-0 ${
+                  activeTab === 'settings'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                }`}
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={openAuthModal}
@@ -488,36 +426,21 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
         </div>
 
         <div className="hidden lg:block border-t border-slate-100">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2">
-            {canScrollLeft && (
-              <button
-                type="button"
-                onClick={() => handleScrollDesktopNav('left')}
-                aria-label="Cuộn thanh điều hướng sang trái"
-                className="shrink-0 w-8 h-8 rounded-xl bg-white hover:bg-slate-100 border-2 border-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center shadow-xs cursor-pointer transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            )}
-
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-center">
             <nav
-              ref={desktopNavRef}
               aria-label="Điều hướng chính"
-              className="flex items-center gap-1 overflow-x-auto no-scrollbar py-2 scroll-smooth flex-1 min-w-0"
+              className="flex items-center gap-1.5 py-2 flex-wrap justify-center"
             >
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = activeTab === item.id;
+                const isActive = item.matchTabs.includes(activeTab);
                 return (
                   <button
                     key={item.id}
-                    ref={(el) => {
-                      desktopTabRefs.current[item.id] = el;
-                    }}
                     type="button"
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => setActiveTab(item.targetTab)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-bold border-2 transition-all cursor-pointer ${
+                    className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[13px] font-bold border-2 transition-all cursor-pointer ${
                       isActive
                         ? `${item.activeColor} border-b-4 shadow-xs`
                         : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -529,23 +452,12 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                 );
               })}
             </nav>
-
-            {canScrollRight && (
-              <button
-                type="button"
-                onClick={() => handleScrollDesktopNav('right')}
-                aria-label="Cuộn thanh điều hướng sang phải"
-                className="shrink-0 w-8 h-8 rounded-xl bg-white hover:bg-slate-100 border-2 border-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center shadow-xs cursor-pointer transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
           </div>
         </div>
       </header>
 
       {noticeToast && (
-        <div className="fixed top-[116px] lg:top-[124px] right-4 sm:right-6 z-50">
+        <div className="fixed top-[72px] lg:top-[124px] right-4 sm:right-6 z-50">
           <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 border-2 border-emerald-600 border-b-4 text-white font-extrabold text-sm shadow-lg">
             <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>{noticeToast.label}</span>
@@ -553,7 +465,7 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 lg:pb-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-24 lg:pb-10">
         {isAdmin && adminPreviewLearnerMode && (
           <div className="mb-5 rounded-2xl bg-indigo-600 text-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm border-b-4 border-indigo-800">
             <div className="flex items-center gap-2 text-sm font-extrabold">
@@ -575,22 +487,19 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
 
       <nav
         aria-label="Điều hướng di động"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200 px-2 pt-1.5 safe-bottom"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-slate-200 px-1 pt-1.5 safe-bottom"
       >
-        <div className="flex items-center overflow-x-auto no-scrollbar snap-x snap-mandatory gap-1.5">
+        <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${visibleNavItems.length}, minmax(0, 1fr))` }}>
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = item.matchTabs.includes(activeTab);
             return (
               <button
                 key={item.id}
-                ref={(el) => {
-                  mobileTabRefs.current[item.id] = el;
-                }}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => setActiveTab(item.targetTab)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`snap-start shrink-0 flex flex-col items-center justify-center min-w-[68px] min-h-[48px] py-1.5 px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center min-h-[48px] py-1 px-0.5 rounded-xl text-[10px] font-bold transition-colors cursor-pointer ${
                   isActive
                     ? isAdminWorkspace
                       ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
@@ -598,8 +507,8 @@ export const NavigationShell: React.FC<NavigationShellProps> = ({ children }) =>
                     : 'text-slate-500 hover:text-slate-800 border border-transparent'
                 }`}
               >
-                <Icon className="w-5 h-5 mb-0.5 shrink-0" />
-                <span className="whitespace-nowrap">{item.shortLabel}</span>
+                <Icon className="w-[18px] h-[18px] mb-0.5 shrink-0" />
+                <span className="truncate max-w-full leading-tight">{item.shortLabel}</span>
               </button>
             );
           })}

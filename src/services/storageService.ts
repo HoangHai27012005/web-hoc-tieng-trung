@@ -1,4 +1,5 @@
 import type {
+  AiProvider,
   AppSettings,
   AppTheme,
   DialogueScenario,
@@ -28,8 +29,16 @@ const LS_ROLEPLAY_FALLBACK_KEY = 'hanzi_quest_roleplay_fallback';
 const LS_EXAM_FALLBACK_KEY = 'hanzi_quest_exam_fallback';
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  aiProvider: 'gemini',
   geminiApiKey: '',
-  geminiModel: 'gemini-3.5-flash-lite',
+  geminiModel: 'gemini-2.5-flash-lite',
+  openaiApiKey: '',
+  openaiModel: 'gpt-4o-mini',
+  glmApiKey: '',
+  glmModel: 'glm-4-flash',
+  customAiBaseUrl: '',
+  customAiApiKey: '',
+  customAiModel: '',
   supabaseUrl: '',
   supabaseAnonKey: '',
   audioBasePath: './audio',
@@ -41,6 +50,23 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   examGoal: null,
 };
+
+const HSK_LEVEL_RANK: Record<HskLevel, number> = {
+  HSK1: 1,
+  HSK2: 2,
+  HSK3: 3,
+  HSK4: 4,
+  HSK5: 5,
+  HSK6: 6,
+  Custom: 7,
+};
+
+export function getHskLevelRank(level: HskLevel | string | undefined): number {
+  if (level && level in HSK_LEVEL_RANK) {
+    return HSK_LEVEL_RANK[level as HskLevel];
+  }
+  return HSK_LEVEL_RANK.Custom;
+}
 
 function pickNonEmpty(primary: string | undefined, fallback: string | undefined): string | undefined {
   if (primary && primary.trim().length > 0) {
@@ -68,9 +94,16 @@ function pickHigherSrs(a: SrsState, b: SrsState): SrsState {
 }
 
 function mergeVocabWords(existing: VocabWord, incoming: VocabWord): VocabWord {
-  const existingTime = Date.parse(existing.createdAt) || Number.MAX_SAFE_INTEGER;
-  const incomingTime = Date.parse(incoming.createdAt) || Number.MAX_SAFE_INTEGER;
-  const primary = incomingTime < existingTime ? incoming : existing;
+  const existingRank = getHskLevelRank(existing.hskLevel);
+  const incomingRank = getHskLevelRank(incoming.hskLevel);
+  let primary: VocabWord;
+  if (incomingRank !== existingRank) {
+    primary = incomingRank < existingRank ? incoming : existing;
+  } else {
+    const existingTime = Date.parse(existing.createdAt) || Number.MAX_SAFE_INTEGER;
+    const incomingTime = Date.parse(incoming.createdAt) || Number.MAX_SAFE_INTEGER;
+    primary = incomingTime < existingTime ? incoming : existing;
+  }
   const secondary = primary === existing ? incoming : existing;
 
   return {
@@ -84,6 +117,8 @@ function mergeVocabWords(existing: VocabWord, incoming: VocabWord): VocabWord {
     examplePinyin: pickNonEmpty(primary.examplePinyin, secondary.examplePinyin),
     exampleMeaning: pickNonEmpty(primary.exampleMeaning, secondary.exampleMeaning),
     contextNotes: pickNonEmpty(primary.contextNotes, secondary.contextNotes),
+    isAdminPublished: Boolean(primary.isAdminPublished || secondary.isAdminPublished),
+    adminContentId: primary.adminContentId ?? secondary.adminContentId,
     srs: pickHigherSrs(existing.srs, incoming.srs),
   };
 }
@@ -128,13 +163,17 @@ function isIndexedDbAvailable(): boolean {
   return typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB !== null;
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (!isIndexedDbAvailable()) {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
+let cachedDbPromise: Promise<IDBDatabase> | null = null;
 
+function openDatabase(): Promise<IDBDatabase> {
+  if (!isIndexedDbAvailable()) {
+    return Promise.reject(new Error('IndexedDB unavailable'));
+  }
+  if (cachedDbPromise) {
+    return cachedDbPromise;
+  }
+
+  cachedDbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = () => {
@@ -153,9 +192,26 @@ function openDatabase(): Promise<IDBDatabase> {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB'));
+    request.onblocked = () => {
+      cachedDbPromise = null;
+      reject(new Error('IndexedDB is blocked by another open tab'));
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        cachedDbPromise = null;
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      cachedDbPromise = null;
+      reject(request.error ?? new Error('Failed to open IndexedDB'));
+    };
   });
+
+  return cachedDbPromise;
 }
 
 function readLocalFallback<T>(key: string): T[] {
@@ -180,43 +236,37 @@ function writeLocalFallback<T>(key: string, items: T[]): void {
 }
 
 async function getAllFromStore<T>(storeName: string, fallbackKey: string): Promise<T[]> {
-  try {
-    const db = await openDatabase();
-    return await new Promise<T[]>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readonly');
-      const store = tx.objectStore(storeName);
-      const req = store.getAll();
-      req.onsuccess = () => resolve((req.result as T[]) ?? []);
-      req.onerror = () => reject(req.error);
-      tx.oncomplete = () => db.close();
-    });
-  } catch {
+  if (!isIndexedDbAvailable()) {
     return readLocalFallback<T>(fallbackKey);
   }
+  const db = await openDatabase();
+  return new Promise<T[]>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve((req.result as T[]) ?? []);
+    req.onerror = () => reject(req.error ?? new Error('IndexedDB read failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read aborted'));
+  });
 }
 
 async function replaceAllInStore<T>(storeName: string, fallbackKey: string, items: T[]): Promise<void> {
-  try {
-    const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const store = tx.objectStore(storeName);
-      store.clear();
-      for (const item of items) {
-        store.put(item);
-      }
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error);
-      };
-    });
-  } catch {
+  if (!isIndexedDbAvailable()) {
     writeLocalFallback<T>(fallbackKey, items);
+    return;
   }
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.clear();
+    for (const item of items) {
+      store.put(item);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB replace failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB replace aborted'));
+  });
 }
 
 async function upsertInStore<T extends { id: string }>(
@@ -224,22 +274,7 @@ async function upsertInStore<T extends { id: string }>(
   fallbackKey: string,
   item: T
 ): Promise<void> {
-  try {
-    const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const store = tx.objectStore(storeName);
-      store.put(item);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error);
-      };
-    });
-  } catch {
+  if (!isIndexedDbAvailable()) {
     const current = readLocalFallback<T>(fallbackKey);
     const index = current.findIndex((entry) => entry.id === item.id);
     if (index >= 0) {
@@ -248,7 +283,17 @@ async function upsertInStore<T extends { id: string }>(
       current.push(item);
     }
     writeLocalFallback<T>(fallbackKey, current);
+    return;
   }
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB upsert failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB upsert aborted'));
+  });
 }
 
 async function removeFromStore<T extends { id: string }>(
@@ -256,25 +301,20 @@ async function removeFromStore<T extends { id: string }>(
   fallbackKey: string,
   id: string
 ): Promise<void> {
-  try {
-    const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      const store = tx.objectStore(storeName);
-      store.delete(id);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error);
-      };
-    });
-  } catch {
+  if (!isIndexedDbAvailable()) {
     const current = readLocalFallback<T>(fallbackKey).filter((entry) => entry.id !== id);
     writeLocalFallback<T>(fallbackKey, current);
+    return;
   }
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB delete failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB delete aborted'));
+  });
 }
 
 export async function loadAllVocabularies(): Promise<VocabWord[]> {
@@ -459,6 +499,13 @@ export function applyDocumentTheme(theme: AppTheme): void {
   }
 }
 
+function normalizeAiProvider(raw: unknown): AiProvider {
+  if (raw === 'openai' || raw === 'glm' || raw === 'openai_compatible' || raw === 'gemini') {
+    return raw;
+  }
+  return 'gemini';
+}
+
 export function loadSettings(): AppSettings {
   try {
     const raw = window.localStorage.getItem(LS_SETTINGS_KEY);
@@ -466,15 +513,36 @@ export function loadSettings(): AppSettings {
       return { ...DEFAULT_SETTINGS };
     }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    const rawModel =
-      typeof parsed.geminiModel === 'string' ? parsed.geminiModel.trim() : DEFAULT_SETTINGS.geminiModel;
-    const migratedModel =
-      !rawModel || rawModel === 'gemini-2.5-flash' || rawModel === 'gemini-2.0-flash'
-        ? DEFAULT_SETTINGS.geminiModel
-        : rawModel;
+    const rawGeminiModel =
+      typeof parsed.geminiModel === 'string' && parsed.geminiModel.trim()
+        ? parsed.geminiModel.trim()
+        : DEFAULT_SETTINGS.geminiModel;
     return {
+      aiProvider: normalizeAiProvider(parsed.aiProvider),
       geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : DEFAULT_SETTINGS.geminiApiKey,
-      geminiModel: migratedModel,
+      geminiModel: rawGeminiModel,
+      openaiApiKey: typeof parsed.openaiApiKey === 'string' ? parsed.openaiApiKey : DEFAULT_SETTINGS.openaiApiKey,
+      openaiModel:
+        typeof parsed.openaiModel === 'string' && parsed.openaiModel.trim()
+          ? parsed.openaiModel.trim()
+          : DEFAULT_SETTINGS.openaiModel,
+      glmApiKey: typeof parsed.glmApiKey === 'string' ? parsed.glmApiKey : DEFAULT_SETTINGS.glmApiKey,
+      glmModel:
+        typeof parsed.glmModel === 'string' && parsed.glmModel.trim()
+          ? parsed.glmModel.trim()
+          : DEFAULT_SETTINGS.glmModel,
+      customAiBaseUrl:
+        typeof parsed.customAiBaseUrl === 'string'
+          ? parsed.customAiBaseUrl
+          : DEFAULT_SETTINGS.customAiBaseUrl,
+      customAiApiKey:
+        typeof parsed.customAiApiKey === 'string'
+          ? parsed.customAiApiKey
+          : DEFAULT_SETTINGS.customAiApiKey,
+      customAiModel:
+        typeof parsed.customAiModel === 'string'
+          ? parsed.customAiModel
+          : DEFAULT_SETTINGS.customAiModel,
       supabaseUrl: typeof parsed.supabaseUrl === 'string' ? parsed.supabaseUrl : DEFAULT_SETTINGS.supabaseUrl,
       supabaseAnonKey:
         typeof parsed.supabaseAnonKey === 'string' ? parsed.supabaseAnonKey : DEFAULT_SETTINGS.supabaseAnonKey,
@@ -507,28 +575,22 @@ export function saveSettings(settings: AppSettings): void {
 }
 
 export async function clearAllStorage(): Promise<void> {
-  try {
-    const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE, ROLEPLAY_STORE, EXAM_STORE], 'readwrite');
-      tx.objectStore(VOCAB_STORE).clear();
-      tx.objectStore(DIALOGUE_STORE).clear();
-      tx.objectStore(ROLEPLAY_STORE).clear();
-      tx.objectStore(EXAM_STORE).clear();
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error);
-      };
-    });
-  } catch {
-    window.localStorage.removeItem(LS_VOCAB_FALLBACK_KEY);
-    window.localStorage.removeItem(LS_DIALOGUE_FALLBACK_KEY);
-    window.localStorage.removeItem(LS_ROLEPLAY_FALLBACK_KEY);
-    window.localStorage.removeItem(LS_EXAM_FALLBACK_KEY);
+  if (isIndexedDbAvailable()) {
+    try {
+      const db = await openDatabase();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([VOCAB_STORE, DIALOGUE_STORE, ROLEPLAY_STORE, EXAM_STORE], 'readwrite');
+        tx.objectStore(VOCAB_STORE).clear();
+        tx.objectStore(DIALOGUE_STORE).clear();
+        tx.objectStore(ROLEPLAY_STORE).clear();
+        tx.objectStore(EXAM_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } catch {
+      void 0;
+    }
   }
   window.localStorage.removeItem(LS_PROGRESS_KEY);
   window.localStorage.removeItem(LS_SETTINGS_KEY);

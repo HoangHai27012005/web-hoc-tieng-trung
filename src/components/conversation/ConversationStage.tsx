@@ -33,6 +33,8 @@ export const ConversationStage: React.FC<ConversationStageProps> = ({
         }`}
       >
         <img
+              loading="lazy"
+              decoding="async"
           src={visuals.sceneImage}
           alt={visuals.sceneLabel}
           className="w-full h-full object-cover object-center"
@@ -86,6 +88,8 @@ export const ConversationStage: React.FC<ConversationStageProps> = ({
             >
               <div className="relative shrink-0">
                 <img
+              loading="lazy"
+              decoding="async"
                   src={visuals.partnerAvatar}
                   alt={partnerName}
                   className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white shadow-sm"
@@ -121,6 +125,8 @@ export const ConversationStage: React.FC<ConversationStageProps> = ({
             >
               <div className="relative shrink-0">
                 <img
+              loading="lazy"
+              decoding="async"
                   src={visuals.learnerAvatar}
                   alt={learnerName}
                   className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 border-white shadow-sm"

@@ -5,10 +5,34 @@ import type {
   RoleplayScenario,
   SharedContentBundle,
   SharedContentType,
+  SrsState,
   VocabWord,
 } from '../types';
 import { createInitialSrsState } from './srsService';
-import { deduplicateById, deduplicateVocabularies } from './storageService';
+import { deduplicateById, deduplicateVocabularies, getHskLevelRank } from './storageService';
+
+export interface SharedContentMeta {
+  count: number;
+  latestUpdatedAt: string | null;
+}
+
+export async function fetchSharedContentMeta(
+  client: SupabaseClient
+): Promise<SharedContentMeta> {
+  const { data, error, count } = await client
+    .from('shared_content')
+    .select('updated_at', { count: 'exact' })
+    .order('updated_at', { ascending: false })
+    .limit(1);
+  if (error) {
+    throw new Error(error.message);
+  }
+  const latestRow = (data ?? [])[0] as { updated_at?: string } | undefined;
+  return {
+    count: typeof count === 'number' ? count : 0,
+    latestUpdatedAt: latestRow?.updated_at ?? null,
+  };
+}
 
 interface SharedContentRow {
   id: string;
@@ -62,7 +86,6 @@ export async function fetchSharedContent(
   const MAX_PAGES = 50;
   const rowMap = new Map<string, SharedContentRow>();
   let lastId: string | null = null;
-  let expectedCount: number | null = null;
   let reachedEnd = false;
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -70,7 +93,7 @@ export async function fetchSharedContent(
       page === 0
         ? client
             .from('shared_content')
-            .select('id, content_type, payload, updated_at', { count: 'exact' })
+            .select('id, content_type, payload, updated_at')
             .order('id', { ascending: true })
             .limit(PAGE_SIZE)
         : client
@@ -80,13 +103,9 @@ export async function fetchSharedContent(
             .gt('id', lastId!)
             .limit(PAGE_SIZE);
 
-    const { data, error, count } = await query;
+    const { data, error } = await query;
     if (error) {
       throw new Error(error.message);
-    }
-
-    if (page === 0 && typeof count === 'number') {
-      expectedCount = count;
     }
 
     const batch = (data ?? []) as SharedContentRow[];
@@ -108,12 +127,7 @@ export async function fetchSharedContent(
     }
     lastId = nextLastId;
 
-    if (expectedCount !== null && rowMap.size >= expectedCount) {
-      reachedEnd = true;
-      break;
-    }
-
-    if (batch.length < PAGE_SIZE && expectedCount === null) {
+    if (batch.length < PAGE_SIZE) {
       reachedEnd = true;
       break;
     }
@@ -123,11 +137,7 @@ export async function fetchSharedContent(
     throw new Error('Dữ liệu kho nội dung quá lớn hoặc tải chưa hoàn tất.');
   }
 
-  const isComplete =
-    reachedEnd &&
-    (expectedCount !== null
-      ? rowMap.size >= expectedCount
-      : !(rowMap.size > 0 && rowMap.size % 1000 === 0));
+  const isComplete = reachedEnd;
 
   const rows = Array.from(rowMap.values()).sort((a, b) => {
     if (a.updated_at !== b.updated_at) {
@@ -291,6 +301,18 @@ export async function unpublishSharedContentItem(
   }
 }
 
+function pickMoreProgressedSrs(a: SrsState, b: SrsState): SrsState {
+  const aReviewed = a.lastReviewedAt ? Date.parse(a.lastReviewedAt) : 0;
+  const bReviewed = b.lastReviewedAt ? Date.parse(b.lastReviewedAt) : 0;
+  if (bReviewed !== aReviewed) {
+    return bReviewed > aReviewed ? b : a;
+  }
+  if (b.repetitions !== a.repetitions) {
+    return b.repetitions > a.repetitions ? b : a;
+  }
+  return b.intervalDays >= a.intervalDays ? b : a;
+}
+
 export function mergeSharedVocabularies(
   local: VocabWord[],
   remote: VocabWord[],
@@ -299,10 +321,16 @@ export function mergeSharedVocabularies(
 ): VocabWord[] {
   const remoteIds = new Set(remote.map((item) => item.id));
   const keptLocal: VocabWord[] = [];
+  const prunedSrsByHanzi = new Map<string, SrsState>();
 
   for (const item of local) {
     const trackedId = item.adminContentId ?? item.id;
     if (allowPruneMissing && item.isAdminPublished && !remoteIds.has(trackedId)) {
+      const hanziKey = item.hanzi.trim();
+      if (hanziKey && (item.srs.repetitions > 0 || item.srs.lapses > 0 || Boolean(item.srs.lastReviewedAt))) {
+        const prevSrs = prunedSrsByHanzi.get(hanziKey);
+        prunedSrsByHanzi.set(hanziKey, prevSrs ? pickMoreProgressedSrs(prevSrs, item.srs) : item.srs);
+      }
       const seedVersion = seedVocabById.get(item.id);
       if (seedVersion) {
         keptLocal.push({
@@ -341,11 +369,25 @@ export function mergeSharedVocabularies(
     }
   });
 
+  const seenRemoteHanzi = new Map<string, VocabWord>();
   const additions: VocabWord[] = [];
   const nextLocal = [...keptLocal];
 
   for (const remoteWord of remote) {
     const hanziKey = remoteWord.hanzi.trim();
+    if (!hanziKey) {
+      continue;
+    }
+    const priorRemote = seenRemoteHanzi.get(hanziKey);
+    if (priorRemote) {
+      const priorRank = getHskLevelRank(priorRemote.hskLevel);
+      const nextRank = getHskLevelRank(remoteWord.hskLevel);
+      if (nextRank >= priorRank) {
+        continue;
+      }
+    }
+    seenRemoteHanzi.set(hanziKey, remoteWord);
+
     const matchIndex =
       byId.get(remoteWord.id) ??
       byAdminId.get(remoteWord.id) ??
@@ -353,31 +395,51 @@ export function mergeSharedVocabularies(
 
     if (matchIndex !== undefined) {
       const existing = nextLocal[matchIndex];
+      const existingIsAdmin = Boolean(existing.isAdminPublished);
+      const keepExistingMeta =
+        existingIsAdmin &&
+        getHskLevelRank(existing.hskLevel) < getHskLevelRank(remoteWord.hskLevel) &&
+        remoteIds.has(existing.adminContentId ?? existing.id);
+
+      const prunedSrs = prunedSrsByHanzi.get(hanziKey);
       nextLocal[matchIndex] = {
         ...existing,
         hanzi: hanziKey || existing.hanzi,
-        pinyin: remoteWord.pinyin || existing.pinyin,
-        meaning: remoteWord.meaning || existing.meaning,
-        partOfSpeech: remoteWord.partOfSpeech ?? existing.partOfSpeech,
-        hskLevel: remoteWord.hskLevel || existing.hskLevel,
-        category: remoteWord.category || existing.category,
-        audioPath: remoteWord.audioPath ?? existing.audioPath,
-        exampleSentence: remoteWord.exampleSentence ?? existing.exampleSentence,
-        examplePinyin: remoteWord.examplePinyin ?? existing.examplePinyin,
-        exampleMeaning: remoteWord.exampleMeaning ?? existing.exampleMeaning,
-        contextNotes: remoteWord.contextNotes ?? existing.contextNotes,
+        pinyin: keepExistingMeta ? existing.pinyin || remoteWord.pinyin : remoteWord.pinyin || existing.pinyin,
+        meaning: keepExistingMeta ? existing.meaning || remoteWord.meaning : remoteWord.meaning || existing.meaning,
+        partOfSpeech: keepExistingMeta
+          ? existing.partOfSpeech ?? remoteWord.partOfSpeech
+          : remoteWord.partOfSpeech ?? existing.partOfSpeech,
+        hskLevel: keepExistingMeta ? existing.hskLevel : remoteWord.hskLevel || existing.hskLevel,
+        category: keepExistingMeta ? existing.category : remoteWord.category || existing.category,
+        audioPath: keepExistingMeta
+          ? existing.audioPath ?? remoteWord.audioPath
+          : remoteWord.audioPath ?? existing.audioPath,
+        exampleSentence: keepExistingMeta
+          ? existing.exampleSentence ?? remoteWord.exampleSentence
+          : remoteWord.exampleSentence ?? existing.exampleSentence,
+        examplePinyin: keepExistingMeta
+          ? existing.examplePinyin ?? remoteWord.examplePinyin
+          : remoteWord.examplePinyin ?? existing.examplePinyin,
+        exampleMeaning: keepExistingMeta
+          ? existing.exampleMeaning ?? remoteWord.exampleMeaning
+          : remoteWord.exampleMeaning ?? existing.exampleMeaning,
+        contextNotes: keepExistingMeta
+          ? existing.contextNotes ?? remoteWord.contextNotes
+          : remoteWord.contextNotes ?? existing.contextNotes,
         isAdminPublished: true,
-        adminContentId: remoteWord.id,
+        adminContentId: keepExistingMeta ? existing.adminContentId ?? existing.id : remoteWord.id,
         id: existing.id,
-        srs: existing.srs,
+        srs: prunedSrs ? pickMoreProgressedSrs(existing.srs, prunedSrs) : existing.srs,
       };
     } else {
+      const prunedSrs = prunedSrsByHanzi.get(hanziKey);
       additions.push({
         ...remoteWord,
         hanzi: hanziKey,
         isAdminPublished: true,
         adminContentId: remoteWord.id,
-        srs: createInitialSrsState(),
+        srs: prunedSrs ?? createInitialSrsState(),
       });
     }
   }

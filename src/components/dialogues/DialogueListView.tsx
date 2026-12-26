@@ -41,6 +41,18 @@ const LEVEL_SECTIONS: { level: HskLevel; title: string; subtitle: string; badgeC
     badgeClass: 'bg-violet-100 text-violet-800 border-violet-200',
   },
   {
+    level: 'HSK5',
+    title: 'Cấp độ HSK 5 — Trung cao cấp',
+    subtitle: 'Thảo luận chuyên sâu, tin tức và bối cảnh xã hội phong phú',
+    badgeClass: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+  },
+  {
+    level: 'HSK6',
+    title: 'Cấp độ HSK 6 — Cao cấp',
+    subtitle: 'Diễn đạt học thuật, phản biện và sắc thái ngôn ngữ tinh tế',
+    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+  },
+  {
     level: 'Custom',
     title: 'Bài hội thoại tự tạo (Custom)',
     subtitle: 'Các tình huống do chính bạn biên soạn hoặc nhập từ tài liệu',
@@ -54,6 +66,8 @@ const DIFFICULTY_FILTERS: { value: DifficultyFilter; label: string }[] = [
   { value: 'HSK2', label: 'HSK 2' },
   { value: 'HSK3', label: 'HSK 3' },
   { value: 'HSK4', label: 'HSK 4' },
+  { value: 'HSK5', label: 'HSK 5' },
+  { value: 'HSK6', label: 'HSK 6' },
   { value: 'Custom', label: 'Tự tạo' },
 ];
 
@@ -310,6 +324,8 @@ export const DialogueListView: React.FC = () => {
                       >
                         <div className="relative h-32 w-full overflow-hidden bg-slate-100">
                           <img
+              loading="lazy"
+              decoding="async"
                             src={visuals.sceneImage}
                             alt={visuals.sceneLabel}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -330,6 +346,8 @@ export const DialogueListView: React.FC = () => {
                           </div>
                           <div className="absolute bottom-2 left-3 flex items-center gap-2">
                             <img
+              loading="lazy"
+              decoding="async"
                               src={visuals.partnerAvatar}
                               alt={scenario.title}
                               className="w-9 h-9 rounded-xl object-cover border-2 border-white shadow-sm"

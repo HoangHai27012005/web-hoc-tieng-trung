@@ -33,7 +33,11 @@ import {
 import { useApp } from '../../context/AppContext';
 import { buildExamAiPrompt, parseExamAiJson } from '../../data/examBankTemplates';
 import { stopChineseAudio } from '../../services/audioService';
-import { generateMockExamWithGemini } from '../../services/geminiService';
+import {
+  generateMockExamWithGemini,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+} from '../../services/geminiService';
 import {
   isSpeechRecognitionSupported,
   startChineseSpeechRecognition,
@@ -514,7 +518,8 @@ export const HskExamCenterView: React.FC = () => {
   const remainingRef = useRef(0);
 
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
-  const hasApiKey = settings.geminiApiKey.trim().length > 0;
+  const activeAiConfig = resolveActiveAiConfig(settings);
+  const hasApiKey = hasConfiguredAiKey(settings);
 
   useEffect(() => {
     answersRef.current = answers;
@@ -808,8 +813,7 @@ export const HskExamCenterView: React.FC = () => {
           : formTopic;
 
       const created = await generateMockExamWithGemini({
-        apiKey: settings.geminiApiKey.trim(),
-        model: settings.geminiModel,
+        aiConfig: activeAiConfig,
         difficulty: formDifficulty,
         track: createTrack,
         topic: topicWithTrack,
@@ -968,7 +972,7 @@ export const HskExamCenterView: React.FC = () => {
 
     return (
       <div className="space-y-4 max-w-4xl mx-auto pb-8">
-        <div className="sticky top-[68px] z-10 bg-white/95 backdrop-blur-sm rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
+        <div className="sticky top-[68px] lg:top-[122px] z-10 bg-white/95 backdrop-blur-sm rounded-2xl border-2 border-slate-200 px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleExitExam}

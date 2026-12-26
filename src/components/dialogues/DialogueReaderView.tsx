@@ -22,7 +22,12 @@ import {
   resolveScenarioVisuals,
 } from '../../data/sceneVisuals';
 import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
-import { explainWordInContextWithGemini } from '../../services/geminiService';
+import {
+  explainWordInContextWithGemini,
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+} from '../../services/geminiService';
 import { AudioButton } from '../common/AudioButton';
 import { ScenarioIcon } from '../common/ScenarioIcon';
 import { ConversationStage } from '../conversation/ConversationStage';
@@ -113,6 +118,7 @@ export const DialogueReaderView: React.FC = () => {
     selectedScenarioId,
     setSelectedScenarioId,
     setActiveTab,
+    navigateWithContext,
     completeDialogue,
   } = useApp();
 
@@ -258,7 +264,8 @@ export const DialogueReaderView: React.FC = () => {
   };
 
   const handleAskGemini = async () => {
-    if (!inspection || !settings.geminiApiKey.trim()) {
+    const activeAiConfig = resolveActiveAiConfig(settings);
+    if (!inspection || !hasConfiguredAiKey(settings)) {
       return;
     }
     const requestId = aiRequestIdRef.current + 1;
@@ -267,8 +274,7 @@ export const DialogueReaderView: React.FC = () => {
     setAiError(null);
     try {
       const response = await explainWordInContextWithGemini({
-        apiKey: settings.geminiApiKey.trim(),
-        model: settings.geminiModel,
+        aiConfig: activeAiConfig,
         hanzi: inspection.word.hanzi,
         pinyin: inspection.word.pinyin,
         meaning: inspection.word.meaning,
@@ -281,7 +287,9 @@ export const DialogueReaderView: React.FC = () => {
     } catch (error) {
       if (aiRequestIdRef.current === requestId) {
         const message =
-          error instanceof Error ? error.message : 'Không thể kết nối Gemini AI. Vui lòng thử lại.';
+          error instanceof Error
+            ? error.message
+            : `Không thể kết nối ${getAiProviderLabel(activeAiConfig.provider)}. Vui lòng thử lại.`;
         setAiError(message);
       }
     } finally {
@@ -298,7 +306,7 @@ export const DialogueReaderView: React.FC = () => {
 
   const renderInspectorContent = (selected: SelectedInspection) => {
     const { word, line } = selected;
-    const hasApiKey = settings.geminiApiKey.trim().length > 0;
+    const hasApiKey = hasConfiguredAiKey(settings);
 
     return (
       <div className="space-y-4">
@@ -451,7 +459,7 @@ export const DialogueReaderView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('flashcards')}
+          onClick={() => navigateWithContext('flashcards', { focusWordId: word.id })}
           className="btn-gamified w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-sm border-b-4 border-emerald-700 cursor-pointer"
         >
           <Layers size={16} />
@@ -711,7 +719,7 @@ export const DialogueReaderView: React.FC = () => {
           })}
         </div>
 
-        <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6">
+        <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-[128px]">
           <div className="bg-white rounded-2xl border-2 border-slate-200 border-b-4 p-5 shadow-xs">
             {inspection ? (
               renderInspectorContent(inspection)
@@ -741,8 +749,14 @@ export const DialogueReaderView: React.FC = () => {
       </div>
 
       {inspection && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 p-3 bg-slate-900/35 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl border-2 border-emerald-300 shadow-2xl p-5 max-h-[82vh] overflow-y-auto">
+        <div
+          className="lg:hidden fixed inset-x-0 bottom-0 z-50 p-3 bg-slate-900/40 backdrop-blur-xs"
+          onClick={() => setInspection(null)}
+        >
+          <div
+            className="bg-white rounded-3xl border-2 border-emerald-300 shadow-2xl p-5 max-h-[82vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             {renderInspectorContent(inspection)}
           </div>
         </div>

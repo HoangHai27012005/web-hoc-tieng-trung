@@ -26,6 +26,9 @@ import {
 import {
   extractVocabFromTextWithGemini,
   extractVocabFromImageWithGemini,
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
 } from '../../services/geminiService';
 
 type ImportMode = 'text' | 'document' | 'image';
@@ -42,7 +45,7 @@ export const ImportStudioView: React.FC = () => {
   const [loadedFileName, setLoadedFileName] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
-  const [useAiMode, setUseAiMode] = useState<boolean>(Boolean(settings.geminiApiKey));
+  const [useAiMode, setUseAiMode] = useState<boolean>(hasConfiguredAiKey(settings));
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -54,7 +57,9 @@ export const ImportStudioView: React.FC = () => {
   const docInputRef = useRef<HTMLInputElement | null>(null);
   const imgInputRef = useRef<HTMLInputElement | null>(null);
 
-  const hasGeminiKey = settings.geminiApiKey.trim().length > 0;
+  const activeAiConfig = resolveActiveAiConfig(settings);
+  const hasGeminiKey = hasConfiguredAiKey(settings);
+  const aiProviderLabel = getAiProviderLabel(activeAiConfig.provider);
   const effectiveAiMode = hasGeminiKey && useAiMode;
 
   const handleExtractFromText = async (sourceText: string) => {
@@ -73,8 +78,7 @@ export const ImportStudioView: React.FC = () => {
       let extracted: ExtractedVocabCandidate[];
       if (effectiveAiMode) {
         extracted = await extractVocabFromTextWithGemini({
-          apiKey: settings.geminiApiKey,
-          model: settings.geminiModel,
+          aiConfig: activeAiConfig,
           text: trimmed,
         });
       } else {
@@ -110,8 +114,7 @@ export const ImportStudioView: React.FC = () => {
       if (!content && isPdf && effectiveAiMode) {
         const { base64Data } = await fileToBase64(file);
         const result = await extractVocabFromImageWithGemini({
-          apiKey: settings.geminiApiKey,
-          model: settings.geminiModel,
+          aiConfig: activeAiConfig,
           base64Data,
           mimeType: 'application/pdf',
         });
@@ -141,8 +144,7 @@ export const ImportStudioView: React.FC = () => {
       let extracted: ExtractedVocabCandidate[];
       if (effectiveAiMode) {
         extracted = await extractVocabFromTextWithGemini({
-          apiKey: settings.geminiApiKey,
-          model: settings.geminiModel,
+          aiConfig: activeAiConfig,
           text: content,
         });
       } else {
@@ -226,8 +228,7 @@ export const ImportStudioView: React.FC = () => {
       if (effectiveAiMode) {
         const { base64Data, mimeType } = await fileToBase64(selectedImageFile);
         const result = await extractVocabFromImageWithGemini({
-          apiKey: settings.geminiApiKey,
-          model: settings.geminiModel,
+          aiConfig: activeAiConfig,
           base64Data,
           mimeType,
         });
@@ -239,7 +240,7 @@ export const ImportStudioView: React.FC = () => {
         );
         setCandidates(result.candidates);
         if (result.candidates.length === 0) {
-          setErrorMsg('Gemini AI không phát hiện chữ Hán nào trong hình ảnh này.');
+          setErrorMsg(`${aiProviderLabel} không phát hiện chữ Hán nào trong hình ảnh này.`);
         }
       } else {
         const ocrText = await runImageOcrLocal(selectedImageFile, (percent) => {

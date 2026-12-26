@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Search,
@@ -138,16 +138,10 @@ const RuleCard: React.FC<RuleCardProps> = ({
         isCorrect ? 'border-emerald-300' : 'border-slate-200'
       }`}
     >
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         onClick={onToggleExpand}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggleExpand();
-          }
-        }}
+        aria-expanded={isExpanded}
         className="w-full text-left p-5 hover:bg-slate-50/70 transition-colors cursor-pointer select-none"
       >
         <div className="flex items-start justify-between gap-3">
@@ -182,15 +176,14 @@ const RuleCard: React.FC<RuleCardProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            aria-label={isExpanded ? 'Thu gọn quy tắc' : 'Mở rộng quy tắc'}
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          <span
+            aria-hidden="true"
+            className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 transition-colors"
           >
             {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-          </button>
+          </span>
         </div>
-      </div>
+      </button>
 
       {isExpanded && (
         <div className="px-5 pb-5 pt-1 space-y-5 border-t-2 border-slate-100">
@@ -382,7 +375,28 @@ export const PronunciationRulesView: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('foundation');
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('hq_rules_answers_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (parsed && typeof parsed === 'object') {
+          return parsed as Record<string, string>;
+        }
+      }
+    } catch {
+      void 0;
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('hq_rules_answers_v1', JSON.stringify(answers));
+    } catch {
+      void 0;
+    }
+  }, [answers]);
 
   const totalRules = ALL_PRONUNCIATION_RULES.length;
   const passedCount = useMemo(

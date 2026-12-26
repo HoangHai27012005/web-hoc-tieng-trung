@@ -4,6 +4,7 @@ import type { AdminManagedUser, AdminUsersStats } from '../types';
 export interface AdminUsersListResponse {
   users: AdminManagedUser[];
   stats: AdminUsersStats;
+  truncated?: boolean;
 }
 
 async function extractErrorMessage(error: unknown): Promise<string> {

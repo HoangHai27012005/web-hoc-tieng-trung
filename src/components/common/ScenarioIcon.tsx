@@ -16,6 +16,13 @@ import {
   Store,
   Plane,
   Briefcase,
+  GraduationCap,
+  Heart,
+  Home,
+  Smartphone,
+  Snowflake,
+  Stethoscope,
+  Sun,
 } from 'lucide-react';
 
 const EMOJI_MAP: Record<string, string> = {
@@ -38,6 +45,13 @@ const EMOJI_MAP: Record<string, string> = {
   store: '🏪',
   plane: '✈️',
   briefcase: '💼',
+  graduationcap: '🎓',
+  heart: '❤️',
+  home: '🏠',
+  smartphone: '📱',
+  snowflake: '❄️',
+  stethoscope: '🩺',
+  sun: '☀️',
 };
 
 export function getScenarioEmoji(icon?: string): string {
@@ -48,6 +62,9 @@ export function getScenarioEmoji(icon?: string): string {
   const key = raw.toLowerCase().replace(/[^a-z]/g, '');
   if (key && EMOJI_MAP[key]) {
     return EMOJI_MAP[key];
+  }
+  if (/^[a-zA-Z0-9_-]+$/.test(raw)) {
+    return '💬';
   }
   return raw;
 }
@@ -95,9 +112,26 @@ export const ScenarioIcon: React.FC<ScenarioIconProps> = ({ icon, className = 'w
       return <BookOpen className={className} />;
     case 'sparkles':
       return <Sparkles className={className} />;
+    case 'graduationcap':
+      return <GraduationCap className={className} />;
+    case 'heart':
+      return <Heart className={className} />;
+    case 'home':
+      return <Home className={className} />;
+    case 'smartphone':
+      return <Smartphone className={className} />;
+    case 'snowflake':
+      return <Snowflake className={className} />;
+    case 'stethoscope':
+      return <Stethoscope className={className} />;
+    case 'sun':
+      return <Sun className={className} />;
     case 'messagecircle':
       return <MessageCircle className={className} />;
     default:
-      return <span className="leading-none">{raw || '💬'}</span>;
+      if (!raw || /^[a-zA-Z0-9_-]+$/.test(raw)) {
+        return <MessageCircle className={className} />;
+      }
+      return <span className="leading-none">{raw}</span>;
   }
 };

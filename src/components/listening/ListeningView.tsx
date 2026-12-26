@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { generateListeningExercises } from '../../services/quizGeneratorService';
+import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { AudioButton } from '../common/AudioButton';
 import { getScenarioEmoji } from '../common/ScenarioIcon';
 import type { HskLevel, ListeningExercise } from '../../types';
@@ -31,7 +32,7 @@ const LISTENING_LEVELS: { value: ListeningLevelFilter; label: string }[] = [
 ];
 
 export const ListeningView: React.FC = () => {
-  const { dialogues, vocabularies } = useApp();
+  const { dialogues, vocabularies, settings } = useApp();
   const [levelFilter, setLevelFilter] = useState<ListeningLevelFilter>('ALL');
   const [scenarioFilter, setScenarioFilter] = useState<string>('ALL');
   const [exercises, setExercises] = useState<ListeningExercise[]>([]);
@@ -95,6 +96,31 @@ export const ListeningView: React.FC = () => {
 
   const currentExercise = exercises[currentIndex] ?? null;
   const activeAnswer = (typedInput.trim() || selectedWord).trim();
+
+  useEffect(() => {
+    if (!settings.autoPlayAudio || !currentExercise || sessionDone) {
+      return;
+    }
+    void playChineseAudio({
+      text: currentExercise.fullHanzi,
+      audioPath: currentExercise.audioPath,
+      audioBasePath: settings.audioBasePath,
+      speechRate: settings.speechRate,
+      voiceGender: settings.voiceGender,
+      preferredVoiceName: settings.preferredVoiceName,
+    });
+    return () => {
+      stopChineseAudio();
+    };
+  }, [
+    settings.autoPlayAudio,
+    settings.audioBasePath,
+    settings.speechRate,
+    settings.voiceGender,
+    settings.preferredVoiceName,
+    currentExercise?.id,
+    sessionDone,
+  ]);
 
   const handleSelectChip = (chip: string) => {
     if (isChecked) {

@@ -90,6 +90,7 @@ export const AdminAccountsView: React.FC = () => {
 
   const [users, setUsers] = useState<AdminManagedUser[]>([]);
   const [stats, setStats] = useState<AdminUsersStats>(EMPTY_STATS);
+  const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,6 +117,7 @@ export const AdminAccountsView: React.FC = () => {
       const response = await listAdminUsers(socialClient);
       setUsers(response.users);
       setStats(response.stats);
+      setTruncated(Boolean(response.truncated));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Không thể tải danh sách tài khoản.',
@@ -162,7 +164,10 @@ export const AdminAccountsView: React.FC = () => {
     setEditDisplayName(user.displayName);
     setEditTagName(
       user.tagName ||
-        (user.friendCode ?? '').replace(/^#/, '').toLowerCase(),
+        (user.friendCode ?? '')
+          .replace(/^#/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '_'),
     );
     setEditError(null);
   };
@@ -397,6 +402,13 @@ export const AdminAccountsView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {truncated && (
+        <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-amber-800">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>Danh sách đang hiển thị tối đa 5.000 tài khoản đầu tiên.</span>
+        </div>
+      )}
 
       <div className="rounded-2xl bg-white border-2 border-slate-200 p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">

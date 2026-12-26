@@ -37,6 +37,7 @@ import {
   addFriendByCode,
   ADMIN_GRANT_SQL_TEMPLATE,
   createStudySquad,
+  dismissIncomingNudge,
   fetchFriends,
   fetchIncomingNudges,
   fetchMySquads,
@@ -518,6 +519,18 @@ export const FriendsView: React.FC = () => {
       showNotice(err instanceof Error ? err.message : 'Gửi lời nhắc thất bại.');
     } finally {
       setNudgingFriendId(null);
+    }
+  };
+
+  const handleDismissNudge = async (nudgeId: string) => {
+    if (!client) {
+      return;
+    }
+    try {
+      await dismissIncomingNudge(client, nudgeId);
+      setNudges((prev) => prev.filter((item) => item.id !== nudgeId));
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Không thể xóa lời nhắc.');
     }
   };
 
@@ -1104,15 +1117,17 @@ export const FriendsView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleManualSync}
-              disabled={isSyncing}
-              className="btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
-            >
-              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              Đồng bộ tiến độ ngay
-            </button>
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                className="btn-gamified inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-emerald-600 bg-emerald-500 text-white font-extrabold text-xs shadow-[0_3px_0_0_#059669] hover:bg-emerald-600 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                Đồng bộ tiến độ ngay
+              </button>
+            )}
             {canEditSupabaseConfig && (
               <button
                 type="button"
@@ -1209,7 +1224,7 @@ export const FriendsView: React.FC = () => {
           <div className="rounded-2xl border-2 border-white bg-white/90 px-4 py-3 shadow-xs">
             <div className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-emerald-600" />
-              Từ thành thạo
+              Từ đã nhớ
             </div>
             <div className="text-xl font-black text-slate-900 mt-0.5">
               {progress.masteredWordIds.length} / {vocabularies.length}
@@ -1256,12 +1271,21 @@ export const FriendsView: React.FC = () => {
                   </strong>{' '}
                   {nudge.message}
                 </span>
-                <span className="text-xs font-bold text-amber-600">
-                  {new Date(nudge.created_at).toLocaleTimeString('vi-VN', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-amber-600">
+                    {new Date(nudge.created_at).toLocaleTimeString('vi-VN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDismissNudge(nudge.id)}
+                    className="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Đã xem
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1460,7 +1484,7 @@ export const FriendsView: React.FC = () => {
                     </div>
                   </div>
                   <div className="rounded-xl bg-white border border-sky-100 px-3 py-2">
-                    <div className="text-[11px] font-bold text-slate-500">Thành thạo</div>
+                    <div className="text-[11px] font-bold text-slate-500">Đã nhớ</div>
                     <div className="text-sm font-black text-emerald-700">
                       {target.mastered_count} từ
                     </div>
@@ -1567,7 +1591,7 @@ export const FriendsView: React.FC = () => {
                         </div>
                       </div>
                       <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
-                        <div className="text-[11px] font-bold text-slate-500">Thành thạo</div>
+                        <div className="text-[11px] font-bold text-slate-500">Đã nhớ</div>
                         <div className="text-sm font-black text-emerald-700">
                           {friend.mastered_count} từ
                         </div>

@@ -58,10 +58,6 @@ function normalizeTagName(raw: string): string {
   return raw.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "");
 }
 
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, "\\$&");
-}
-
 function generateFriendCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = new Uint8Array(4);
@@ -105,6 +101,13 @@ interface BackupRow {
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (origin && !isOriginAllowed(origin)) {
+    return jsonResponse(req, 403, {
+      error: "Nguồn truy cập không được phép.",
+    });
+  }
+
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   }
@@ -149,6 +152,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const caller = callerData.user;
+  if (
+    isUserCurrentlyBanned(
+      (caller as { banned_until?: string | null }).banned_until,
+    )
+  ) {
+    return jsonResponse(req, 403, {
+      error: "Tài khoản quản trị này đang bị khóa.",
+    });
+  }
   const { data: callerAdminRow, error: adminCheckError } = await adminClient
     .from("admin_users")
     .select("user_id")
@@ -371,6 +383,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (banned) {
+      try {
+        await adminClient.auth.admin.signOut(targetUserId, "global");
+      } catch {
+        void 0;
+      }
+    }
+
     return jsonResponse(req, 200, { ok: true, banned });
   }
 
@@ -408,7 +428,7 @@ Deno.serve(async (req: Request) => {
     const { data: existingTag, error: existingTagError } = await adminClient
       .from("profiles")
       .select("id")
-      .ilike("tag_name", escapeLikePattern(normalizedTag))
+      .eq("tag_name", normalizedTag)
       .neq("id", targetUserId)
       .maybeSingle();
 

@@ -341,18 +341,38 @@ export function subscribeChineseVoices(callback: (voices: ChineseVoiceInfo[]) =>
   };
 }
 
-function resolveAudioUrl(audioBasePath: string, audioPath: string): string {
-  if (
-    audioPath.startsWith('http://') ||
-    audioPath.startsWith('https://') ||
-    audioPath.startsWith('data:') ||
-    audioPath.startsWith('blob:')
-  ) {
+function resolveAudioUrl(audioBasePath: string, audioPath: string): string | null {
+  if (audioPath.includes('..') || audioPath.startsWith('http://') || audioPath.startsWith('https://') || audioPath.startsWith('javascript:')) {
+    return null;
+  }
+  if (audioPath.startsWith('data:') || audioPath.startsWith('blob:')) {
     return audioPath;
   }
   const normalizedBase = audioBasePath.replace(/\/+$/, '');
   const normalizedPath = audioPath.replace(/^\/+/, '');
   return normalizedBase ? `${normalizedBase}/${normalizedPath}` : normalizedPath;
+}
+
+const missingAudioBases = new Set<string>();
+
+async function isMp3Reachable(url: string): Promise<boolean> {
+  if (url.startsWith('data:') || url.startsWith('blob:')) {
+    return true;
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 1200);
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: controller.signal });
+    if (!res.ok) {
+      return false;
+    }
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    return contentType.includes('audio') || contentType.includes('octet-stream');
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function tryPlayMp3(url: string, speechRate: number): Promise<boolean> {
@@ -492,11 +512,17 @@ export async function playChineseAudio(options: {
   const rate = options.speechRate ?? 1;
 
   if (options.audioPath && options.audioPath.trim().length > 0) {
+    const baseKey = options.audioBasePath.replace(/\/+$/, '');
     const url = resolveAudioUrl(options.audioBasePath, options.audioPath.trim());
-    if (!failedAudioUrls.has(url)) {
-      const played = await tryPlayMp3(url, rate);
-      if (played) {
-        return 'mp3';
+    if (url && !failedAudioUrls.has(url) && !missingAudioBases.has(baseKey)) {
+      const reachable = await isMp3Reachable(url);
+      if (reachable) {
+        const played = await tryPlayMp3(url, rate);
+        if (played) {
+          return 'mp3';
+        }
+      } else {
+        missingAudioBases.add(baseKey);
       }
       failedAudioUrls.add(url);
     }

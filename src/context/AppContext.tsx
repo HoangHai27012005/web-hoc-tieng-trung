@@ -23,6 +23,7 @@ import {
 import {
   checkIsAdmin,
   fetchSharedContent,
+  fetchSharedContentMeta,
   mergeSharedCollection,
   mergeSharedVocabularies,
   publishSharedContentBatch,
@@ -73,15 +74,19 @@ import type {
   ActiveTab,
   AppSettings,
   CheckInResult,
+  CloudSyncPayload,
   ConversationMode,
   DialogueScenario,
   ExportBundle,
   MockExam,
+  NavigationContextPayload,
   QuizMode,
   RoleplayScenario,
   SharedContentBundle,
   SharedContentType,
   SrsRating,
+  SrsState,
+  StoredCloudBackup,
   UserProgress,
   VocabWord,
 } from '../types';
@@ -118,6 +123,9 @@ export interface AppContextValue {
   isLoading: boolean;
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
+  navigationContext: NavigationContextPayload | null;
+  navigateWithContext: (tab: ActiveTab, context?: Omit<NavigationContextPayload, 'timestamp'>) => void;
+  clearNavigationContext: () => void;
   conversationMode: ConversationMode;
   setConversationMode: (mode: ConversationMode) => void;
   openConversation: (mode: ConversationMode, scenarioId?: string | null) => void;
@@ -212,6 +220,240 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const ADMIN_WORKSPACE_TABS = new Set<ActiveTab>(['manager', 'import', 'accounts', 'settings']);
 const LAST_CLOUD_UID_KEY = 'hq_last_cloud_uid';
+const SHARED_META_KEY = 'hq_shared_content_meta';
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function readSharedMetaCache(): { count: number; latestUpdatedAt: string | null } | null {
+  try {
+    const raw = window.localStorage.getItem(SHARED_META_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as { count?: unknown; latestUpdatedAt?: unknown };
+    if (typeof parsed.count !== 'number') {
+      return null;
+    }
+    return {
+      count: parsed.count,
+      latestUpdatedAt: typeof parsed.latestUpdatedAt === 'string' ? parsed.latestUpdatedAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSharedMetaCache(meta: { count: number; latestUpdatedAt: string | null }): void {
+  try {
+    window.localStorage.setItem(SHARED_META_KEY, JSON.stringify(meta));
+  } catch {
+    return;
+  }
+}
+
+function clearSharedMetaCache(): void {
+  try {
+    window.localStorage.removeItem(SHARED_META_KEY);
+  } catch {
+    return;
+  }
+}
+
+function sanitizeAudioPath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('..')) {
+    return undefined;
+  }
+  if (/^(https?:|javascript:|data:)/i.test(trimmed)) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function sanitizeSrsState(raw: unknown): SrsState {
+  const base = createInitialSrsState();
+  if (!raw || typeof raw !== 'object') {
+    return base;
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    easeFactor: typeof obj.easeFactor === 'number' && Number.isFinite(obj.easeFactor) ? obj.easeFactor : base.easeFactor,
+    intervalDays: typeof obj.intervalDays === 'number' && Number.isFinite(obj.intervalDays) ? Math.max(0, obj.intervalDays) : base.intervalDays,
+    repetitions: typeof obj.repetitions === 'number' && Number.isFinite(obj.repetitions) ? Math.max(0, obj.repetitions) : base.repetitions,
+    nextReviewAt: typeof obj.nextReviewAt === 'string' ? obj.nextReviewAt : base.nextReviewAt,
+    lastReviewedAt: typeof obj.lastReviewedAt === 'string' ? obj.lastReviewedAt : undefined,
+    lapses: typeof obj.lapses === 'number' && Number.isFinite(obj.lapses) ? Math.max(0, obj.lapses) : base.lapses,
+  };
+}
+
+function pickBestSrs(a: SrsState, b: SrsState): SrsState {
+  const aReviewed = a.lastReviewedAt ? Date.parse(a.lastReviewedAt) : 0;
+  const bReviewed = b.lastReviewedAt ? Date.parse(b.lastReviewedAt) : 0;
+  if (bReviewed !== aReviewed) {
+    return bReviewed > aReviewed ? b : a;
+  }
+  if (b.repetitions !== a.repetitions) {
+    return b.repetitions > a.repetitions ? b : a;
+  }
+  return b.intervalDays >= a.intervalDays ? b : a;
+}
+
+function sanitizeVocabList(rawList: unknown[]): VocabWord[] {
+  const result: VocabWord[] = [];
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const obj = entry as Record<string, unknown>;
+    const id = typeof obj.id === 'string' && obj.id.trim() && !DANGEROUS_KEYS.has(obj.id) ? obj.id.trim() : '';
+    const hanzi = typeof obj.hanzi === 'string' ? obj.hanzi.trim() : '';
+    if (!id || !hanzi) {
+      continue;
+    }
+    result.push({
+      id,
+      hanzi,
+      pinyin: typeof obj.pinyin === 'string' ? obj.pinyin : '',
+      meaning: typeof obj.meaning === 'string' ? obj.meaning : '',
+      partOfSpeech: typeof obj.partOfSpeech === 'string' ? obj.partOfSpeech : undefined,
+      hskLevel:
+        obj.hskLevel === 'HSK1' ||
+        obj.hskLevel === 'HSK2' ||
+        obj.hskLevel === 'HSK3' ||
+        obj.hskLevel === 'HSK4' ||
+        obj.hskLevel === 'HSK5' ||
+        obj.hskLevel === 'HSK6' ||
+        obj.hskLevel === 'Custom'
+          ? obj.hskLevel
+          : 'Custom',
+      category: typeof obj.category === 'string' && obj.category.trim() ? obj.category : 'Custom',
+      audioPath: sanitizeAudioPath(obj.audioPath),
+      exampleSentence: typeof obj.exampleSentence === 'string' ? obj.exampleSentence : undefined,
+      examplePinyin: typeof obj.examplePinyin === 'string' ? obj.examplePinyin : undefined,
+      exampleMeaning: typeof obj.exampleMeaning === 'string' ? obj.exampleMeaning : undefined,
+      contextNotes: typeof obj.contextNotes === 'string' ? obj.contextNotes : undefined,
+      isAdminPublished: Boolean(obj.isAdminPublished),
+      adminContentId: typeof obj.adminContentId === 'string' ? obj.adminContentId : undefined,
+      srs: sanitizeSrsState(obj.srs),
+      createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : new Date().toISOString(),
+    });
+  }
+  return result;
+}
+
+function sanitizeDialogues(rawList: unknown[]): DialogueScenario[] {
+  return rawList.filter((entry): entry is DialogueScenario => {
+    if (!entry || typeof entry !== 'object') {
+      return false;
+    }
+    const obj = entry as Record<string, unknown>;
+    return typeof obj.id === 'string' && obj.id.trim().length > 0 && typeof obj.title === 'string' && Array.isArray(obj.lines);
+  });
+}
+
+function sanitizeRoleplays(rawList: unknown[]): RoleplayScenario[] {
+  return rawList.filter((entry): entry is RoleplayScenario => {
+    if (!entry || typeof entry !== 'object') {
+      return false;
+    }
+    const obj = entry as Record<string, unknown>;
+    return typeof obj.id === 'string' && obj.id.trim().length > 0 && typeof obj.title === 'string' && Array.isArray(obj.turns);
+  });
+}
+
+function sanitizeExams(rawList: unknown[]): MockExam[] {
+  return rawList.filter((entry): entry is MockExam => {
+    if (!entry || typeof entry !== 'object') {
+      return false;
+    }
+    const obj = entry as Record<string, unknown>;
+    return typeof obj.id === 'string' && obj.id.trim().length > 0 && typeof obj.title === 'string' && Array.isArray(obj.questions);
+  });
+}
+
+function computeStreaksFromHistory(history: string[]): { streakDays: number; longestStreak: number; lastCheckInDate: string | null } {
+  const uniqueSorted = Array.from(new Set(history.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort();
+  if (uniqueSorted.length === 0) {
+    return { streakDays: 0, longestStreak: 0, lastCheckInDate: null };
+  }
+  let longest = 1;
+  let current = 1;
+  for (let i = 1; i < uniqueSorted.length; i += 1) {
+    const prevMs = Date.parse(`${uniqueSorted[i - 1]}T00:00:00Z`);
+    const nextMs = Date.parse(`${uniqueSorted[i]}T00:00:00Z`);
+    const diffDays = Math.round((nextMs - prevMs) / 86400000);
+    if (diffDays === 1) {
+      current += 1;
+      if (current > longest) {
+        longest = current;
+      }
+    } else if (diffDays > 1) {
+      current = 1;
+    }
+  }
+  const today = getTodayDateKey();
+  const lastDate = uniqueSorted[uniqueSorted.length - 1];
+  const diffFromToday = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDate}T00:00:00Z`)) / 86400000);
+  const activeStreak = diffFromToday <= 1 ? current : 0;
+  return { streakDays: activeStreak, longestStreak: longest, lastCheckInDate: lastDate };
+}
+
+function mergeProgressData(local: UserProgress, remote: UserProgress, vocabCount: number): UserProgress {
+  const checkInHistory = Array.from(new Set([...local.checkInHistory, ...remote.checkInHistory])).sort().slice(-365);
+  const computed = computeStreaksFromHistory(checkInHistory);
+  const quizMap = new Map<string, UserProgress['quizHistory'][number]>();
+  for (const item of [...remote.quizHistory, ...local.quizHistory]) {
+    if (item && item.id) {
+      quizMap.set(item.id, item);
+    }
+  }
+  const quizHistory = Array.from(quizMap.values())
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))
+    .slice(0, 100);
+
+  const merged: UserProgress = {
+    streakDays: Math.max(computed.streakDays, local.lastCheckInDate === getTodayDateKey() ? local.streakDays : 0, remote.lastCheckInDate === getTodayDateKey() ? remote.streakDays : 0),
+    longestStreak: Math.max(computed.longestStreak, local.longestStreak, remote.longestStreak),
+    lastCheckInDate: computed.lastCheckInDate ?? remote.lastCheckInDate ?? local.lastCheckInDate,
+    checkInHistory,
+    completedDialogueIds: Array.from(new Set([...local.completedDialogueIds, ...remote.completedDialogueIds])),
+    completedRoleplayIds: Array.from(new Set([...local.completedRoleplayIds, ...remote.completedRoleplayIds])),
+    completedRoleplayDates: Array.from(new Set([...local.completedRoleplayDates, ...remote.completedRoleplayDates])).sort().slice(-90),
+    completedRoadmapDayIds: Array.from(new Set([...local.completedRoadmapDayIds, ...remote.completedRoadmapDayIds])),
+    completedCheckpointIds: Array.from(new Set([...local.completedCheckpointIds, ...remote.completedCheckpointIds])),
+    lightModeDates: Array.from(new Set([...local.lightModeDates, ...remote.lightModeDates])).sort().slice(-90),
+    masteredWordIds: Array.from(new Set([...local.masteredWordIds, ...remote.masteredWordIds])),
+    missedWordIds: Array.from(new Set([...local.missedWordIds, ...remote.missedWordIds])).slice(0, 120),
+    quizHistory,
+    badges: Array.from(new Set([...local.badges, ...remote.badges])),
+  };
+  merged.badges = evaluateBadges(merged, vocabCount);
+  return merged;
+}
+
+function hasSrsHistory(srs: SrsState): boolean {
+  return srs.repetitions > 0 || srs.lapses > 0 || Boolean(srs.lastReviewedAt);
+}
+
+function deriveRememberedWordIds(words: VocabWord[]): string[] {
+  const ids: string[] = [];
+  for (const word of words) {
+    if (word.srs.repetitions >= 1) {
+      ids.push(word.id);
+    }
+  }
+  return ids;
+}
+
+function isNetworkLikeError(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return msg.includes('failed to fetch') || msg.includes('network') || msg.includes('fetch');
+}
 
 function hasStoredSupabaseSession(): boolean {
   try {
@@ -278,6 +520,7 @@ function mergeInputIntoVocab(existing: VocabWord, input: NewVocabInput): VocabWo
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTabState] = useState<ActiveTab>('dashboard');
+  const [navigationContext, setNavigationContext] = useState<NavigationContextPayload | null>(null);
   const [conversationMode, setConversationMode] = useState<ConversationMode>('roleplay');
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [vocabularies, setVocabularies] = useState<VocabWord[]>([]);
@@ -319,6 +562,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const skipNextAutoSyncRef = useRef<boolean>(false);
+  const userMutationRevisionRef = useRef<number>(0);
+  const lastSyncedRevisionRef = useRef<number>(0);
+  const inFlightPushRef = useRef<Promise<void> | null>(null);
+  const queuedPushRef = useRef<{ user: CloudUserInfo; silent: boolean } | null>(null);
   const autoSyncTimerRef = useRef<number | null>(null);
   const signOutHandlingRef = useRef<boolean>(false);
   const cloudHydratingRef = useRef<boolean>(false);
@@ -408,6 +655,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const commitProgress = useCallback((updater: (prev: UserProgress) => UserProgress) => {
+    if (!cloudHydratingRef.current) {
+      userMutationRevisionRef.current += 1;
+    }
     setProgress((prev) => {
       const next = updater(prev);
       const withBadges: UserProgress = {
@@ -415,6 +665,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         badges: evaluateBadges(next, vocabCountRef.current),
       };
       saveProgress(withBadges);
+      progressRef.current = withBadges;
       return withBadges;
     });
   }, []);
@@ -484,9 +735,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const loadedSettings = loadSettings();
       const loadedProgress = loadProgress();
       const { updatedProgress, result } = processDailyCheckIn(loadedProgress);
-      const finalProgress: UserProgress = {
+      const syncedRememberedIds = deriveRememberedWordIds(loadedVocab);
+      const progressWithSrs: UserProgress = {
         ...updatedProgress,
-        badges: evaluateBadges(updatedProgress, loadedVocab.length),
+        masteredWordIds: syncedRememberedIds,
+      };
+      const finalProgress: UserProgress = {
+        ...progressWithSrs,
+        badges: evaluateBadges(progressWithSrs, loadedVocab.length),
       };
       saveProgress(finalProgress);
 
@@ -759,7 +1015,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setExams(mergedExams);
       setPublishedContentIds(bundle.publishedIds);
       setLastSharedSyncAt(bundle.latestUpdatedAt ?? new Date().toISOString());
-      commitProgress((prev) => prev);
+      commitProgress((prev) => ({
+        ...prev,
+        masteredWordIds: deriveRememberedWordIds(mergedVocab),
+      }));
     },
     [seedVocabById, seedDialoguesById, seedRoleplaysById, seedExamsById, commitProgress],
   );
@@ -771,9 +1030,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       setSharedSyncStatus('syncing');
       try {
+        if (silent && vocabulariesRef.current.length > 0) {
+          const cachedMeta = readSharedMetaCache();
+          const remoteMeta = await fetchSharedContentMeta(socialClient);
+          if (
+            cachedMeta &&
+            cachedMeta.count === remoteMeta.count &&
+            cachedMeta.latestUpdatedAt === remoteMeta.latestUpdatedAt &&
+            remoteMeta.count > 0
+          ) {
+            setLastSharedSyncAt(remoteMeta.latestUpdatedAt);
+            setSharedSyncStatus('synced');
+            return;
+          }
+        }
         const bundle = await loadSharedBundleDeduplicated(socialClient);
         latestSharedBundleRef.current = bundle;
         await applySharedBundle(bundle);
+        writeSharedMetaCache({
+          count: bundle.publishedIds.length,
+          latestUpdatedAt: bundle.latestUpdatedAt,
+        });
         setSharedSyncStatus('synced');
         if (!silent) {
           showNotice(
@@ -804,16 +1081,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ): Promise<void> => {
       const shouldSyncToServer = options?.syncToServer ?? true;
       const normalized: VocabWord = { ...word, hanzi: word.hanzi.trim() };
-      await upsertVocabulary(normalized);
-      const exists = vocabulariesRef.current.some((item) => item.id === normalized.id);
-      const nextList = exists
-        ? vocabulariesRef.current.map((item) =>
-            item.id === normalized.id ? normalized : item,
-          )
-        : [normalized, ...vocabulariesRef.current];
-      vocabulariesRef.current = nextList;
-      vocabCountRef.current = nextList.length;
-      setVocabularies(nextList);
 
       if (
         shouldSyncToServer &&
@@ -833,6 +1100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             normalized,
           );
           latestSharedBundleRef.current = null;
+          clearSharedMetaCache();
           setLastSharedSyncAt(updatedAt);
         } catch (err) {
           const message =
@@ -841,6 +1109,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
           throw new Error(message);
         }
       }
+
+      await upsertVocabulary(normalized);
+      const exists = vocabulariesRef.current.some((item) => item.id === normalized.id);
+      const nextList = exists
+        ? vocabulariesRef.current.map((item) =>
+            item.id === normalized.id ? normalized : item,
+          )
+        : [normalized, ...vocabulariesRef.current];
+      vocabulariesRef.current = nextList;
+      vocabCountRef.current = nextList.length;
+      setVocabularies(nextList);
+      userMutationRevisionRef.current += 1;
     },
     [isAdmin, socialClient, cloudUser, publishedContentIds, showNotice],
   );
@@ -907,10 +1187,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       vocabulariesRef.current = nextList;
       setVocabularies(nextList);
 
-      const isMastered = nextSrs.repetitions >= 3 && nextSrs.intervalDays >= 7;
+      const isRemembered = nextSrs.repetitions >= 1;
 
       commitProgress((prev) => {
-        const masteredWordIds = isMastered
+        const masteredWordIds = isRemembered
           ? prev.masteredWordIds.includes(wordId)
             ? prev.masteredWordIds
             : [...prev.masteredWordIds, wordId]
@@ -941,6 +1221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const nextList = [created, ...dialoguesRef.current];
       dialoguesRef.current = nextList;
       setDialogues(nextList);
+      userMutationRevisionRef.current += 1;
       return created;
     },
     []
@@ -952,13 +1233,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       options?: { syncToServer?: boolean },
     ): Promise<void> => {
       const shouldSyncToServer = options?.syncToServer ?? true;
-      await upsertDialogue(scenario);
-      const exists = dialoguesRef.current.some((item) => item.id === scenario.id);
-      const nextList = exists
-        ? dialoguesRef.current.map((item) => (item.id === scenario.id ? scenario : item))
-        : [scenario, ...dialoguesRef.current];
-      dialoguesRef.current = nextList;
-      setDialogues(nextList);
 
       if (
         shouldSyncToServer &&
@@ -976,6 +1250,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             scenario,
           );
           latestSharedBundleRef.current = null;
+          clearSharedMetaCache();
           setLastSharedSyncAt(updatedAt);
         } catch (err) {
           const message =
@@ -984,6 +1259,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           throw new Error(message);
         }
       }
+
+      await upsertDialogue(scenario);
+      const exists = dialoguesRef.current.some((item) => item.id === scenario.id);
+      const nextList = exists
+        ? dialoguesRef.current.map((item) => (item.id === scenario.id ? scenario : item))
+        : [scenario, ...dialoguesRef.current];
+      dialoguesRef.current = nextList;
+      setDialogues(nextList);
+      userMutationRevisionRef.current += 1;
     },
     [isAdmin, socialClient, cloudUser, publishedContentIds, showNotice],
   );
@@ -1024,6 +1308,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const nextList = dialoguesRef.current.filter((item) => item.id !== id);
       dialoguesRef.current = nextList;
       setDialogues(nextList);
+      userMutationRevisionRef.current += 1;
     },
     [isAdmin, socialClient, publishedContentIds, showNotice],
   );
@@ -1060,6 +1345,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await saveAllRoleplays(merged);
       roleplaysRef.current = merged;
       setRoleplays(merged);
+      userMutationRevisionRef.current += 1;
       showNotice(`Đã thêm ${created.length} kịch bản nhập vai mới`);
       return created;
     },
@@ -1102,6 +1388,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const nextList = roleplaysRef.current.filter((item) => item.id !== id);
       roleplaysRef.current = nextList;
       setRoleplays(nextList);
+      userMutationRevisionRef.current += 1;
     },
     [isAdmin, socialClient, publishedContentIds, showNotice],
   );
@@ -1122,6 +1409,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await saveAllExams(merged);
       examsRef.current = merged;
       setExams(merged);
+      userMutationRevisionRef.current += 1;
       showNotice(`Đã thêm ${created.length} đề thi thử mới`);
       return created;
     },
@@ -1160,6 +1448,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const nextList = examsRef.current.filter((item) => item.id !== id);
       examsRef.current = nextList;
       setExams(nextList);
+      userMutationRevisionRef.current += 1;
     },
     [isAdmin, socialClient, publishedContentIds, showNotice],
   );
@@ -1175,6 +1464,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [isAdmin, adminPreviewLearnerMode],
   );
+
+  const navigateWithContext = useCallback(
+    (tab: ActiveTab, context?: Omit<NavigationContextPayload, 'timestamp'>) => {
+      if (context) {
+        setNavigationContext({ ...context, timestamp: Date.now() });
+      }
+      setActiveTab(tab);
+    },
+    [setActiveTab],
+  );
+
+  const clearNavigationContext = useCallback(() => {
+    setNavigationContext(null);
+  }, []);
 
   const enterAdminWorkspace = useCallback(() => {
     setAdminPreviewLearnerMode(false);
@@ -1278,15 +1581,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
+    const syncKeys: Array<keyof AppSettings> = [
+      'theme',
+      'examGoal',
+      'speechRate',
+      'autoPlayAudio',
+      'showPinyinByDefault',
+      'voiceGender',
+      'preferredVoiceName',
+    ];
+    if (syncKeys.some((k) => k in partial) && !cloudHydratingRef.current) {
+      userMutationRevisionRef.current += 1;
+    }
     setSettings((prev) => {
       const next = { ...prev, ...partial };
+      settingsRef.current = next;
       saveSettings(next);
       return next;
     });
   }, []);
 
-  const buildExportBundle = useCallback((): ExportBundle => {
+  const buildNonSecretSettings = useCallback((): ExportBundle['settings'] => {
     const currentSettings = settingsRef.current;
+    return {
+      aiProvider: currentSettings.aiProvider,
+      geminiModel: currentSettings.geminiModel,
+      openaiModel: currentSettings.openaiModel,
+      glmModel: currentSettings.glmModel,
+      customAiBaseUrl: currentSettings.customAiBaseUrl,
+      customAiModel: currentSettings.customAiModel,
+      audioBasePath: currentSettings.audioBasePath,
+      speechRate: currentSettings.speechRate,
+      voiceGender: currentSettings.voiceGender,
+      preferredVoiceName: currentSettings.preferredVoiceName,
+      autoPlayAudio: currentSettings.autoPlayAudio,
+      showPinyinByDefault: currentSettings.showPinyinByDefault,
+      theme: currentSettings.theme,
+      examGoal: currentSettings.examGoal ?? null,
+    };
+  }, []);
+
+  const buildExportBundle = useCallback((): ExportBundle => {
     return {
       version: 3,
       exportedAt: new Date().toISOString(),
@@ -1295,31 +1630,141 @@ export function AppProvider({ children }: { children: ReactNode }) {
       roleplays: deduplicateById(roleplaysRef.current),
       exams: deduplicateById(examsRef.current),
       progress: progressRef.current,
-      settings: {
-        geminiModel: currentSettings.geminiModel,
-        audioBasePath: currentSettings.audioBasePath,
-        speechRate: currentSettings.speechRate,
-        voiceGender: currentSettings.voiceGender,
-        preferredVoiceName: currentSettings.preferredVoiceName,
-        autoPlayAudio: currentSettings.autoPlayAudio,
-        showPinyinByDefault: currentSettings.showPinyinByDefault,
-        theme: currentSettings.theme,
-        examGoal: currentSettings.examGoal ?? null,
-      },
+      settings: buildNonSecretSettings(),
     };
-  }, []);
+  }, [buildNonSecretSettings]);
+
+  const buildCloudSyncPayload = useCallback((): CloudSyncPayload => {
+    const srsByWordId: Record<string, SrsState> = {};
+    const srsByHanzi: Record<string, SrsState> = {};
+    const customVocabularies: VocabWord[] = [];
+    for (const word of vocabulariesRef.current) {
+      if (hasSrsHistory(word.srs)) {
+        srsByWordId[word.id] = word.srs;
+        const hanziKey = word.hanzi.trim();
+        if (hanziKey) {
+          const prevSrs = Object.prototype.hasOwnProperty.call(srsByHanzi, hanziKey)
+            ? srsByHanzi[hanziKey]
+            : null;
+          srsByHanzi[hanziKey] = prevSrs ? pickBestSrs(prevSrs, word.srs) : word.srs;
+        }
+      }
+      if (!word.isAdminPublished && !seedVocabIds.has(word.id)) {
+        customVocabularies.push(word);
+      }
+    }
+    const customDialogues = dialoguesRef.current.filter(
+      (item) => !item.isAdminPublished && !seedDialoguesById.has(item.id),
+    );
+    const customRoleplays = roleplaysRef.current.filter(
+      (item) => !item.isAdminPublished && !seedRoleplaysById.has(item.id),
+    );
+    const customExams = examsRef.current.filter(
+      (item) => !item.isAdminPublished && !seedExamsById.has(item.id),
+    );
+
+    return {
+      version: 4,
+      exportedAt: new Date().toISOString(),
+      progress: progressRef.current,
+      settings: buildNonSecretSettings(),
+      srsByWordId,
+      srsByHanzi,
+      customVocabularies,
+      customDialogues,
+      customRoleplays,
+      customExams,
+    };
+  }, [buildNonSecretSettings, seedVocabIds, seedDialoguesById, seedRoleplaysById, seedExamsById]);
 
   const exportAllData = useCallback((): ExportBundle => {
     return buildExportBundle();
   }, [buildExportBundle]);
 
+  const applySafeSettings = useCallback((incoming: Partial<ExportBundle['settings']> | undefined) => {
+    if (!incoming || typeof incoming !== 'object') {
+      return;
+    }
+    setSettings((prev) => {
+      const next: AppSettings = {
+        ...prev,
+        aiProvider:
+          incoming.aiProvider === 'gemini' ||
+          incoming.aiProvider === 'openai' ||
+          incoming.aiProvider === 'glm' ||
+          incoming.aiProvider === 'openai_compatible'
+            ? incoming.aiProvider
+            : prev.aiProvider,
+        geminiModel:
+          typeof incoming.geminiModel === 'string' && incoming.geminiModel.trim()
+            ? incoming.geminiModel.trim()
+            : prev.geminiModel,
+        openaiModel:
+          typeof incoming.openaiModel === 'string' && incoming.openaiModel.trim()
+            ? incoming.openaiModel.trim()
+            : prev.openaiModel,
+        glmModel:
+          typeof incoming.glmModel === 'string' && incoming.glmModel.trim()
+            ? incoming.glmModel.trim()
+            : prev.glmModel,
+        customAiBaseUrl:
+          typeof incoming.customAiBaseUrl === 'string'
+            ? incoming.customAiBaseUrl
+            : prev.customAiBaseUrl,
+        customAiModel:
+          typeof incoming.customAiModel === 'string'
+            ? incoming.customAiModel
+            : prev.customAiModel,
+        audioBasePath:
+          typeof incoming.audioBasePath === 'string'
+            ? incoming.audioBasePath
+            : prev.audioBasePath,
+        speechRate:
+          typeof incoming.speechRate === 'number'
+            ? incoming.speechRate
+            : prev.speechRate,
+        voiceGender:
+          incoming.voiceGender === 'auto' ||
+          incoming.voiceGender === 'female' ||
+          incoming.voiceGender === 'male'
+            ? incoming.voiceGender
+            : prev.voiceGender,
+        preferredVoiceName:
+          typeof incoming.preferredVoiceName === 'string'
+            ? incoming.preferredVoiceName
+            : prev.preferredVoiceName,
+        autoPlayAudio:
+          typeof incoming.autoPlayAudio === 'boolean'
+            ? incoming.autoPlayAudio
+            : prev.autoPlayAudio,
+        showPinyinByDefault:
+          typeof incoming.showPinyinByDefault === 'boolean'
+            ? incoming.showPinyinByDefault
+            : prev.showPinyinByDefault,
+        theme:
+          incoming.theme === 'light' ||
+          incoming.theme === 'dark' ||
+          incoming.theme === 'reading'
+            ? incoming.theme
+            : prev.theme,
+        examGoal:
+          incoming.examGoal !== undefined
+            ? incoming.examGoal
+            : (prev.examGoal ?? null),
+      };
+      saveSettings(next);
+      settingsRef.current = next;
+      return next;
+    });
+  }, []);
+
   const importAllData = useCallback(async (bundle: ExportBundle): Promise<void> => {
-    if (!Array.isArray(bundle.vocabularies) || !Array.isArray(bundle.dialogues)) {
+    if (!bundle || typeof bundle !== 'object' || !Array.isArray(bundle.vocabularies) || !Array.isArray(bundle.dialogues)) {
       throw new Error('File sao lưu không đúng định dạng HanziQuest.');
     }
 
-    const dedupedVocab = deduplicateVocabularies(bundle.vocabularies);
-    const dedupedDialogues = deduplicateById(bundle.dialogues);
+    const dedupedVocab = deduplicateVocabularies(sanitizeVocabList(bundle.vocabularies));
+    const dedupedDialogues = deduplicateById(sanitizeDialogues(bundle.dialogues));
 
     await saveAllVocabularies(dedupedVocab);
     await saveAllDialogues(dedupedDialogues);
@@ -1330,14 +1775,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDialogues(dedupedDialogues);
 
     if (Array.isArray(bundle.roleplays)) {
-      const dedupedRoleplays = deduplicateById(bundle.roleplays);
+      const dedupedRoleplays = deduplicateById(sanitizeRoleplays(bundle.roleplays));
       await saveAllRoleplays(dedupedRoleplays);
       roleplaysRef.current = dedupedRoleplays;
       setRoleplays(dedupedRoleplays);
     }
 
     if (Array.isArray(bundle.exams)) {
-      const dedupedExams = deduplicateById(bundle.exams);
+      const dedupedExams = deduplicateById(sanitizeExams(bundle.exams));
       await saveAllExams(dedupedExams);
       examsRef.current = dedupedExams;
       setExams(dedupedExams);
@@ -1345,65 +1790,109 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (bundle.progress) {
       const mergedProgress = normalizeProgress(bundle.progress);
+      mergedProgress.masteredWordIds = deriveRememberedWordIds(dedupedVocab);
       mergedProgress.badges = evaluateBadges(mergedProgress, dedupedVocab.length);
       saveProgress(mergedProgress);
       progressRef.current = mergedProgress;
       setProgress(mergedProgress);
     }
 
-    if (bundle.settings) {
-      setSettings((prev) => {
-        const next: AppSettings = {
-          geminiApiKey: prev.geminiApiKey,
-          supabaseUrl: prev.supabaseUrl,
-          supabaseAnonKey: prev.supabaseAnonKey,
-          geminiModel:
-            typeof bundle.settings.geminiModel === 'string'
-              ? bundle.settings.geminiModel
-              : prev.geminiModel,
-          audioBasePath:
-            typeof bundle.settings.audioBasePath === 'string'
-              ? bundle.settings.audioBasePath
-              : prev.audioBasePath,
-          speechRate:
-            typeof bundle.settings.speechRate === 'number'
-              ? bundle.settings.speechRate
-              : prev.speechRate,
-          voiceGender:
-            bundle.settings.voiceGender === 'auto' ||
-            bundle.settings.voiceGender === 'female' ||
-            bundle.settings.voiceGender === 'male'
-              ? bundle.settings.voiceGender
-              : prev.voiceGender,
-          preferredVoiceName:
-            typeof bundle.settings.preferredVoiceName === 'string'
-              ? bundle.settings.preferredVoiceName
-              : prev.preferredVoiceName,
-          autoPlayAudio:
-            typeof bundle.settings.autoPlayAudio === 'boolean'
-              ? bundle.settings.autoPlayAudio
-              : prev.autoPlayAudio,
-          showPinyinByDefault:
-            typeof bundle.settings.showPinyinByDefault === 'boolean'
-              ? bundle.settings.showPinyinByDefault
-              : prev.showPinyinByDefault,
-          theme:
-            bundle.settings.theme === 'light' ||
-            bundle.settings.theme === 'dark' ||
-            bundle.settings.theme === 'reading'
-              ? bundle.settings.theme
-              : prev.theme,
-          examGoal:
-            bundle.settings.examGoal !== undefined
-              ? bundle.settings.examGoal
-              : (prev.examGoal ?? null),
+    applySafeSettings(bundle.settings);
+  }, [applySafeSettings]);
+
+  const mergeCloudAndLocalBackup = useCallback(async (remote: StoredCloudBackup): Promise<void> => {
+    const localVocab = vocabulariesRef.current;
+    const localDialogues = dialoguesRef.current;
+    const localRoleplays = roleplaysRef.current;
+    const localExams = examsRef.current;
+
+    let nextVocab: VocabWord[];
+    let nextDialogues: DialogueScenario[];
+    let nextRoleplays: RoleplayScenario[];
+    let nextExams: MockExam[];
+
+    if (remote.version === 4 && 'srsByWordId' in remote) {
+      const remoteSrs = remote.srsByWordId && typeof remote.srsByWordId === 'object' ? remote.srsByWordId : {};
+      const remoteSrsByHanzi =
+        remote.srsByHanzi && typeof remote.srsByHanzi === 'object' ? remote.srsByHanzi : {};
+      const customVocab = sanitizeVocabList(Array.isArray(remote.customVocabularies) ? remote.customVocabularies : []);
+      const mergedWithCustom = deduplicateVocabularies([...localVocab, ...customVocab]);
+      nextVocab = mergedWithCustom.map((word) => {
+        const byIdState = Object.prototype.hasOwnProperty.call(remoteSrs, word.id)
+          ? sanitizeSrsState(remoteSrs[word.id])
+          : null;
+        const hanziKey = word.hanzi.trim();
+        const byHanziState =
+          hanziKey && Object.prototype.hasOwnProperty.call(remoteSrsByHanzi, hanziKey)
+            ? sanitizeSrsState(remoteSrsByHanzi[hanziKey])
+            : null;
+        let nextSrs = word.srs;
+        if (byIdState) {
+          nextSrs = pickBestSrs(nextSrs, byIdState);
+        }
+        if (byHanziState) {
+          nextSrs = pickBestSrs(nextSrs, byHanziState);
+        }
+        if (nextSrs === word.srs) {
+          return word;
+        }
+        return {
+          ...word,
+          srs: nextSrs,
         };
-        saveSettings(next);
-        settingsRef.current = next;
-        return next;
       });
+      nextDialogues = deduplicateById([...localDialogues, ...sanitizeDialogues(Array.isArray(remote.customDialogues) ? remote.customDialogues : [])]);
+      nextRoleplays = deduplicateById([...localRoleplays, ...sanitizeRoleplays(Array.isArray(remote.customRoleplays) ? remote.customRoleplays : [])]);
+      nextExams = deduplicateById([...localExams, ...sanitizeExams(Array.isArray(remote.customExams) ? remote.customExams : [])]);
+    } else {
+      const legacy = remote as ExportBundle;
+      const remoteVocab = sanitizeVocabList(Array.isArray(legacy.vocabularies) ? legacy.vocabularies : []);
+      const remoteDialogues = sanitizeDialogues(Array.isArray(legacy.dialogues) ? legacy.dialogues : []);
+      const remoteRoleplays = sanitizeRoleplays(Array.isArray(legacy.roleplays) ? legacy.roleplays : []);
+      const remoteExams = sanitizeExams(Array.isArray(legacy.exams) ? legacy.exams : []);
+
+      nextVocab = deduplicateVocabularies([...localVocab, ...remoteVocab]);
+      nextDialogues = deduplicateById([...localDialogues, ...remoteDialogues]);
+      nextRoleplays = deduplicateById([...localRoleplays, ...remoteRoleplays]);
+      nextExams = deduplicateById([...localExams, ...remoteExams]);
     }
-  }, []);
+
+    await Promise.all([
+      saveAllVocabularies(nextVocab),
+      saveAllDialogues(nextDialogues),
+      saveAllRoleplays(nextRoleplays),
+      saveAllExams(nextExams),
+    ]);
+
+    vocabulariesRef.current = nextVocab;
+    vocabCountRef.current = nextVocab.length;
+    dialoguesRef.current = nextDialogues;
+    roleplaysRef.current = nextRoleplays;
+    examsRef.current = nextExams;
+
+    setVocabularies(nextVocab);
+    setDialogues(nextDialogues);
+    setRoleplays(nextRoleplays);
+    setExams(nextExams);
+
+    if (remote.progress) {
+      const normalizedRemote = normalizeProgress(remote.progress);
+      const mergedProgress = mergeProgressData(progressRef.current, normalizedRemote, nextVocab.length);
+      mergedProgress.masteredWordIds = deriveRememberedWordIds(nextVocab);
+      mergedProgress.badges = evaluateBadges(mergedProgress, nextVocab.length);
+      saveProgress(mergedProgress);
+      progressRef.current = mergedProgress;
+      setProgress(mergedProgress);
+    } else {
+      const rememberedIds = deriveRememberedWordIds(nextVocab);
+      commitProgress((prev) => ({
+        ...prev,
+        masteredWordIds: rememberedIds,
+      }));
+    }
+
+    applySafeSettings(remote.settings);
+  }, [applySafeSettings]);
 
   const resetLocalLearningStateToCleanSeed = useCallback(async (): Promise<void> => {
     if (autoSyncTimerRef.current !== null) {
@@ -1423,9 +1912,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const freshProgress = createInitialProgress();
     freshProgress.badges = evaluateBadges(freshProgress, freshVocab.length);
 
-    if (cloudUserRef.current !== null) {
-      skipNextAutoSyncRef.current = true;
-    }
+    clearSharedMetaCache();
+    setSettings((prev) => {
+      const cleaned: AppSettings = {
+        ...DEFAULT_SETTINGS,
+        supabaseUrl: prev.supabaseUrl,
+        supabaseAnonKey: prev.supabaseAnonKey,
+        theme: prev.theme,
+        examGoal: null,
+      };
+      saveSettings(cleaned);
+      settingsRef.current = cleaned;
+      return cleaned;
+    });
 
     await Promise.all([
       saveAllVocabularies(freshVocab),
@@ -1458,11 +1957,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const preservedSupabaseUrl = settingsRef.current.supabaseUrl;
     const preservedSupabaseAnonKey = settingsRef.current.supabaseAnonKey;
     const preservedTheme = settingsRef.current.theme;
+    const wasSignedInLearner = cloudUserRef.current !== null && !isAdminRef.current;
     await clearAllStorage();
+    clearSharedMetaCache();
     latestSharedBundleRef.current = null;
     setPublishedContentIds([]);
     setLastSharedSyncAt(null);
-    removeLastCloudUid();
+    if (wasSignedInLearner) {
+      crossAccountSyncPausedRef.current = true;
+    } else {
+      removeLastCloudUid();
+    }
 
     const freshVocab = createSeedVocabulary();
     const freshDialogues = createSeedDialogues();
@@ -1482,6 +1987,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       supabaseUrl: preservedSupabaseUrl,
       supabaseAnonKey: preservedSupabaseAnonKey,
       theme: preservedTheme,
+      examGoal: null,
     };
     saveSettings(freshSettings);
 
@@ -1991,51 +2497,79 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!socialClient || isAdminRef.current || adminCheckFailedRef.current) {
         return;
       }
-      setCloudSyncStatus('syncing');
-      setCloudError(null);
-      try {
-        const bundle = buildExportBundle();
-        const currentProgress = progressRef.current;
-        const syncedAt = await saveCloudBackup(socialClient, user.id, bundle);
-        if (cloudUserRef.current?.id !== user.id) {
-          return;
-        }
-        const syncedProfile = await syncMyProfile(socialClient, {
-          userId: user.id,
-          displayName: user.displayName,
-          streakDays: currentProgress.streakDays,
-          longestStreak: currentProgress.longestStreak,
-          lastCheckInDate: currentProgress.lastCheckInDate,
-          masteredCount: currentProgress.masteredWordIds.length,
-          roleplayCount: currentProgress.completedRoleplayIds.length,
-        }).catch(() => null);
-        if (cloudUserRef.current?.id !== user.id) {
-          return;
-        }
-        if (syncedProfile) {
-          setMySocialProfile(syncedProfile);
-        }
-        crossAccountSyncPausedRef.current = false;
-        writeLastCloudUid(user.id);
-        setLastCloudSyncAt(syncedAt);
-        setCloudSyncStatus('synced');
-        if (!silent) {
-          showNotice('Đã đồng bộ toàn bộ tiến độ lên đám mây!');
-        }
-      } catch (err) {
-        if (cloudUserRef.current?.id !== user.id) {
-          return;
-        }
-        const message =
-          err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu lên đám mây.';
-        setCloudError(message);
-        setCloudSyncStatus('error');
-        if (!silent) {
-          showNotice('Đồng bộ thất bại — kiểm tra kết nối Supabase');
-        }
+      if (inFlightPushRef.current) {
+        queuedPushRef.current = { user, silent };
+        return inFlightPushRef.current;
       }
+
+      const runPush = async (targetUser: CloudUserInfo, isSilent: boolean) => {
+        const snapshotRevision = userMutationRevisionRef.current;
+        setCloudSyncStatus('syncing');
+        setCloudError(null);
+        try {
+          const payload = buildCloudSyncPayload();
+          const currentProgress = progressRef.current;
+          const syncedAt = await saveCloudBackup(socialClient, targetUser.id, payload);
+          if (cloudUserRef.current?.id !== targetUser.id) {
+            return;
+          }
+          const syncedProfile = await syncMyProfile(socialClient, {
+            userId: targetUser.id,
+            displayName: targetUser.displayName,
+            streakDays: currentProgress.streakDays,
+            longestStreak: currentProgress.longestStreak,
+            lastCheckInDate: currentProgress.lastCheckInDate,
+            masteredCount: currentProgress.masteredWordIds.length,
+            roleplayCount: currentProgress.completedRoleplayIds.length,
+          }).catch(() => null);
+          if (cloudUserRef.current?.id !== targetUser.id) {
+            return;
+          }
+          if (syncedProfile) {
+            setMySocialProfile(syncedProfile);
+          }
+          lastSyncedRevisionRef.current = Math.max(lastSyncedRevisionRef.current, snapshotRevision);
+          crossAccountSyncPausedRef.current = false;
+          writeLastCloudUid(targetUser.id);
+          setLastCloudSyncAt(syncedAt);
+          setCloudSyncStatus('synced');
+          if (!isSilent) {
+            showNotice('Đã đồng bộ toàn bộ tiến độ lên đám mây!');
+          }
+        } catch (err) {
+          if (cloudUserRef.current?.id !== targetUser.id) {
+            return;
+          }
+          const message =
+            err instanceof Error ? err.message : 'Không thể đồng bộ dữ liệu lên đám mây.';
+          setCloudError(message);
+          setCloudSyncStatus('error');
+          if (!isSilent) {
+            showNotice('Đồng bộ thất bại — kiểm tra kết nối Supabase');
+          }
+          throw err;
+        }
+      };
+
+      const task = (async () => {
+        try {
+          await runPush(user, silent);
+          while (queuedPushRef.current) {
+            const nextJob = queuedPushRef.current;
+            queuedPushRef.current = null;
+            if (cloudUserRef.current?.id === nextJob.user.id && !isAdminRef.current) {
+              await runPush(nextJob.user, nextJob.silent);
+            }
+          }
+        } finally {
+          inFlightPushRef.current = null;
+        }
+      })();
+
+      inFlightPushRef.current = task;
+      return task.catch(() => undefined);
     },
-    [socialClient, buildExportBundle, showNotice],
+    [socialClient, buildCloudSyncPayload, showNotice],
   );
 
   const pullStateFromCloud = useCallback(
@@ -2058,19 +2592,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setCloudSyncStatus('idle');
           return false;
         }
-        skipNextAutoSyncRef.current = true;
-        await importAllData(remote.bundle);
+        await mergeCloudAndLocalBackup(remote.bundle);
         if (cloudUserRef.current?.id !== user.id) {
           return false;
         }
+        if (!isAdminRef.current) {
+          const checkInRes = processDailyCheckIn(progressRef.current);
+          if (checkInRes.result.isNewDay) {
+            const updatedProgress: UserProgress = {
+              ...checkInRes.updatedProgress,
+              badges: evaluateBadges(checkInRes.updatedProgress, vocabCountRef.current),
+            };
+            saveProgress(updatedProgress);
+            progressRef.current = updatedProgress;
+            setProgress(updatedProgress);
+            pendingCheckInRef.current = checkInRes.result;
+          } else {
+            pendingCheckInRef.current = null;
+          }
+        }
         let sharedBundle = latestSharedBundleRef.current;
         try {
-          const freshBundle = await loadSharedBundleDeduplicated(socialClient);
-          if (cloudUserRef.current?.id !== user.id) {
-            return false;
+          const remoteMeta = await fetchSharedContentMeta(socialClient);
+          const cachedMeta = readSharedMetaCache();
+          if (
+            !cachedMeta ||
+            cachedMeta.count !== remoteMeta.count ||
+            cachedMeta.latestUpdatedAt !== remoteMeta.latestUpdatedAt
+          ) {
+            const freshBundle = await loadSharedBundleDeduplicated(socialClient);
+            if (cloudUserRef.current?.id !== user.id) {
+              return false;
+            }
+            latestSharedBundleRef.current = freshBundle;
+            sharedBundle = freshBundle;
+            writeSharedMetaCache({
+              count: freshBundle.publishedIds.length,
+              latestUpdatedAt: freshBundle.latestUpdatedAt,
+            });
+          } else {
+            sharedBundle = null;
           }
-          latestSharedBundleRef.current = freshBundle;
-          sharedBundle = freshBundle;
         } catch {
           sharedBundle = latestSharedBundleRef.current;
         }
@@ -2098,6 +2660,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             setMySocialProfile(syncedProfile);
           }
         }
+        lastSyncedRevisionRef.current = userMutationRevisionRef.current;
         crossAccountSyncPausedRef.current = false;
         writeLastCloudUid(user.id);
         setLastCloudSyncAt(remote.updatedAt);
@@ -2117,7 +2680,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [socialClient, importAllData, loadSharedBundleDeduplicated, applySharedBundle, showNotice],
+    [socialClient, mergeCloudAndLocalBackup, loadSharedBundleDeduplicated, applySharedBundle, showNotice],
   );
 
   useEffect(() => {
@@ -2180,7 +2743,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!socialClient) {
         return;
       }
-      const user = await getSocialUser(socialClient);
+      let user = null;
+      try {
+        user = await getSocialUser(socialClient);
+      } catch (err) {
+        if (isNetworkLikeError(err)) {
+          const { data: sessionData } = await socialClient.auth.getSession();
+          user = sessionData.session?.user ?? null;
+        }
+      }
+      if (!user && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const { data: sessionData } = await socialClient.auth.getSession();
+        user = sessionData.session?.user ?? null;
+      }
       if (cancelled) {
         return;
       }
@@ -2223,12 +2798,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (adminCheckFailed) {
           return;
         }
-        if (pendingCheckInRef.current) {
+        const previousUid = readLastCloudUid();
+        const pulled = await pullStateFromCloud(info, true);
+        if (pendingCheckInRef.current && !cancelled) {
           setCheckInModal(pendingCheckInRef.current);
           pendingCheckInRef.current = null;
         }
-        const previousUid = readLastCloudUid();
-        const pulled = await pullStateFromCloud(info, true);
         if (!pulled && !cancelled) {
           if (previousUid && previousUid !== user.id) {
             crossAccountSyncPausedRef.current = true;
@@ -2237,7 +2812,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             );
             return;
           }
-          await pushStateToCloud(info, true);
+          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+            await pushStateToCloud(info, true);
+          }
         }
       } finally {
         cloudHydratingRef.current = false;
@@ -2262,8 +2839,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ) {
       return;
     }
-    if (skipNextAutoSyncRef.current) {
-      skipNextAutoSyncRef.current = false;
+    if (userMutationRevisionRef.current <= lastSyncedRevisionRef.current) {
       return;
     }
     if (autoSyncTimerRef.current !== null) {
@@ -2274,7 +2850,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isAdminRef.current ||
         adminCheckFailedRef.current ||
         crossAccountSyncPausedRef.current ||
-        cloudHydratingRef.current
+        cloudHydratingRef.current ||
+        userMutationRevisionRef.current <= lastSyncedRevisionRef.current
       ) {
         autoSyncTimerRef.current = null;
         return;
@@ -2289,7 +2866,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
         autoSyncTimerRef.current = null;
       }
     };
-  }, [cloudUser, socialClient, isLoading, isAdmin, vocabularies, dialogues, roleplays, exams, progress, pushStateToCloud]);
+  }, [
+    cloudUser,
+    socialClient,
+    isLoading,
+    isAdmin,
+    vocabularies,
+    dialogues,
+    roleplays,
+    exams,
+    progress,
+    settings.theme,
+    settings.examGoal,
+    settings.speechRate,
+    settings.autoPlayAudio,
+    settings.showPinyinByDefault,
+    settings.voiceGender,
+    pushStateToCloud,
+  ]);
+
+  useEffect(() => {
+    if (!cloudUser || !socialClient || isAdmin) {
+      return;
+    }
+    const flushPendingSync = () => {
+      if (
+        isAdminRef.current ||
+        adminCheckFailedRef.current ||
+        crossAccountSyncPausedRef.current ||
+        cloudHydratingRef.current
+      ) {
+        return;
+      }
+      if (userMutationRevisionRef.current > lastSyncedRevisionRef.current) {
+        void pushStateToCloud(cloudUser, true);
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSync();
+      }
+    };
+    const handleOnline = () => {
+      flushPendingSync();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [cloudUser, socialClient, isAdmin, pushStateToCloud]);
 
   const openAuthModal = useCallback(() => {
     setCloudError(null);
@@ -2392,27 +3019,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
         tagName,
       );
       if (user && !needsEmailConfirmation) {
-        const safeName = displayName.trim() || (user.email ?? 'Học viên').split('@')[0];
-        const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
-          user.id,
-          user.email ?? email,
-          safeName,
-          tagName,
-        );
-        if (!isAdminAccount && !adminCheckFailed) {
+        cloudHydratingRef.current = true;
+        try {
           if (previousUid && previousUid !== user.id) {
-            crossAccountSyncPausedRef.current = true;
-            showNotice(
-              'Đã tạo tài khoản mới — không tự đẩy dữ liệu từ tài khoản trước lên đám mây.',
-            );
-          } else {
-            await pushStateToCloud(info, false);
+            await resetLocalLearningStateToCleanSeed();
+            await refreshSharedContent(true);
           }
+          const safeName = displayName.trim() || (user.email ?? 'Học viên').split('@')[0];
+          const { info, isAdmin: isAdminAccount, adminCheckFailed } = await hydrateUserIdentity(
+            user.id,
+            user.email ?? email,
+            safeName,
+            tagName,
+          );
+          if (!isAdminAccount && !adminCheckFailed) {
+            if (previousUid && previousUid !== user.id) {
+              crossAccountSyncPausedRef.current = false;
+              await pushStateToCloud(info, true);
+              showNotice('Đã tạo tài khoản mới và tách sạch dữ liệu khỏi tài khoản trước.');
+            } else {
+              await pushStateToCloud(info, false);
+            }
+          }
+        } finally {
+          cloudHydratingRef.current = false;
         }
       }
       return { needsEmailConfirm: needsEmailConfirmation };
     },
-    [socialClient, hydrateUserIdentity, pushStateToCloud, showNotice],
+    [socialClient, hydrateUserIdentity, pushStateToCloud, resetLocalLearningStateToCleanSeed, refreshSharedContent, showNotice],
   );
 
   const signOutCloud = useCallback(async (): Promise<void> => {
@@ -2420,22 +3055,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(autoSyncTimerRef.current);
       autoSyncTimerRef.current = null;
     }
+    let syncFailedOnSignOut = false;
     signOutHandlingRef.current = true;
     try {
       if (
         !isAdminRef.current &&
         cloudUserRef.current &&
         !crossAccountSyncPausedRef.current &&
-        !adminCheckFailedRef.current
+        !adminCheckFailedRef.current &&
+        userMutationRevisionRef.current > lastSyncedRevisionRef.current
       ) {
         try {
-          await pushStateToCloud(cloudUserRef.current, true);
+          const payload = buildCloudSyncPayload();
+          await saveCloudBackup(socialClient!, cloudUserRef.current.id, payload);
+          lastSyncedRevisionRef.current = userMutationRevisionRef.current;
         } catch {
-          undefined;
+          syncFailedOnSignOut = true;
         }
       }
       if (socialClient) {
-        await signOutSocial(socialClient);
+        try {
+          await signOutSocial(socialClient);
+        } catch {
+          await socialClient.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        }
       }
     } catch {
       undefined;
@@ -2448,6 +3091,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         crossAccountSyncPausedRef.current = false;
         cloudHydratingRef.current = false;
         skipNextAutoSyncRef.current = false;
+        userMutationRevisionRef.current = 0;
+        lastSyncedRevisionRef.current = 0;
         removeLastCloudUid();
         setCloudUser(null);
         setMySocialProfile(null);
@@ -2469,10 +3114,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         signOutHandlingRef.current = false;
       }
     }
-    showNotice('Đã đăng xuất tài khoản đồng bộ');
+    showNotice(
+      syncFailedOnSignOut
+        ? 'Đã đăng xuất (lưu ý: chưa kịp đẩy thay đổi cuối lên Cloud do lỗi mạng)'
+        : 'Đã đăng xuất tài khoản đồng bộ',
+    );
   }, [
     socialClient,
-    pushStateToCloud,
+    buildCloudSyncPayload,
     resetLocalLearningStateToCleanSeed,
     refreshSharedContent,
     showNotice,
@@ -2501,6 +3150,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isLoading,
         activeTab,
         setActiveTab,
+        navigationContext,
+        navigateWithContext,
+        clearNavigationContext,
         conversationMode,
         setConversationMode,
         openConversation,

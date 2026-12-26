@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import type { ExportBundle } from '../types';
+import type { StoredCloudBackup } from '../types';
 
 export const SUPABASE_SCHEMA_SQL = `create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -17,11 +17,15 @@ export const SUPABASE_SCHEMA_SQL = `create table if not exists public.profiles (
 alter table public.profiles add column if not exists tag_name text;
 
 update public.profiles
-set tag_name = lower(regexp_replace(friend_code, '^#', ''))
+set tag_name = left(regexp_replace(lower(regexp_replace(friend_code, '^#', '')), '[^a-z0-9_]', '_', 'g'), 24)
 where tag_name is null or btrim(tag_name) = '';
 
 create unique index if not exists profiles_tag_name_lower_idx
   on public.profiles (lower(tag_name))
+  where tag_name is not null;
+
+create index if not exists profiles_tag_name_idx
+  on public.profiles (tag_name)
   where tag_name is not null;
 
 create table if not exists public.friendships (
@@ -93,6 +97,102 @@ begin
 exception when duplicate_object then null;
 end $$;
 
+do $$
+begin
+  alter table public.profiles
+    add constraint profiles_stats_non_negative_check check (
+      coalesce(streak_days, 0) >= 0
+      and coalesce(longest_streak, 0) >= 0
+      and coalesce(mastered_count, 0) >= 0
+      and coalesce(roleplay_count, 0) >= 0
+    );
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table public.squads
+    add constraint squads_name_length_check check (char_length(btrim(name)) between 1 and 60);
+exception when duplicate_object then null;
+end $$;
+
+create or replace function public.is_squad_member(p_squad_id uuid, p_user_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select auth.uid() is not null
+    and p_user_id = auth.uid()
+    and exists (
+      select 1
+      from public.squad_members
+      where squad_id = p_squad_id
+        and user_id = p_user_id
+    );
+$$;
+
+create or replace function public.are_users_connected(p_user_a uuid, p_user_b uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select auth.uid() is not null
+    and (p_user_a = auth.uid() or p_user_b = auth.uid())
+    and (
+      exists (
+        select 1
+        from public.friendships
+        where (user_id = p_user_a and friend_id = p_user_b)
+           or (user_id = p_user_b and friend_id = p_user_a)
+      ) or exists (
+        select 1
+        from public.squad_members sm1
+        join public.squad_members sm2 on sm1.squad_id = sm2.squad_id
+        where sm1.user_id = p_user_a
+          and sm2.user_id = p_user_b
+      )
+    );
+$$;
+
+create or replace function public.enforce_nudge_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (
+    select 1
+    from public.nudges
+    where from_user_id = new.from_user_id
+      and to_user_id = new.to_user_id
+      and created_at > now() - interval '30 minutes'
+  ) then
+    raise exception 'Bạn vừa nhắc người này gần đây. Hãy đợi 30 phút rồi nhắc lại nhé.';
+  end if;
+  if (
+    select count(*)
+    from public.nudges
+    where from_user_id = new.from_user_id
+      and to_user_id = new.to_user_id
+      and created_at >= date_trunc('day', now())
+  ) >= 5 then
+    raise exception 'Bạn đã gửi tối đa 5 lời nhắc cho người này trong hôm nay.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_nudge_rate_limit_trigger on public.nudges;
+create trigger enforce_nudge_rate_limit_trigger
+  before insert on public.nudges
+  for each row
+  execute function public.enforce_nudge_rate_limit();
+
 create or replace function public.enforce_squad_member_limit()
 returns trigger
 language plpgsql
@@ -158,10 +258,187 @@ create trigger cleanup_empty_squad_after_leave_trigger
   for each row
   execute function public.cleanup_empty_squad_after_leave();
 
+create or replace function public.transfer_owned_squads_before_profile_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_squad_id uuid;
+  v_next_owner uuid;
+begin
+  for v_squad_id in
+    select id from public.squads where owner_id = old.id for update
+  loop
+    select user_id
+      into v_next_owner
+      from public.squad_members
+     where squad_id = v_squad_id
+       and user_id <> old.id
+     order by joined_at asc
+     limit 1;
+    if v_next_owner is not null then
+      update public.squads
+         set owner_id = v_next_owner
+       where id = v_squad_id;
+    end if;
+  end loop;
+  return old;
+end;
+$$;
+
+drop trigger if exists transfer_owned_squads_before_profile_delete_trigger on public.profiles;
+create trigger transfer_owned_squads_before_profile_delete_trigger
+  before delete on public.profiles
+  for each row
+  execute function public.transfer_owned_squads_before_profile_delete();
+
+create or replace function public.lookup_profile_exact(p_query text)
+returns setof public.profiles
+language plpgsql
+security definer
+set search_path = public
+stable
+as $$
+declare
+  v_raw text;
+  v_tag_part text;
+  v_norm_code text;
+begin
+  if auth.uid() is null then
+    raise exception 'Bạn cần đăng nhập để tìm kiếm người dùng.';
+  end if;
+  v_raw := btrim(coalesce(p_query, ''));
+  if v_raw = '' then
+    return;
+  end if;
+  if position('#' in v_raw) > 0 then
+    v_tag_part := btrim(split_part(v_raw, '#', array_length(string_to_array(v_raw, '#'), 1)));
+  else
+    v_tag_part := v_raw;
+  end if;
+  if v_tag_part = '' then
+    return;
+  end if;
+  v_norm_code := upper(regexp_replace(v_tag_part, '\s+', '', 'g'));
+  if left(v_norm_code, 4) = '#HZ-' then
+    v_norm_code := v_norm_code;
+  elsif left(v_norm_code, 3) = 'HZ-' then
+    v_norm_code := '#' || v_norm_code;
+  elsif left(v_norm_code, 1) = '#' then
+    v_norm_code := v_norm_code;
+  else
+    v_norm_code := '#HZ-' || v_norm_code;
+  end if;
+
+  return query
+  select p.*
+    from public.profiles p
+   where lower(p.tag_name) = lower(v_tag_part)
+      or upper(p.friend_code) = v_norm_code
+   limit 1;
+end;
+$$;
+
+create or replace function public.create_study_squad(p_name text)
+returns public.squads
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_clean_name text;
+  v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_code text;
+  v_squad public.squads;
+  v_attempt int := 0;
+  v_i int;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then
+    raise exception 'Bạn cần đăng nhập để tạo nhóm học.';
+  end if;
+  v_clean_name := btrim(coalesce(p_name, ''));
+  if char_length(v_clean_name) < 1 or char_length(v_clean_name) > 60 then
+    raise exception 'Tên nhóm học phải từ 1 đến 60 ký tự.';
+  end if;
+  loop
+    v_attempt := v_attempt + 1;
+    v_code := 'SQ-';
+    for v_i in 1..5 loop
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+    end loop;
+    begin
+      insert into public.squads (name, invite_code, owner_id)
+      values (v_clean_name, v_code, v_uid)
+      returning * into v_squad;
+      insert into public.squad_members (squad_id, user_id)
+      values (v_squad.id, v_uid);
+      return v_squad;
+    exception when unique_violation then
+      if v_attempt >= 8 then
+        raise exception 'Không thể tạo mã mời nhóm học duy nhất.';
+      end if;
+    end;
+  end loop;
+end;
+$$;
+
+create or replace function public.join_squad_by_code(p_invite_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid;
+  v_norm text;
+  v_squad public.squads;
+  v_already boolean;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then
+    raise exception 'Bạn cần đăng nhập để tham gia nhóm học.';
+  end if;
+  v_norm := upper(regexp_replace(btrim(coalesce(p_invite_code, '')), '\s+', '', 'g'));
+  if v_norm = '' then
+    raise exception 'Vui lòng nhập mã mời nhóm học.';
+  end if;
+  select * into v_squad
+    from public.squads
+   where upper(invite_code) = v_norm
+   limit 1;
+  if not found then
+    raise exception 'Không tìm thấy nhóm học với mã %.', v_norm;
+  end if;
+  select exists (
+    select 1
+    from public.squad_members
+    where squad_id = v_squad.id
+      and user_id = v_uid
+  ) into v_already;
+  if v_already then
+    return jsonb_build_object(
+      'squad', to_jsonb(v_squad),
+      'alreadyExists', true
+    );
+  end if;
+  insert into public.squad_members (squad_id, user_id)
+  values (v_squad.id, v_uid);
+  return jsonb_build_object(
+    'squad', to_jsonb(v_squad),
+    'alreadyExists', false
+  );
+end;
+$$;
+
 create index if not exists friendships_user_id_idx on public.friendships (user_id);
 create index if not exists friendships_friend_id_idx on public.friendships (friend_id);
 create index if not exists nudges_from_user_id_idx on public.nudges (from_user_id);
 create index if not exists nudges_to_user_id_idx on public.nudges (to_user_id);
+create index if not exists nudges_pair_created_idx on public.nudges (from_user_id, to_user_id, created_at desc);
 create index if not exists squads_owner_id_idx on public.squads (owner_id);
 create index if not exists squad_members_user_id_idx on public.squad_members (user_id);
 
@@ -172,11 +449,21 @@ alter table public.squads enable row level security;
 alter table public.squad_members enable row level security;
 
 drop policy if exists "profiles_select_authenticated" on public.profiles;
-create policy "profiles_select_authenticated"
+drop policy if exists "profiles_select_scoped" on public.profiles;
+create policy "profiles_select_scoped"
   on public.profiles
   for select
   to authenticated
-  using (true);
+  using (
+    (select auth.uid()) = id
+    or public.are_users_connected((select auth.uid()), id)
+    or exists (
+      select 1
+      from public.nudges n
+      where (n.to_user_id = (select auth.uid()) and n.from_user_id = id)
+         or (n.from_user_id = (select auth.uid()) and n.to_user_id = id)
+    )
+  );
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own"
@@ -226,7 +513,10 @@ create policy "nudges_insert_own"
   on public.nudges
   for insert
   to authenticated
-  with check ((select auth.uid()) = from_user_id);
+  with check (
+    (select auth.uid()) = from_user_id
+    and public.are_users_connected((select auth.uid()), to_user_id)
+  );
 
 drop policy if exists "nudges_delete_recipient" on public.nudges;
 create policy "nudges_delete_recipient"
@@ -236,11 +526,15 @@ create policy "nudges_delete_recipient"
   using ((select auth.uid()) = to_user_id);
 
 drop policy if exists "squads_select_authenticated" on public.squads;
-create policy "squads_select_authenticated"
+drop policy if exists "squads_select_member" on public.squads;
+create policy "squads_select_member"
   on public.squads
   for select
   to authenticated
-  using (true);
+  using (
+    (select auth.uid()) = owner_id
+    or public.is_squad_member(id, (select auth.uid()))
+  );
 
 drop policy if exists "squads_insert_own" on public.squads;
 create policy "squads_insert_own"
@@ -257,11 +551,15 @@ create policy "squads_delete_own"
   using ((select auth.uid()) = owner_id);
 
 drop policy if exists "squad_members_select_authenticated" on public.squad_members;
-create policy "squad_members_select_authenticated"
+drop policy if exists "squad_members_select_member" on public.squad_members;
+create policy "squad_members_select_member"
   on public.squad_members
   for select
   to authenticated
-  using (true);
+  using (
+    (select auth.uid()) = user_id
+    or public.is_squad_member(squad_id, (select auth.uid()))
+  );
 
 drop policy if exists "squad_members_insert_own" on public.squad_members;
 create policy "squad_members_insert_own"
@@ -282,6 +580,13 @@ create table if not exists public.user_cloud_backups (
   payload jsonb not null,
   updated_at timestamptz not null default now()
 );
+
+do $$
+begin
+  alter table public.user_cloud_backups
+    add constraint user_cloud_backups_size_check check (octet_length(payload::text) <= 2097152);
+exception when duplicate_object then null;
+end $$;
 
 alter table public.user_cloud_backups enable row level security;
 
@@ -381,8 +686,20 @@ revoke all on table public.admin_users from anon, authenticated;
 revoke all on table public.shared_content from anon, authenticated;
 revoke all on function public.enforce_squad_member_limit() from public, anon, authenticated;
 revoke all on function public.cleanup_empty_squad_after_leave() from public, anon, authenticated;
+revoke all on function public.enforce_nudge_rate_limit() from public, anon, authenticated;
+revoke all on function public.transfer_owned_squads_before_profile_delete() from public, anon, authenticated;
+revoke all on function public.is_squad_member(uuid, uuid) from public, anon;
+revoke all on function public.are_users_connected(uuid, uuid) from public, anon;
+revoke all on function public.lookup_profile_exact(text) from public, anon;
+revoke all on function public.create_study_squad(text) from public, anon;
+revoke all on function public.join_squad_by_code(text) from public, anon;
 
 grant usage on schema public to anon, authenticated, service_role;
+grant execute on function public.is_squad_member(uuid, uuid) to authenticated;
+grant execute on function public.are_users_connected(uuid, uuid) to authenticated;
+grant execute on function public.lookup_profile_exact(text) to authenticated;
+grant execute on function public.create_study_squad(text) to authenticated;
+grant execute on function public.join_squad_by_code(text) to authenticated;
 grant select on public.shared_content to anon, authenticated;
 grant insert, update, delete on public.shared_content to authenticated;
 grant select on public.admin_users to authenticated;
@@ -477,32 +794,23 @@ interface NudgeRow {
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_SQUAD_MEMBERS = 5;
 
 function generateRandomCode(prefix: string, length: number): string {
+  const bytes = new Uint8Array(length);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
   let suffix = '';
   for (let i = 0; i < length; i += 1) {
-    const idx = Math.floor(Math.random() * CODE_ALPHABET.length);
-    suffix += CODE_ALPHABET[idx];
+    suffix += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
   }
   return `${prefix}${suffix}`;
-}
-
-function normalizeFriendCode(input: string): string {
-  const cleaned = input.trim().toUpperCase().replace(/\s+/g, '');
-  if (!cleaned) {
-    return '';
-  }
-  if (cleaned.startsWith('#HZ-')) {
-    return cleaned;
-  }
-  if (cleaned.startsWith('HZ-')) {
-    return `#${cleaned}`;
-  }
-  if (cleaned.startsWith('#')) {
-    return cleaned;
-  }
-  return `#HZ-${cleaned}`;
 }
 
 function normalizeInviteCode(input: string): string {
@@ -587,10 +895,6 @@ export function createSocialClient(url: string, anonKey: string): SupabaseClient
       autoRefreshToken: true,
     },
   });
-}
-
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 export function translateAuthError(message: string): string {
@@ -816,25 +1120,39 @@ export async function syncMyProfile(
 
     const { data: inserted, error: insertError } = await client
       .from('profiles')
-      .upsert(
-        {
-          id: params.userId,
-          display_name: safeDisplayName,
-          friend_code: friendCode,
-          tag_name: candidateTag,
-          streak_days: params.streakDays,
-          longest_streak: params.longestStreak,
-          last_check_in_date: params.lastCheckInDate,
-          mastered_count: params.masteredCount,
-          roleplay_count: params.roleplayCount,
-          updated_at: nowIso,
-        },
-        { onConflict: 'id' }
-      )
+      .insert({
+        id: params.userId,
+        display_name: safeDisplayName,
+        friend_code: friendCode,
+        tag_name: candidateTag,
+        streak_days: params.streakDays,
+        longest_streak: params.longestStreak,
+        last_check_in_date: params.lastCheckInDate,
+        mastered_count: params.masteredCount,
+        roleplay_count: params.roleplayCount,
+        updated_at: nowIso,
+      })
       .select('*')
       .single();
 
-    if (!insertError && inserted) {
+    if (insertError) {
+      const code = (insertError as { code?: string }).code;
+      const details = `${insertError.message ?? ''} ${(insertError as { details?: string }).details ?? ''}`.toLowerCase();
+      if (code === '23505' && !details.includes('friend_code') && !details.includes('tag_name')) {
+        const { data: existingAfterRace } = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', params.userId)
+          .maybeSingle();
+        if (existingAfterRace) {
+          return existingAfterRace as SocialProfile;
+        }
+      }
+      lastErrorMessage = insertError.message || lastErrorMessage;
+      continue;
+    }
+
+    if (inserted) {
       const saved = inserted as SocialProfile;
       if (preferredCheck?.valid && saved.tag_name !== preferredCheck.normalized) {
         await client.auth
@@ -851,7 +1169,6 @@ export async function syncMyProfile(
       }
       return saved;
     }
-    lastErrorMessage = insertError?.message || lastErrorMessage;
   }
 
   throw new Error(lastErrorMessage);
@@ -875,7 +1192,7 @@ export async function updateProfileIdentity(
   const { data: conflictData, error: conflictError } = await client
     .from('profiles')
     .select('id')
-    .ilike('tag_name', escapeLikePattern(tagCheck.normalized))
+    .eq('tag_name', tagCheck.normalized)
     .neq('id', userId)
     .maybeSingle();
 
@@ -969,44 +1286,15 @@ async function findProfileByCodeOrTag(
     throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
   }
 
-  const lastHashIndex = trimmed.lastIndexOf('#');
-  const tagPart = lastHashIndex >= 0 ? trimmed.slice(lastHashIndex + 1).trim() : trimmed;
-  if (!tagPart) {
-    throw new Error('Vui lòng nhập Tên#tagname, #tagname hoặc mã kết bạn (VD: #cua1cang).');
+  const { data, error } = await client.rpc('lookup_profile_exact', {
+    p_query: trimmed,
+  });
+
+  if (error) {
+    throw new Error(error.message);
   }
 
-  let target: SocialProfile | null = null;
-
-  const { data: byTagData, error: byTagError } = await client
-    .from('profiles')
-    .select('*')
-    .ilike('tag_name', escapeLikePattern(tagPart.toLowerCase()))
-    .maybeSingle();
-
-  if (byTagError) {
-    throw new Error(byTagError.message);
-  }
-
-  if (byTagData) {
-    target = byTagData as SocialProfile;
-  } else {
-    const normalizedCode = normalizeFriendCode(tagPart);
-    if (normalizedCode) {
-      const { data: byCodeData, error: byCodeError } = await client
-        .from('profiles')
-        .select('*')
-        .eq('friend_code', normalizedCode)
-        .maybeSingle();
-
-      if (byCodeError) {
-        throw new Error(byCodeError.message);
-      }
-      if (byCodeData) {
-        target = byCodeData as SocialProfile;
-      }
-    }
-  }
-
+  const target = Array.isArray(data) ? (data[0] as SocialProfile | undefined) : (data as SocialProfile | null);
   if (!target) {
     throw new Error(
       `Không tìm thấy người dùng với "${trimmed}". Hãy kiểm tra lại Tên#tagname hoặc mã kết bạn.`
@@ -1169,6 +1457,16 @@ export async function sendNudge(
   }
 }
 
+export async function dismissIncomingNudge(
+  client: SupabaseClient,
+  nudgeId: string
+): Promise<void> {
+  const { error } = await client.from('nudges').delete().eq('id', nudgeId);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function fetchIncomingNudges(
   client: SupabaseClient,
   myUserId: string
@@ -1259,48 +1557,28 @@ async function hydrateSquads(
 
 export async function createStudySquad(
   client: SupabaseClient,
-  myUserId: string,
+  _myUserId: string,
   name: string
 ): Promise<StudySquadWithMembers> {
   const cleanName = name.trim();
   if (!cleanName) {
     throw new Error('Vui lòng nhập tên nhóm học.');
   }
-
-  let createdSquad: SquadRow | null = null;
-  let lastErrorMessage = 'Không thể tạo nhóm học.';
-
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const inviteCode = generateRandomCode('SQ-', 5);
-    const { data, error } = await client
-      .from('squads')
-      .insert({
-        name: cleanName,
-        invite_code: inviteCode,
-        owner_id: myUserId,
-      })
-      .select('*')
-      .single();
-
-    if (!error && data) {
-      createdSquad = data as SquadRow;
-      break;
-    }
-    lastErrorMessage = error?.message || lastErrorMessage;
+  if (cleanName.length > 60) {
+    throw new Error('Tên nhóm học tối đa 60 ký tự.');
   }
 
-  if (!createdSquad) {
-    throw new Error(lastErrorMessage);
-  }
-
-  const { error: memberError } = await client.from('squad_members').insert({
-    squad_id: createdSquad.id,
-    user_id: myUserId,
+  const { data, error } = await client.rpc('create_study_squad', {
+    p_name: cleanName,
   });
 
-  if (memberError) {
-    await client.from('squads').delete().eq('id', createdSquad.id);
-    throw new Error(memberError.message);
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const createdSquad = (Array.isArray(data) ? data[0] : data) as SquadRow | null;
+  if (!createdSquad) {
+    throw new Error('Không thể tạo nhóm học.');
   }
 
   const hydrated = await hydrateSquads(client, [createdSquad]);
@@ -1309,7 +1587,7 @@ export async function createStudySquad(
 
 export async function joinStudySquad(
   client: SupabaseClient,
-  myUserId: string,
+  _myUserId: string,
   inviteCode: string
 ): Promise<StudySquadWithMembers & { alreadyExists?: boolean }> {
   const normalized = normalizeInviteCode(inviteCode);
@@ -1317,57 +1595,21 @@ export async function joinStudySquad(
     throw new Error('Vui lòng nhập mã mời nhóm học.');
   }
 
-  const { data: squadData, error: squadError } = await client
-    .from('squads')
-    .select('*')
-    .eq('invite_code', normalized)
-    .maybeSingle();
+  const { data, error } = await client.rpc('join_squad_by_code', {
+    p_invite_code: normalized,
+  });
 
-  if (squadError) {
-    throw new Error(squadError.message);
+  if (error) {
+    throw new Error(error.message);
   }
 
-  const squad = squadData as SquadRow | null;
-  if (!squad) {
+  const parsed = data as { squad?: SquadRow; alreadyExists?: boolean } | null;
+  if (!parsed?.squad) {
     throw new Error(`Không tìm thấy nhóm học với mã ${normalized}.`);
   }
 
-  const { data: existingMembersData, error: membersError } = await client
-    .from('squad_members')
-    .select('*')
-    .eq('squad_id', squad.id);
-
-  if (membersError) {
-    throw new Error(membersError.message);
-  }
-
-  const existingMembers = (existingMembersData ?? []) as SquadMemberRow[];
-  const alreadyInSquad = existingMembers.some((member) => member.user_id === myUserId);
-
-  if (alreadyInSquad) {
-    const hydrated = await hydrateSquads(client, [squad]);
-    return { ...hydrated[0], alreadyExists: true };
-  }
-
-  if (existingMembers.length >= MAX_SQUAD_MEMBERS) {
-    throw new Error(`Nhóm học đã đạt tối đa ${MAX_SQUAD_MEMBERS} thành viên.`);
-  }
-
-  const { error: joinError } = await client.from('squad_members').insert({
-    squad_id: squad.id,
-    user_id: myUserId,
-  });
-
-  if (joinError) {
-    if ((joinError as { code?: string }).code === '23505') {
-      const hydrated = await hydrateSquads(client, [squad]);
-      return { ...hydrated[0], alreadyExists: true };
-    }
-    throw new Error(joinError.message);
-  }
-
-  const hydrated = await hydrateSquads(client, [squad]);
-  return { ...hydrated[0], alreadyExists: false };
+  const hydrated = await hydrateSquads(client, [parsed.squad]);
+  return { ...hydrated[0], alreadyExists: Boolean(parsed.alreadyExists) };
 }
 
 export async function fetchMySquads(
@@ -1423,7 +1665,7 @@ export async function leaveStudySquad(
 export async function saveCloudBackup(
   client: SupabaseClient,
   userId: string,
-  bundle: ExportBundle
+  bundle: StoredCloudBackup
 ): Promise<string> {
   const updatedAt = new Date().toISOString();
   const { error } = await client.from('user_cloud_backups').upsert(
@@ -1445,7 +1687,7 @@ export async function saveCloudBackup(
 export async function loadCloudBackup(
   client: SupabaseClient,
   userId: string
-): Promise<{ bundle: ExportBundle; updatedAt: string } | null> {
+): Promise<{ bundle: StoredCloudBackup; updatedAt: string } | null> {
   const { data, error } = await client
     .from('user_cloud_backups')
     .select('payload, updated_at')
@@ -1460,8 +1702,13 @@ export async function loadCloudBackup(
     return null;
   }
 
-  const row = data as { payload: ExportBundle; updated_at: string };
-  if (!row.payload || !Array.isArray(row.payload.vocabularies)) {
+  const row = data as { payload: StoredCloudBackup; updated_at: string };
+  if (!row.payload || typeof row.payload !== 'object') {
+    return null;
+  }
+  const isV4 = (row.payload as { version?: number }).version === 4;
+  const isLegacy = Array.isArray((row.payload as { vocabularies?: unknown }).vocabularies);
+  if (!isV4 && !isLegacy) {
     return null;
   }
 

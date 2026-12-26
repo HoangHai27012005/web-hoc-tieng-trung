@@ -23,7 +23,15 @@ function getLastSevenDays(): { dateKey: string; dayLabel: string }[] {
 export const DailyCheckInModal: React.FC = () => {
   const { checkInModal, dismissCheckInModal, progress, openConversation, isAdmin } = useApp();
 
-  if (!checkInModal || isAdmin) {
+  const hasSeenTutorial = (() => {
+    try {
+      return window.localStorage.getItem('hanziquest_tutorial_seen_v1') === '1';
+    } catch {
+      return true;
+    }
+  })();
+
+  if (!checkInModal || isAdmin || (!hasSeenTutorial && checkInModal.streakDays <= 1)) {
     return null;
   }
 

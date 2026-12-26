@@ -1,5 +1,6 @@
 import { MINI_DICTIONARY } from '../data/miniDictionary';
 import type { ActiveTab, HskLevel, VocabWord } from '../types';
+import { callAiModel, type AiRequestConfig } from './geminiService';
 
 export interface AssistantAction {
   label: string;
@@ -37,8 +38,7 @@ interface AssistantIntent {
   isGrammar?: boolean;
 }
 
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const DEPRECATED_GEMINI_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash']);
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
 
 const HANZI_REGEX = /[\u4e00-\u9fff]+/g;
 
@@ -1185,38 +1185,15 @@ export function askLocalAssistant(
 
 function resolveGeminiModel(model?: string): string {
   const trimmed = (model ?? '').trim();
-  if (!trimmed || DEPRECATED_GEMINI_MODELS.has(trimmed)) {
-    return DEFAULT_GEMINI_MODEL;
-  }
-  return trimmed;
+  return trimmed || DEFAULT_GEMINI_MODEL;
 }
 
-interface GeminiApiResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
-  }>;
-  error?: {
-    message?: string;
-  };
-}
-
-export async function askGeminiAssistant(params: {
-  apiKey: string;
-  model: string;
+export async function askAssistantWithAi(params: {
+  aiConfig: AiRequestConfig;
   question: string;
   vocabMatches: AssistantVocabMatch[];
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
 }): Promise<AssistantReply> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) {
-    throw new Error('Vui lòng nhập Gemini API Key trong phần Cài đặt.');
-  }
-
-  const safeModel = resolveGeminiModel(params.model);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
   const vocabContext =
     params.vocabMatches.length > 0
       ? `Các từ vựng liên quan tìm thấy trong ứng dụng:\n${params.vocabMatches
@@ -1230,55 +1207,31 @@ export async function askGeminiAssistant(params: {
   const systemInstructionText = [
     'Bạn là Trợ lý học tiếng Trung HanziQuest thân thiện, trả lời bằng tiếng Việt ngắn gọn, rõ ràng, dễ hiểu cho người Việt học tiếng Trung.',
     'Thông tin đúng về HanziQuest:',
-    '- Bao gồm các mục: Tổng quan (có đặt ngày thi mục tiêu), Lộ trình HSK 3.0 theo từng ngày, Giao tiếp (nhập vai và hội thoại), Quy tắc đọc (21 thanh mẫu, 36 vận mẫu, thanh điệu, ghép âm, biến điệu, nét cơ bản), Flashcard SRS (chỉ có 2 nút Quên và Nhớ), Luyện viết (ô 米字格 và chính tả), Phòng thi HSK 3.0, Luyện nghe, Bạn bè & Đồng bộ giữa 2 thiết bị, Nhập liệu ảnh/PDF, Cài đặt (3 giao diện Sáng / Đọc sách / Màu tối).',
+    '- Bao gồm 7 khu vực: Tổng quan (có Ôn nhanh 5 phút và đặt ngày thi mục tiêu), Học tập (Lộ trình HSK 3.0 & Nền tảng/Quy tắc đọc), Giao tiếp (nhập vai và hội thoại), Luyện tập (Flashcard SRS 2 nút Quên/Nhớ, Viết & Chính tả, Trắc nghiệm, Nghe), Phòng thi HSK 3.0, Bạn bè & Đồng bộ giữa 2 thiết bị, Kho của tôi (Quản lý nội dung & Nhập liệu ảnh/PDF), và Cài đặt (3 giao diện Sáng / Đọc sách / Màu tối, chọn linh động Gemini / GPT / GLM / API tùy chỉnh).',
     '- Ứng dụng KHÔNG dùng XP hay Level; chỉ dùng chuỗi điểm danh hằng ngày và huy hiệu.',
     '- Không dùng thuật ngữ lập trình hay kỹ thuật khi giải thích cho người học.',
     '- Trình bày gọn gàng, tối đa khoảng 150–200 từ trừ khi người dùng yêu cầu chi tiết hơn.',
     vocabContext,
   ].join('\n');
 
-  const recentHistory = params.history.slice(-6).map((item) => ({
-    role: item.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: item.text }],
-  }));
+  const recentText = params.history
+    .slice(-4)
+    .map((item) => `${item.role === 'assistant' ? 'Trợ lý' : 'Học viên'}: ${item.text}`)
+    .join('\n');
 
-  const body = {
-    systemInstruction: {
-      parts: [{ text: systemInstructionText }],
-    },
-    contents: [
-      ...recentHistory,
-      {
-        role: 'user',
-        parts: [{ text: params.question.trim() }],
-      },
-    ],
-    generationConfig: {
-      temperature: 0.5,
-      maxOutputTokens: 600,
-    },
-  };
+  const fullPrompt = [
+    systemInstructionText,
+    recentText ? `Lịch sử trò chuyện gần đây:\n${recentText}` : '',
+    `Câu hỏi mới của học viên: ${params.question.trim()}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+  const text = await callAiModel({
+    config: params.aiConfig,
+    parts: [{ text: fullPrompt }],
+    temperature: 0.5,
   });
-
-  const data = (await response.json()) as GeminiApiResponse;
-
-  if (!response.ok) {
-    throw new Error(data.error?.message || `Không thể kết nối tới Gemini (HTTP ${response.status}).`);
-  }
-
-  const text = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text ?? '')
-    .join('')
-    .trim();
-
-  if (!text) {
-    throw new Error('Gemini chưa trả về nội dung phù hợp.');
-  }
 
   const localHint = askLocalAssistant(params.question, [], false);
 
@@ -1288,4 +1241,23 @@ export async function askGeminiAssistant(params: {
     actions: localHint.actions,
     source: 'gemini',
   };
+}
+
+export async function askGeminiAssistant(params: {
+  apiKey: string;
+  model: string;
+  question: string;
+  vocabMatches: AssistantVocabMatch[];
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+}): Promise<AssistantReply> {
+  return askAssistantWithAi({
+    aiConfig: {
+      provider: 'gemini',
+      apiKey: params.apiKey.trim(),
+      model: resolveGeminiModel(params.model),
+    },
+    question: params.question,
+    vocabMatches: params.vocabMatches,
+    history: params.history,
+  });
 }

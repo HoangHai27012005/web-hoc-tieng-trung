@@ -77,6 +77,9 @@ export const CloudAuthModal: React.FC = () => {
   useEffect(() => {
     setLocalError(null);
     setLocalInfo(null);
+  }, [authModalOpen]);
+
+  useEffect(() => {
     setEditingIdentity(false);
     setPassword('');
     setShowConfigForm(false);
@@ -140,7 +143,10 @@ export const CloudAuthModal: React.FC = () => {
     setEditTagName(
       mySocialProfile?.tag_name ||
         cloudUser?.tagName ||
-        (mySocialProfile?.friend_code ?? cloudUser?.friendCode ?? '').replace(/^#/, '').toLowerCase(),
+        (mySocialProfile?.friend_code ?? cloudUser?.friendCode ?? '')
+          .replace(/^#/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '_'),
     );
     setLocalError(null);
     setLocalInfo(null);

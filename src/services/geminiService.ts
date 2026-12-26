@@ -1,5 +1,7 @@
 import { buildExamAiPrompt, parseExamAiJson } from '../data/examBankTemplates';
 import type {
+  AiProvider,
+  AppSettings,
   ExamTrack,
   ExtractedVocabCandidate,
   HskLevel,
@@ -11,8 +13,89 @@ import type {
   VocabWord,
 } from '../types';
 
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash']);
+export interface AiRequestConfig {
+  provider: AiProvider;
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+}
+
+export const AI_PROVIDER_LABELS: Record<AiProvider, string> = {
+  gemini: 'Google Gemini',
+  openai: 'OpenAI (GPT)',
+  glm: 'Zhipu GLM',
+  openai_compatible: 'API tương thích OpenAI',
+};
+
+export const AI_MODEL_SUGGESTIONS: Record<AiProvider, Array<{ id: string; label: string }>> = {
+  gemini: [
+    { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Khuyên dùng · Nhanh)' },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Cân bằng)' },
+    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Phân tích sâu)' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
+  ],
+  openai: [
+    { id: 'gpt-4o-mini', label: 'GPT-4o mini (Khuyên dùng · Tiết kiệm)' },
+    { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini (Thông minh & nhanh)' },
+    { id: 'gpt-4.1', label: 'GPT-4.1 (Phân tích sâu)' },
+    { id: 'gpt-4o', label: 'GPT-4o (Đa phương thức)' },
+  ],
+  glm: [
+    { id: 'glm-4-flash', label: 'GLM-4-Flash (Miễn phí / Nhanh)' },
+    { id: 'glm-4-plus', label: 'GLM-4-Plus (Chất lượng cao)' },
+    { id: 'glm-4v-flash', label: 'GLM-4V-Flash (Hỗ trợ đọc ảnh)' },
+  ],
+  openai_compatible: [],
+};
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_GLM_MODEL = 'glm-4-flash';
+
+export function getAiProviderLabel(provider: AiProvider): string {
+  return AI_PROVIDER_LABELS[provider] ?? 'AI';
+}
+
+export function resolveActiveAiConfig(settings: AppSettings): AiRequestConfig {
+  switch (settings.aiProvider) {
+    case 'openai':
+      return {
+        provider: 'openai',
+        apiKey: (settings.openaiApiKey ?? '').trim(),
+        model: (settings.openaiModel ?? '').trim() || DEFAULT_OPENAI_MODEL,
+        baseUrl: 'https://api.openai.com/v1',
+      };
+    case 'glm':
+      return {
+        provider: 'glm',
+        apiKey: (settings.glmApiKey ?? '').trim(),
+        model: (settings.glmModel ?? '').trim() || DEFAULT_GLM_MODEL,
+        baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      };
+    case 'openai_compatible':
+      return {
+        provider: 'openai_compatible',
+        apiKey: (settings.customAiApiKey ?? '').trim(),
+        model: (settings.customAiModel ?? '').trim(),
+        baseUrl: (settings.customAiBaseUrl ?? '').trim(),
+      };
+    case 'gemini':
+    default:
+      return {
+        provider: 'gemini',
+        apiKey: (settings.geminiApiKey ?? '').trim(),
+        model: (settings.geminiModel ?? '').trim() || DEFAULT_GEMINI_MODEL,
+      };
+  }
+}
+
+export function hasConfiguredAiKey(settings: AppSettings): boolean {
+  const cfg = resolveActiveAiConfig(settings);
+  if (cfg.provider === 'openai_compatible') {
+    return Boolean(cfg.baseUrl && cfg.model && (cfg.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.baseUrl)));
+  }
+  return Boolean(cfg.apiKey);
+}
 
 const HSK30_CLASSIFICATION_RULE = [
   'Phân loại hskLevel bắt buộc theo chuẩn HSK 3.0 mới (2021, 9 bậc), KHÔNG dùng chuẩn HSK 2.0 cũ:',
@@ -24,14 +107,6 @@ const HSK30_CLASSIFICATION_RULE = [
   '- "HSK6": bậc 6 HSK 3.0 (tích lũy khoảng 5.456 từ).',
   '- "Custom": từ bậc 7–9 hoặc từ khẩu ngữ/chuyên ngành ngoài danh mục HSK 1–6.',
 ].join('\n');
-
-function resolveActiveModel(model?: string): string {
-  const trimmed = (model ?? '').trim();
-  if (!trimmed || DEPRECATED_MODELS.has(trimmed)) {
-    return DEFAULT_MODEL;
-  }
-  return trimmed;
-}
 
 interface GeminiPart {
   text?: string;
@@ -52,55 +127,171 @@ interface GeminiResponse {
   };
 }
 
-function getEndpoint(model: string, apiKey: string): string {
-  const safeModel = resolveActiveModel(model);
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+interface OpenAiCompatResponse {
+  choices?: Array<{
+    message?: {
+      content?: string | Array<{ type?: string; text?: string }>;
+    };
+  }>;
+  error?: {
+    message?: string;
+  };
 }
 
-async function callGemini(params: {
-  apiKey: string;
+function normalizeAiConfig(params: {
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
+}): AiRequestConfig {
+  if (params.aiConfig) {
+    return params.aiConfig;
+  }
+  return {
+    provider: 'gemini',
+    apiKey: (params.apiKey ?? '').trim(),
+    model: (params.model ?? '').trim() || DEFAULT_GEMINI_MODEL,
+  };
+}
+
+function resolveChatCompletionsEndpoint(rawBaseUrl: string): string {
+  const cleaned = rawBaseUrl.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    throw new Error('Vui lòng nhập Base URL cho API tương thích OpenAI.');
+  }
+  if (!/^https?:\/\//i.test(cleaned)) {
+    throw new Error('Base URL phải bắt đầu bằng https:// hoặc http://');
+  }
+  if (cleaned.endsWith('/chat/completions')) {
+    return cleaned;
+  }
+  return `${cleaned}/chat/completions`;
+}
+
+export async function callAiModel(params: {
+  config: AiRequestConfig;
   parts: GeminiPart[];
   jsonMode?: boolean;
+  temperature?: number;
 }): Promise<string> {
-  const apiKey = params.apiKey.trim();
-  if (!apiKey) {
-    throw new Error('Vui lòng nhập Gemini API Key trong phần Cài đặt.');
+  const { config, parts, jsonMode, temperature } = params;
+  const apiKey = config.apiKey.trim();
+
+  if (config.provider === 'gemini') {
+    if (!apiKey) {
+      throw new Error('Vui lòng nhập Gemini API Key trong phần Cài đặt.');
+    }
+    const safeModel = config.model.trim() || DEFAULT_GEMINI_MODEL;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent`;
+    const body: Record<string, unknown> = {
+      contents: [{ role: 'user', parts }],
+    };
+    if (jsonMode) {
+      body.generationConfig = {
+        responseMimeType: 'application/json',
+        temperature: temperature ?? 0.3,
+      };
+    } else if (typeof temperature === 'number') {
+      body.generationConfig = { temperature };
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = (await response.json()) as GeminiResponse;
+    if (!response.ok) {
+      throw new Error(data.error?.message || `Gemini API trả về lỗi HTTP ${response.status}`);
+    }
+
+    const text = data.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? '')
+      .join('')
+      .trim();
+
+    if (!text) {
+      throw new Error('Gemini không trả về nội dung hợp lệ.');
+    }
+    return text;
   }
 
-  const endpoint = getEndpoint(params.model ?? DEFAULT_MODEL, apiKey);
+  const defaultBase =
+    config.provider === 'openai'
+      ? 'https://api.openai.com/v1'
+      : config.provider === 'glm'
+        ? 'https://open.bigmodel.cn/api/paas/v4'
+        : config.baseUrl ?? '';
+  const endpoint = resolveChatCompletionsEndpoint(defaultBase);
+  const safeModel = config.model.trim();
+  if (!safeModel) {
+    throw new Error(`Vui lòng nhập tên Model cho ${getAiProviderLabel(config.provider)}.`);
+  }
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(endpoint);
+  if (!apiKey && !isLocal) {
+    throw new Error(`Vui lòng nhập API Key cho ${getAiProviderLabel(config.provider)} trong Cài đặt.`);
+  }
+
+  const hasImage = parts.some((p) => Boolean(p.inlineData));
+  const userContent = hasImage
+    ? parts.map((p) => {
+        if (p.inlineData) {
+          return {
+            type: 'image_url',
+            image_url: {
+              url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`,
+            },
+          };
+        }
+        return {
+          type: 'text',
+          text: p.text ?? '',
+        };
+      })
+    : parts.map((p) => p.text ?? '').join('\n');
+
   const body: Record<string, unknown> = {
-    contents: [{ role: 'user', parts: params.parts }],
+    model: safeModel,
+    messages: [{ role: 'user', content: userContent }],
+    temperature: temperature ?? (jsonMode ? 0.3 : 0.6),
   };
 
-  if (params.jsonMode) {
-    body.generationConfig = {
-      responseMimeType: 'application/json',
-      temperature: 0.3,
-    };
+  if (jsonMode && config.provider !== 'openai_compatible') {
+    body.response_format = { type: 'json_object' };
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
   }
 
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   });
 
-  const data = (await response.json()) as GeminiResponse;
-
+  const data = (await response.json()) as OpenAiCompatResponse;
   if (!response.ok) {
-    throw new Error(data.error?.message || `Gemini API trả về lỗi HTTP ${response.status}`);
+    throw new Error(
+      data.error?.message ||
+        `${getAiProviderLabel(config.provider)} trả về lỗi HTTP ${response.status}`,
+    );
   }
 
-  const text = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text ?? '')
-    .join('')
-    .trim();
+  const rawContent = data.choices?.[0]?.message?.content;
+  const text = Array.isArray(rawContent)
+    ? rawContent.map((c) => c.text ?? '').join('').trim()
+    : (rawContent ?? '').trim();
 
   if (!text) {
-    throw new Error('Gemini không trả về nội dung hợp lệ.');
+    throw new Error(`${getAiProviderLabel(config.provider)} không trả về nội dung hợp lệ.`);
   }
-
   return text;
 }
 
@@ -110,7 +301,21 @@ function extractJsonPayload(raw: string): unknown {
     .replace(/^```\s*/i, '')
     .replace(/```\s*$/i, '')
     .trim();
-  return JSON.parse(cleaned) as unknown;
+  try {
+    return JSON.parse(cleaned) as unknown;
+  } catch {
+    const objStart = cleaned.indexOf('{');
+    const objEnd = cleaned.lastIndexOf('}');
+    const arrStart = cleaned.indexOf('[');
+    const arrEnd = cleaned.lastIndexOf(']');
+    if (arrStart !== -1 && arrEnd > arrStart && (objStart === -1 || arrStart < objStart)) {
+      return JSON.parse(cleaned.slice(arrStart, arrEnd + 1)) as unknown;
+    }
+    if (objStart !== -1 && objEnd > objStart) {
+      return JSON.parse(cleaned.slice(objStart, objEnd + 1)) as unknown;
+    }
+    throw new Error('Phản hồi từ AI không đúng định dạng JSON.');
+  }
 }
 
 function normalizeHskLevel(value: unknown): HskLevel {
@@ -128,29 +333,42 @@ function normalizeHskLevel(value: unknown): HskLevel {
   return 'Custom';
 }
 
-export async function testGeminiConnection(
-  apiKey: string,
-  model?: string
+export async function testAiConnection(
+  config: AiRequestConfig
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const activeModel = resolveActiveModel(model);
-    const reply = await callGemini({
-      apiKey,
-      model: activeModel,
+    const reply = await callAiModel({
+      config,
       parts: [{ text: 'Reply with OK in one word.' }],
+      temperature: 0,
     });
     return {
       ok: true,
-      message: `Kết nối thành công (${activeModel}): ${reply.slice(0, 40)}`,
+      message: `Kết nối ${getAiProviderLabel(config.provider)} thành công (${config.model}): ${reply.slice(0, 40)}`,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Không thể kết nối Gemini API.';
+    const message =
+      error instanceof Error
+        ? error.message
+        : `Không thể kết nối ${getAiProviderLabel(config.provider)}.`;
     return { ok: false, message };
   }
 }
 
+export async function testGeminiConnection(
+  apiKey: string,
+  model?: string
+): Promise<{ ok: boolean; message: string }> {
+  return testAiConnection({
+    provider: 'gemini',
+    apiKey: apiKey.trim(),
+    model: (model ?? '').trim() || DEFAULT_GEMINI_MODEL,
+  });
+}
+
 export async function explainWordInContextWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   hanzi: string;
   pinyin: string;
@@ -170,9 +388,8 @@ export async function explainWordInContextWithGemini(params: {
     '4. Một câu ví dụ ngắn khác kèm pinyin và dịch tiếng Việt.',
   ].join('\n');
 
-  return callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  return callAiModel({
+    config: normalizeAiConfig(params),
     parts: [{ text: prompt }],
   });
 }
@@ -219,35 +436,38 @@ function mapRawCandidates(items: unknown[]): ExtractedVocabCandidate[] {
 }
 
 export async function extractVocabFromTextWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   text: string;
 }): Promise<ExtractedVocabCandidate[]> {
   const prompt = [
     'Trích xuất tối đa 20 từ vựng tiếng Trung Giản thể hữu ích nhất từ văn bản sau (theo chuẩn HSK 3.0).',
     HSK30_CLASSIFICATION_RULE,
-    'Trả về JSON array với mỗi phần tử có đúng các trường:',
+    'Trả về JSON object dạng {"candidates": [...]} (hoặc JSON array) với mỗi phần tử có đúng các trường:',
     'hanzi (string chữ Hán Giản thể), pinyin (string có dấu thanh điệu chuẩn), meaning (nghĩa tiếng Việt ngắn gọn), exampleSentence (câu ví dụ tiếng Trung Giản thể tự nhiên), contextNotes (ghi chú ngắn tiếng Việt), hskLevel ("HSK1"|"HSK2"|"HSK3"|"HSK4"|"HSK5"|"HSK6"|"Custom"), category (string).',
     'Văn bản:',
     params.text.slice(0, 6000),
   ].join('\n');
 
-  const raw = await callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
     parts: [{ text: prompt }],
     jsonMode: true,
   });
 
   const parsed = extractJsonPayload(raw);
-  if (!Array.isArray(parsed)) {
-    return [];
-  }
-  return mapRawCandidates(parsed);
+  const items = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { candidates?: unknown })?.candidates)
+      ? ((parsed as { candidates: unknown[] }).candidates)
+      : [];
+  return mapRawCandidates(items);
 }
 
 export async function extractVocabFromImageWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   base64Data: string;
   mimeType: string;
@@ -259,9 +479,8 @@ export async function extractVocabFromImageWithGemini(params: {
     '{"rawText": "toàn bộ chữ tiếng Trung đọc được", "candidates": [{"hanzi": "chữ Hán Giản thể", "pinyin": "pinyin có dấu thanh", "meaning": "nghĩa tiếng Việt", "exampleSentence": "câu ví dụ tự nhiên", "contextNotes": "", "hskLevel": "HSK1|HSK2|HSK3|HSK4|HSK5|HSK6|Custom", "category": "Imported"}]}',
   ].join('\n');
 
-  const raw = await callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
     parts: [
       { text: prompt },
       {
@@ -296,7 +515,8 @@ interface RawAiQuestion {
 }
 
 export async function generateAiQuizWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   vocabularies: VocabWord[];
   count: number;
@@ -312,23 +532,24 @@ export async function generateAiQuizWithGemini(params: {
   const prompt = [
     `Tạo đúng ${params.count} câu hỏi trắc nghiệm tiếng Trung thực tế chuẩn HSK 3.0 (từ vựng, ngữ pháp và cách dùng giao tiếp tự nhiên) bằng tiếng Việt dựa trên danh sách từ vựng sau.`,
     'Mỗi câu có 4 lựa chọn khác nhau và 1 đáp án đúng nằm trong danh sách options.',
-    'Trả về JSON array, mỗi phần tử gồm:',
+    'Trả về JSON object dạng {"questions": [...]} (hoặc JSON array), mỗi phần tử gồm:',
     'type ("meaning-from-hanzi" | "hanzi-from-meaning" | "pinyin-from-hanzi" | "context-cloze"), prompt (câu hỏi tiếng Việt), promptHanzi (chữ Hán liên quan nếu có), promptPinyin (pinyin nếu phù hợp), options (mảng đúng 4 chuỗi), correctAnswer (phải khớp chính xác 1 phần tử trong options), explanation (giải thích ngắn tiếng Việt).',
     'Danh sách từ vựng:',
     JSON.stringify(sample),
   ].join('\n');
 
-  const raw = await callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
     parts: [{ text: prompt }],
     jsonMode: true,
   });
 
   const parsed = extractJsonPayload(raw);
-  if (!Array.isArray(parsed)) {
-    return [];
-  }
+  const items = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray((parsed as { questions?: unknown })?.questions)
+      ? ((parsed as { questions: unknown[] }).questions)
+      : [];
 
   const validTypes = new Set([
     'meaning-from-hanzi',
@@ -338,8 +559,8 @@ export async function generateAiQuizWithGemini(params: {
   ]);
 
   const questions: QuizQuestion[] = [];
-  for (let i = 0; i < parsed.length; i += 1) {
-    const item = parsed[i] as RawAiQuestion;
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i] as RawAiQuestion;
     const options = Array.isArray(item.options)
       ? item.options.filter((opt): opt is string => typeof opt === 'string' && opt.trim().length > 0)
       : [];
@@ -380,7 +601,8 @@ export async function generateAiQuizWithGemini(params: {
 }
 
 export async function generateMockExamWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   difficulty: HskLevel;
   track?: ExamTrack;
@@ -396,22 +618,22 @@ export async function generateMockExamWithGemini(params: {
     durationMinutes: params.durationMinutes,
   });
 
-  const raw = await callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
     parts: [{ text: prompt }],
     jsonMode: true,
   });
 
   const exams = parseExamAiJson(raw);
   if (exams.length === 0) {
-    throw new Error('Gemini không tạo được đề thi hợp lệ. Vui lòng thử lại.');
+    throw new Error('AI không tạo được đề thi hợp lệ. Vui lòng thử lại.');
   }
   return exams[0];
 }
 
 export async function generateRoadmapDayExpansionWithGemini(params: {
-  apiKey: string;
+  aiConfig?: AiRequestConfig;
+  apiKey?: string;
   model?: string;
   level: RoadmapLevelId;
   day: RoadmapDay;
@@ -452,9 +674,8 @@ export async function generateRoadmapDayExpansionWithGemini(params: {
     '}',
   ].join('\n');
 
-  const raw = await callGemini({
-    apiKey: params.apiKey,
-    model: params.model,
+  const raw = await callAiModel({
+    config: normalizeAiConfig(params),
     parts: [{ text: prompt }],
     jsonMode: true,
   });
@@ -499,7 +720,7 @@ export async function generateRoadmapDayExpansionWithGemini(params: {
       : 'Chú ý thứ tự từ và sắc thái ngữ cảnh khi làm phần đọc hiểu HSK 3.0.';
 
   if (extraExamples.length === 0 && extraQuiz.length === 0) {
-    throw new Error('Gemini không tạo được dữ liệu mở rộng hợp lệ. Vui lòng thử lại.');
+    throw new Error('AI không tạo được dữ liệu mở rộng hợp lệ. Vui lòng thử lại.');
   }
 
   return { extraExamples, extraQuiz, examTipVi };

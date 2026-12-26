@@ -29,7 +29,12 @@ import {
   getTrackCompletionStats,
   resolveRoadmapLevel,
 } from '../../data/hskRoadmap';
-import { generateRoadmapDayExpansionWithGemini } from '../../services/geminiService';
+import {
+  generateRoadmapDayExpansionWithGemini,
+  getAiProviderLabel,
+  hasConfiguredAiKey,
+  resolveActiveAiConfig,
+} from '../../services/geminiService';
 import { getTodayDateKey } from '../../services/gamificationService';
 import { getWeakWords } from '../../services/srsService';
 import { AudioButton } from '../common/AudioButton';
@@ -213,16 +218,16 @@ export const RoadmapView: React.FC = () => {
   };
 
   const handleAskAiExpandDay = async (day: RoadmapDay) => {
-    if (!settings.geminiApiKey.trim()) {
-      setAiError('Bạn chưa nhập Gemini API Key. Vào mục Cài đặt để bật tính năng AI mở rộng nhé!');
+    const activeAiConfig = resolveActiveAiConfig(settings);
+    if (!hasConfiguredAiKey(settings)) {
+      setAiError(`Bạn chưa cấu hình ${getAiProviderLabel(activeAiConfig.provider)}. Vào mục Cài đặt để bật tính năng AI mở rộng nhé!`);
       return;
     }
     setAiLoadingDayId(day.id);
     setAiError(null);
     try {
       const expansion = await generateRoadmapDayExpansionWithGemini({
-        apiKey: settings.geminiApiKey,
-        model: settings.geminiModel,
+        aiConfig: activeAiConfig,
         level: selectedLevel,
         day,
       });

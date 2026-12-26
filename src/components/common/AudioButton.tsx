@@ -141,7 +141,7 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
   const shapeClass = variant === 'pill' || label ? 'rounded-full' : 'rounded-xl';
 
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+    <span className={`inline-flex items-center ${className}`}>
       <button
         type="button"
         onClick={handleTogglePlay}
@@ -158,18 +158,6 @@ export const AudioButton: React.FC<AudioButtonProps> = ({
         )}
         {label && <span>{label}</span>}
       </button>
-      {lastSource && (
-        <span
-          title={sourceHint}
-          className={`text-[10px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded-md border ${
-            lastSource === 'mp3'
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-violet-50 text-violet-700 border-violet-200'
-          }`}
-        >
-          {lastSource === 'mp3' ? '.mp3' : 'zh-CN'}
-        </span>
-      )}
     </span>
   );
 };

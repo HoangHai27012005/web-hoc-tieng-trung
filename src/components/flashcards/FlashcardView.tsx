@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getDueWords, getSrsStats, getWeakWords } from '../../services/srsService';
+import { playChineseAudio, stopChineseAudio } from '../../services/audioService';
 import { AudioButton } from '../common/AudioButton';
 import type { HskLevel, SrsRating, VocabWord } from '../../types';
 
-type QueueMode = 'due' | 'weak' | 'all';
+type QueueMode = 'due' | 'weak' | 'remembered' | 'all';
 type LevelFilter = 'ALL' | HskLevel;
 
 const LEVEL_OPTIONS: { value: LevelFilter; label: string }[] = [
@@ -50,7 +51,14 @@ const RATING_BUTTONS: {
 ];
 
 export const FlashcardView: React.FC = () => {
-  const { vocabularies, progress, reviewVocabulary } = useApp();
+  const {
+    vocabularies,
+    progress,
+    settings,
+    reviewVocabulary,
+    navigationContext,
+    clearNavigationContext,
+  } = useApp();
   const [queueMode, setQueueMode] = useState<QueueMode>('due');
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -69,6 +77,10 @@ export const FlashcardView: React.FC = () => {
   );
 
   const dueWords = useMemo(() => getDueWords(vocabularies), [vocabularies]);
+  const rememberedWords = useMemo(
+    () => vocabularies.filter((w) => w.srs.repetitions >= 1),
+    [vocabularies],
+  );
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -92,7 +104,9 @@ export const FlashcardView: React.FC = () => {
         ? dueWords
         : queueMode === 'weak'
           ? weakWords
-          : vocabularies;
+          : queueMode === 'remembered'
+            ? rememberedWords
+            : vocabularies;
     const counts: Record<LevelFilter, number> = {
       ALL: base.length,
       HSK1: 0,
@@ -115,14 +129,16 @@ export const FlashcardView: React.FC = () => {
         ? dueWords
         : queueMode === 'weak'
           ? weakWords
-          : vocabularies;
+          : queueMode === 'remembered'
+            ? rememberedWords
+            : vocabularies;
     const filtered = base.filter((word) => {
       const matchesLevel = levelFilter === 'ALL' || word.hskLevel === levelFilter;
       const matchesCategory = categoryFilter === 'ALL' || word.category === categoryFilter;
       return matchesLevel && matchesCategory;
     });
     return queueMode === 'weak' ? filtered.slice(0, 10) : filtered;
-  }, [vocabularies, dueWords, queueMode, weakWords, levelFilter, categoryFilter]);
+  }, [vocabularies, dueWords, queueMode, weakWords, rememberedWords, levelFilter, categoryFilter]);
 
   useEffect(() => {
     setSessionQueue(filteredPool);
@@ -185,6 +201,96 @@ export const FlashcardView: React.FC = () => {
 
   const currentCard = sessionQueue[currentIndex] ?? null;
 
+  useEffect(() => {
+    if (!navigationContext) {
+      return;
+    }
+    if (navigationContext.flashcardQueue) {
+      setQueueMode(navigationContext.flashcardQueue);
+      setLevelFilter('ALL');
+      setCategoryFilter('ALL');
+      clearNavigationContext();
+      return;
+    }
+    if (navigationContext.focusWordId) {
+      const target = vocabularies.find((w) => w.id === navigationContext.focusWordId);
+      if (target) {
+        setQueueMode('all');
+        setLevelFilter('ALL');
+        setCategoryFilter('ALL');
+        setSessionQueue([target, ...vocabularies.filter((w) => w.id !== target.id)]);
+        setCurrentIndex(0);
+        setIsFlipped(false);
+        setShowHint(false);
+        setSessionComplete(false);
+      }
+      clearNavigationContext();
+    }
+  }, [navigationContext, vocabularies, clearNavigationContext]);
+
+  useEffect(() => {
+    if (!settings.autoPlayAudio || !currentCard || sessionComplete) {
+      return;
+    }
+    void playChineseAudio({
+      text: currentCard.hanzi,
+      audioPath: currentCard.audioPath,
+      audioBasePath: settings.audioBasePath,
+      speechRate: settings.speechRate,
+      voiceGender: settings.voiceGender,
+      preferredVoiceName: settings.preferredVoiceName,
+    });
+    return () => {
+      stopChineseAudio();
+    };
+  }, [
+    settings.autoPlayAudio,
+    settings.audioBasePath,
+    settings.speechRate,
+    settings.voiceGender,
+    settings.preferredVoiceName,
+    currentCard?.id,
+    sessionComplete,
+  ]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (sessionComplete || !currentCard) {
+        return;
+      }
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        return;
+      }
+      if (event.code === 'Space') {
+        event.preventDefault();
+        setIsFlipped((prev) => !prev);
+      } else if (event.key === '1' || event.key === 'ArrowLeft') {
+        if (isFlipped) {
+          event.preventDefault();
+          handleRate('again');
+        }
+      } else if (event.key === '2' || event.key === 'ArrowRight') {
+        if (isFlipped) {
+          event.preventDefault();
+          handleRate('good');
+        }
+      } else if (event.key.toLowerCase() === 'r') {
+        event.preventDefault();
+        void playChineseAudio({
+          text: currentCard.hanzi,
+          audioPath: currentCard.audioPath,
+          audioBasePath: settings.audioBasePath,
+          speechRate: settings.speechRate,
+          voiceGender: settings.voiceGender,
+          preferredVoiceName: settings.preferredVoiceName,
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
   const handleRate = (rating: SrsRating) => {
     if (!currentCard) {
       return;
@@ -233,12 +339,15 @@ export const FlashcardView: React.FC = () => {
               <div className="text-[11px] font-bold text-violet-100">Cần ôn</div>
             </div>
             <div className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20">
-              <div className="text-xl font-black">{srsStats.learningCount}</div>
-              <div className="text-[11px] font-bold text-violet-100">Đang học</div>
+              <div className="text-xl font-black">{srsStats.rememberedCount}</div>
+              <div className="text-[11px] font-bold text-violet-100">Đã nhớ</div>
             </div>
-            <div className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20">
+            <div
+              className="bg-white/15 rounded-xl px-3.5 py-2.5 text-center border border-white/20"
+              title="Nhớ từ 3 lần liên tiếp trở lên và chu kỳ ôn từ 7 ngày"
+            >
               <div className="text-xl font-black">{srsStats.masteredCount}</div>
-              <div className="text-[11px] font-bold text-violet-100">Đã thuộc</div>
+              <div className="text-[11px] font-bold text-violet-100">Thuộc vững</div>
             </div>
           </div>
         </div>
@@ -270,6 +379,18 @@ export const FlashcardView: React.FC = () => {
             >
               <Sparkles size={15} />
               <span>Từ hay quên ({weakWords.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setQueueMode('remembered')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-extrabold transition-all cursor-pointer ${
+                queueMode === 'remembered'
+                  ? 'bg-emerald-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CheckCircle2 size={15} />
+              <span>Đã nhớ ({srsStats.rememberedCount})</span>
             </button>
             <button
               type="button"
@@ -581,15 +702,20 @@ export const FlashcardView: React.FC = () => {
           </div>
 
           {!isFlipped ? (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => setIsFlipped(true)}
-                className="btn-gamified w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-violet-500 hover:bg-violet-400 text-white font-black text-base border-b-4 border-violet-700 shadow-sm cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                <RotateCw size={18} />
-                <span>Lật thẻ xem đáp án</span>
-              </button>
+            <div className="space-y-2 text-center">
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setIsFlipped(true)}
+                  className="btn-gamified w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-violet-500 hover:bg-violet-400 text-white font-black text-base border-b-4 border-violet-700 shadow-sm cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  <RotateCw size={18} />
+                  <span>Lật thẻ xem đáp án</span>
+                </button>
+              </div>
+              <p className="hidden md:block text-[11px] font-bold text-slate-400">
+                Phím tắt: Space lật thẻ · R nghe lại
+              </p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -609,6 +735,9 @@ export const FlashcardView: React.FC = () => {
                   </button>
                 ))}
               </div>
+              <p className="hidden md:block text-center text-[11px] font-bold text-slate-400">
+                Phím tắt: 1 / ← Quên · 2 / → Nhớ · Space lật lại · R nghe lại
+              </p>
             </div>
           )}
         </div>

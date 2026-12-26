@@ -100,14 +100,24 @@ export function getWeakWords(words: VocabWord[], missedWordIds: string[] = []): 
     });
 }
 
+export function isWordRemembered(word: VocabWord): boolean {
+  return word.srs.repetitions >= 1;
+}
+
+export function isWordMastered(word: VocabWord): boolean {
+  return word.srs.repetitions >= 3 && word.srs.intervalDays >= 7;
+}
+
 export function getSrsStats(words: VocabWord[]): {
   total: number;
   dueCount: number;
+  rememberedCount: number;
   masteredCount: number;
   learningCount: number;
 } {
   const now = new Date();
   let dueCount = 0;
+  let rememberedCount = 0;
   let masteredCount = 0;
   let learningCount = 0;
 
@@ -115,7 +125,10 @@ export function getSrsStats(words: VocabWord[]): {
     if (isWordDue(word, now)) {
       dueCount += 1;
     }
-    if (word.srs.repetitions >= 3 && word.srs.intervalDays >= 7) {
+    if (isWordRemembered(word)) {
+      rememberedCount += 1;
+    }
+    if (isWordMastered(word)) {
       masteredCount += 1;
     } else if (word.srs.repetitions > 0 || word.srs.lastReviewedAt) {
       learningCount += 1;
@@ -125,6 +138,7 @@ export function getSrsStats(words: VocabWord[]): {
   return {
     total: words.length,
     dueCount,
+    rememberedCount,
     masteredCount,
     learningCount,
   };
